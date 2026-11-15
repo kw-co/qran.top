@@ -118,6 +118,7 @@ export type WordClickBehavior = 'auto' | 'direct_search' | 'show_menu';
 export type CopyTextFormat = 'clean' | 'tashkeel' | 'imlaei' | 'current_view';
 export type CopyCitationFormat = 'none' | 'short' | 'number_only' | 'long' | 'quran_brackets' | 'quran_brackets_with_ref';
 export type CopyMultiFormat = 'numbers_as_separators' | 'consecutive_with_surah' | 'separated' | 'plain_continuous' | 'consecutive';
+export type JummalMethod = 'eastern' | 'western';
 
 // --- Types for Group Khatmah (الختمة الجماعية) ---
 export interface KhatmahPart {

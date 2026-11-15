@@ -11,6 +11,8 @@ import { renderWordWithNoorani } from '../utils/nooraniHighlight';
 import * as textUtils from '../utils/text';
 import { findSajdahByAyah, getHizbQuarterLabel, openQuranSymbolModal } from '../data/quranSymbolsData';
 import QuranSymbolPopover from './QuranSymbolPopover';
+import { calculateWordJummal, calculateAyahJummal } from '../utils/jummalEngine';
+import JummalBreakdownPopover, { JummalBreakdownTarget } from './JummalBreakdownPopover';
 
 interface AyahRendererProps {
     ayahsToRender: Ayah[];
@@ -89,13 +91,29 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
         highlightHaMeem,
         highlightNoorani,
         highlightNooraniIncludeWaw,
-        highlightNooraniIncludeTaaMarbuta
+        highlightNooraniIncludeTaaMarbuta,
+        showJummal,
+        jummalMethod,
+        setJummalMethod
     } = useSettingsContext();
     const researchData = useResearchData();
 
     const [v4TajweedData, setV4TajweedData] = useState<QuranV4TajweedVerse[]>([]);
     const [playingWordKey, setPlayingWordKey] = useState<string | null>(null);
     const [liveSearchQuery, setLiveSearchQuery] = useState<string>('');
+    const [activeJummalTarget, setActiveJummalTarget] = useState<JummalBreakdownTarget | null>(null);
+
+    useEffect(() => {
+        if (!activeJummalTarget) return;
+        const handleDown = (e: MouseEvent) => {
+            const target = e.target as HTMLElement;
+            if (!target.closest('[role="dialog"]') && !target.closest('.jummal-badge-trigger')) {
+                setActiveJummalTarget(null);
+            }
+        };
+        document.addEventListener('mousedown', handleDown);
+        return () => document.removeEventListener('mousedown', handleDown);
+    }, [activeJummalTarget]);
 
     useEffect(() => {
         const handleLiveSearch = (e: any) => {
@@ -254,6 +272,8 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                 const sajdahInfo = findSajdahByAyah(surah.number, ayah.numberInSurah);
                 const isHizbQuarterStart = ayah.hizbQuarter && hizbQuarterStartMap?.get(ayah.hizbQuarter) === ayah.number;
                 const hizbQuarterInfo = isHizbQuarterStart ? getHizbQuarterLabel(ayah.hizbQuarter) : null;
+                const isJummalActive = showJummal && fontStyle !== 'mushaf';
+                const ayahJummalTotal = isJummalActive ? calculateAyahJummal(cleanedTextToDisplay, jummalMethod).total : 0;
 
                 return (
                     <span key={ayah.number} className="inline">
@@ -345,19 +365,53 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                         }
 
                                         const isLiveMatch = liveSearchQuery.length > 0 && textUtils.normalizeArabicText(plainWord).includes(textUtils.normalizeArabicText(liveSearchQuery));
+                                        const wordJummalValue = isJummalActive ? calculateWordJummal(plainWord, jummalMethod).total : 0;
 
                                         return (
                                             <React.Fragment key={wIdx}>
-                                                <button
-                                                    onClick={(e) => handleWordClickInternal(e, plainWord, wIdx, ayah.numberInSurah, cleanedTextToDisplay)}
-                                                    className={`word-trigger inline bg-transparent border-none p-0 font-inherit cursor-pointer hover:bg-primary/20 rounded-md transition-all px-0.5 ${
-                                                        isWordPlaying ? 'bg-emerald-400/40 text-emerald-900 font-bold dark:bg-emerald-500/40 scale-105' : ''
-                                                    } ${highlightHaMeem && hasHaMeem(plainWord) ? 'text-amber-600 dark:text-amber-400 font-bold' : ''} ${
-                                                        isLiveMatch ? 'bg-amber-400/60 dark:bg-amber-400/40 text-amber-950 dark:text-amber-50 ring-2 ring-amber-500 rounded px-1 font-bold shadow-xs scale-105 inline-block' : ''
-                                                    }`}
-                                                    dangerouslySetInnerHTML={{ __html: wordHtml }}
-                                                    title={`خيارات الكلمة: ${plainWord}`}
-                                                />
+                                                {isJummalActive ? (
+                                                    <span className="inline-flex flex-col items-center align-middle mx-0.5 sm:mx-1 my-1">
+                                                        <button
+                                                            onClick={(e) => handleWordClickInternal(e, plainWord, wIdx, ayah.numberInSurah, cleanedTextToDisplay)}
+                                                            className={`word-trigger inline bg-transparent border-none p-0 font-inherit cursor-pointer hover:bg-primary/20 rounded-md transition-all px-0.5 leading-normal ${
+                                                                isWordPlaying ? 'bg-emerald-400/40 text-emerald-900 font-bold dark:bg-emerald-500/40 scale-105' : ''
+                                                            } ${highlightHaMeem && hasHaMeem(plainWord) ? 'text-amber-600 dark:text-amber-400 font-bold' : ''} ${
+                                                                isLiveMatch ? 'bg-amber-400/60 dark:bg-amber-400/40 text-amber-950 dark:text-amber-50 ring-2 ring-amber-500 rounded px-1 font-bold shadow-xs scale-105 inline-block' : ''
+                                                            }`}
+                                                            dangerouslySetInnerHTML={{ __html: wordHtml }}
+                                                            title={`خيارات الكلمة: ${plainWord}`}
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setActiveJummalTarget({
+                                                                    mode: 'word',
+                                                                    word: plainWord,
+                                                                    surahNumber: surah.number,
+                                                                    surahName: surah.name,
+                                                                    ayahNumberInSurah: ayah.numberInSurah,
+                                                                    triggerElement: e.currentTarget,
+                                                                });
+                                                            }}
+                                                            className="jummal-badge-trigger mt-0.5 px-1.5 py-0 rounded bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-[11px] sm:text-xs font-mono font-bold leading-tight transition-all cursor-pointer select-none active:scale-95"
+                                                            title={`جُمَّل الكلمة (${jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}): ${wordJummalValue} — اضغط لتفكيك الحروف`}
+                                                        >
+                                                            {wordJummalValue}
+                                                        </button>
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        onClick={(e) => handleWordClickInternal(e, plainWord, wIdx, ayah.numberInSurah, cleanedTextToDisplay)}
+                                                        className={`word-trigger inline bg-transparent border-none p-0 font-inherit cursor-pointer hover:bg-primary/20 rounded-md transition-all px-0.5 ${
+                                                            isWordPlaying ? 'bg-emerald-400/40 text-emerald-900 font-bold dark:bg-emerald-500/40 scale-105' : ''
+                                                        } ${highlightHaMeem && hasHaMeem(plainWord) ? 'text-amber-600 dark:text-amber-400 font-bold' : ''} ${
+                                                            isLiveMatch ? 'bg-amber-400/60 dark:bg-amber-400/40 text-amber-950 dark:text-amber-50 ring-2 ring-amber-500 rounded px-1 font-bold shadow-xs scale-105 inline-block' : ''
+                                                        }`}
+                                                        dangerouslySetInnerHTML={{ __html: wordHtml }}
+                                                        title={`خيارات الكلمة: ${plainWord}`}
+                                                    />
+                                                )}
                                                 {' '}
                                             </React.Fragment>
                                         );
@@ -439,22 +493,59 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
 
                                     const isLiveMatch = liveSearchQuery.length > 0 && 
                                         textUtils.normalizeArabicText(cleanWord).includes(textUtils.normalizeArabicText(liveSearchQuery));
+                                    const wordJummalValue = isJummalActive ? calculateWordJummal(word, jummalMethod).total : 0;
 
                                     return (
                                         <React.Fragment key={wordIndex}>
-                                            <button
-                                                onClick={(e) => handleWordClickInternal(e, word, wordIndex, ayah.numberInSurah, cleanedTextToDisplay)}
-                                                className={`word-trigger inline bg-transparent border-none p-0 font-inherit text-inherit leading-inherit cursor-pointer hover:bg-primary/10 rounded-md transition-all ${
-                                                    isWordPlaying ? 'bg-emerald-400/40 text-emerald-900 dark:bg-emerald-500/40 font-bold scale-105' : ''
-                                                } ${
-                                                    isLiveMatch ? 'bg-amber-400/60 dark:bg-amber-400/40 text-amber-950 dark:text-amber-50 ring-2 ring-amber-500 rounded px-1 font-bold shadow-xs scale-105 inline-block' : ''
-                                                }`}
-                                                aria-label={`خيارات الكلمة: ${word}`}
-                                            >
-                                                {highlightNoorani 
-                                                    ? renderWordWithNoorani(word, true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta) 
-                                                    : renderWordWithHaMeem(word, highlightHaMeem)}
-                                            </button>
+                                            {isJummalActive ? (
+                                                <span className="inline-flex flex-col items-center align-middle mx-0.5 sm:mx-1 my-1">
+                                                    <button
+                                                        onClick={(e) => handleWordClickInternal(e, word, wordIndex, ayah.numberInSurah, cleanedTextToDisplay)}
+                                                        className={`word-trigger inline bg-transparent border-none p-0 font-inherit text-inherit leading-normal cursor-pointer hover:bg-primary/10 rounded-md transition-all ${
+                                                            isWordPlaying ? 'bg-emerald-400/40 text-emerald-900 dark:bg-emerald-500/40 font-bold scale-105' : ''
+                                                        } ${
+                                                            isLiveMatch ? 'bg-amber-400/60 dark:bg-amber-400/40 text-amber-950 dark:text-amber-50 ring-2 ring-amber-500 rounded px-1 font-bold shadow-xs scale-105 inline-block' : ''
+                                                        }`}
+                                                        aria-label={`خيارات الكلمة: ${word}`}
+                                                    >
+                                                        {highlightNoorani 
+                                                            ? renderWordWithNoorani(word, true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta) 
+                                                            : renderWordWithHaMeem(word, highlightHaMeem)}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setActiveJummalTarget({
+                                                                mode: 'word',
+                                                                word: cleanWord || word,
+                                                                surahNumber: surah.number,
+                                                                surahName: surah.name,
+                                                                ayahNumberInSurah: ayah.numberInSurah,
+                                                                triggerElement: e.currentTarget,
+                                                            });
+                                                        }}
+                                                        className="jummal-badge-trigger mt-0.5 px-1.5 py-0 rounded bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-[11px] sm:text-xs font-mono font-bold leading-tight transition-all cursor-pointer select-none active:scale-95"
+                                                        title={`جُمَّل الكلمة (${jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}): ${wordJummalValue} — اضغط لتفكيك الحروف`}
+                                                    >
+                                                        {wordJummalValue}
+                                                    </button>
+                                                </span>
+                                            ) : (
+                                                <button
+                                                    onClick={(e) => handleWordClickInternal(e, word, wordIndex, ayah.numberInSurah, cleanedTextToDisplay)}
+                                                    className={`word-trigger inline bg-transparent border-none p-0 font-inherit text-inherit leading-inherit cursor-pointer hover:bg-primary/10 rounded-md transition-all ${
+                                                        isWordPlaying ? 'bg-emerald-400/40 text-emerald-900 dark:bg-emerald-500/40 font-bold scale-105' : ''
+                                                    } ${
+                                                        isLiveMatch ? 'bg-amber-400/60 dark:bg-amber-400/40 text-amber-950 dark:text-amber-50 ring-2 ring-amber-500 rounded px-1 font-bold shadow-xs scale-105 inline-block' : ''
+                                                    }`}
+                                                    aria-label={`خيارات الكلمة: ${word}`}
+                                                >
+                                                    {highlightNoorani 
+                                                        ? renderWordWithNoorani(word, true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta) 
+                                                        : renderWordWithHaMeem(word, highlightHaMeem)}
+                                                </button>
+                                            )}
                                             {wordIndex < arr.length - 1 && ' '}
                                         </React.Fragment>
                                     );
@@ -462,7 +553,7 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                             )}
                         </span>
 
-                        <span className="relative inline-flex items-center align-middle">
+                        <span className={`relative ${isJummalActive ? 'inline-flex flex-col items-center align-middle mx-1 sm:mx-1.5 my-1' : 'inline-flex items-center align-middle'}`}>
                             <button
                                 onClick={(e) => {
                                     if (isSelectionMode || e.ctrlKey || e.metaKey) {
@@ -509,11 +600,40 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                     </span>
                                 </span>
                             </button>
-
+                            {isJummalActive && (
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setActiveJummalTarget({
+                                            mode: 'ayah',
+                                            ayahText: cleanedTextToDisplay,
+                                            surahNumber: surah.number,
+                                            surahName: surah.name,
+                                            ayahNumberInSurah: ayah.numberInSurah,
+                                            triggerElement: e.currentTarget,
+                                        });
+                                    }}
+                                    className="jummal-badge-trigger mt-0.5 px-2 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 border border-amber-500/35 text-[11px] sm:text-xs font-mono font-extrabold leading-tight shadow-2xs transition-all cursor-pointer select-none active:scale-95"
+                                    title={`المجموع الكامل للآية ${ayah.numberInSurah} (${jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}): ${ayahJummalTotal} — اضغط للتفاصيل والنسخ`}
+                                >
+                                    {ayahJummalTotal}
+                                </button>
+                            )}
                         </span>
                     </span>
                 );
             })}
+
+            {/* Jummal Breakdown Popover (Scenario 3 Interactive Tap) */}
+            {activeJummalTarget && (
+                <JummalBreakdownPopover
+                    target={activeJummalTarget}
+                    jummalMethod={jummalMethod}
+                    onChangeMethod={setJummalMethod}
+                    onClose={() => setActiveJummalTarget(null)}
+                />
+            )}
 
             {/* Word Action Popover */}
             {activeWordPopover && (

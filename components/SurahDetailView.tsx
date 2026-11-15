@@ -16,6 +16,7 @@ import { IslamicSectionDivider } from './IslamicDecorations';
 import { openQuranSymbolModal } from '../data/quranSymbolsData';
 import { CopyPageModal, PageAyahForCopy } from './CopyPageModal';
 import { SurahHeaderBanner } from './SurahHeaderBanner';
+import { calculateWordJummal } from '../utils/jummalEngine';
 
 interface SurahDetailViewProps {
   surah: SurahData;
@@ -164,7 +165,7 @@ ${fullText}`;
   const prevHighlightAyahNumber = useRef<number | null>(null);
 
   // Consume Settings from Context
-  const { displayEdition, fontSize, fontStyle, setFontStyle, setSelectedEdition, copyTextFormat, copyCitationFormat, copyMultiFormat, showBottomNavBar, mushafFrameStyle, mushafType, setMushafType, hideMushafFrames, ayahHighlightDuration, isShamarlyDownloaded, enableShamarlyInHeader } = useSettingsContext();
+  const { displayEdition, fontSize, fontStyle, setFontStyle, setSelectedEdition, copyTextFormat, copyCitationFormat, copyMultiFormat, showBottomNavBar, mushafFrameStyle, mushafType, setMushafType, hideMushafFrames, ayahHighlightDuration, isShamarlyDownloaded, enableShamarlyInHeader, showJummal, setShowJummal, jummalMethod, setJummalMethod } = useSettingsContext();
   const researchData = useResearchData();
 
   // Manage temporary or permanent ayah highlight based on settings
@@ -763,6 +764,40 @@ ${fullText}`;
             </button>
           )}
         </div>
+
+        {/* Quick Jummal Toggle & Eastern/Western Switcher (Uthmani Script Only) */}
+        {isUthmaniActive && (
+          <div className="inline-flex items-center bg-surface-subtle p-1 rounded-xl border border-border-default/80 shadow-xs gap-1 mr-1.5">
+            <button
+              type="button"
+              onClick={() => setShowJummal(!showJummal)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer active:scale-95 ${
+                showJummal
+                  ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                  : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover font-medium'
+              }`}
+              title="تفعيل أو إيقاف عرض حساب الجُمَّل تحت الكلمات والآيات"
+            >
+              <span className="font-mono font-bold text-[11px]">أبجد</span>
+              <span className="hidden sm:inline">الجُمَّل</span>
+            </button>
+
+            {showJummal && (
+              <button
+                type="button"
+                onClick={() => setJummalMethod(jummalMethod === 'eastern' ? 'western' : 'eastern')}
+                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer active:scale-95 ${
+                  jummalMethod === 'eastern'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                }`}
+                title="اضغط للتبديل بين حساب الجُمَّل الشرقي والجُمَّل الغربي"
+              >
+                {jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="rounded-lg">
@@ -973,11 +1008,35 @@ ${fullText}`;
                                         </>
                                     )}
 
-                                    {/* Bismillah - Compact */}
+                                    {/* Bismillah - Compact (with Jummal when active) */}
                                     {showBismillah && (
-                                        <div className="text-center my-1.5 font-bismillah text-xl sm:text-2xl text-primary-text-strong select-none">
-                                            بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ
-                                        </div>
+                                        showJummal ? (
+                                            <div className="flex flex-wrap items-end justify-center gap-2 sm:gap-3 my-2 py-1.5 px-2 rounded-xl bg-surface-subtle/50 border border-border-default/50 select-none" dir="rtl">
+                                                {['بِسۡمِ', 'ٱللَّهِ', 'ٱلرَّحۡمَٰنِ', 'ٱلرَّحِيمِ'].map((bWord, bIdx) => {
+                                                    const bVal = calculateWordJummal(bWord, jummalMethod).total;
+                                                    return (
+                                                        <span key={bIdx} className="inline-flex flex-col items-center">
+                                                            <span className="font-bismillah text-xl sm:text-2xl text-primary-text-strong leading-normal">
+                                                                {bWord}
+                                                            </span>
+                                                            <span className="text-[11px] font-mono font-bold px-1.5 py-0 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                                                                {bVal}
+                                                            </span>
+                                                        </span>
+                                                    );
+                                                })}
+                                                <span className="inline-flex flex-col items-center mr-1">
+                                                    <span className="text-[10px] text-text-muted font-bold">مجموع البسملة</span>
+                                                    <span className="text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+                                                        {['بِسۡمِ', 'ٱللَّهِ', 'ٱلرَّحۡمَٰنِ', 'ٱلرَّحِيمِ'].reduce((acc, w) => acc + calculateWordJummal(w, jummalMethod).total, 0)}
+                                                    </span>
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            <div className="text-center my-1.5 font-bismillah text-xl sm:text-2xl text-primary-text-strong select-none">
+                                                بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ
+                                            </div>
+                                        )
                                     )}
 
                                     {/* Ayahs */}

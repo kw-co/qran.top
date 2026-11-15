@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import type { QuranEdition, FontSize, FontStyleType, WordClickBehavior, MushafType, CopyTextFormat, CopyCitationFormat, CopyMultiFormat, MushafFrameStyle, AyahHighlightDuration } from '../types';
+import type { QuranEdition, FontSize, FontStyleType, WordClickBehavior, MushafType, CopyTextFormat, CopyCitationFormat, CopyMultiFormat, MushafFrameStyle, AyahHighlightDuration, JummalMethod } from '../types';
 import { downloadAllMushafFonts, checkMushafFontsDownloaded, startSilentTrickleDownloadMushaf, getMushafCachedPagesCount } from '../utils/mushafFonts';
 
 const QURAN_EDITION_KEY = 'qran_app_edition';
@@ -27,6 +27,8 @@ const HIGHLIGHT_HA_MEEM_KEY = 'qran_app_highlight_ha_meem';
 const HIGHLIGHT_NOORANI_KEY = 'qran_app_highlight_noorani';
 const HIGHLIGHT_NOORANI_INCLUDE_WAW_KEY = 'qran_app_highlight_noorani_include_waw';
 const HIGHLIGHT_NOORANI_INCLUDE_TAA_MARBUTA_KEY = 'qran_app_highlight_noorani_include_taa_marbuta';
+const SHOW_JUMMAL_KEY = 'qran_app_show_jummal';
+const JUMMAL_METHOD_KEY = 'qran_app_jummal_method';
 const SHAMARLY_ENABLED_HEADER_KEY = 'qran_app_shamarly_enabled_header';
 const DOWNLOADING_SHAMARLY_KEY = 'qran_app_downloading_shamarly';
 
@@ -227,6 +229,12 @@ export const useSettings = () => {
     const [highlightNooraniIncludeTaaMarbuta, setHighlightNooraniIncludeTaaMarbuta] = useState<boolean>(
         () => safeGetItem(HIGHLIGHT_NOORANI_INCLUDE_TAA_MARBUTA_KEY, 'false') === 'true'
     );
+    const [showJummal, setShowJummal] = useState<boolean>(
+        () => safeGetItem(SHOW_JUMMAL_KEY, 'false') === 'true'
+    );
+    const [jummalMethod, setJummalMethod] = useState<JummalMethod>(
+        () => (safeGetItem(JUMMAL_METHOD_KEY, 'eastern') === 'western' ? 'western' : 'eastern')
+    );
 
     // Madinah Font Download State
     const [fontDownloadProgress, setFontDownloadProgress] = useState(-1);
@@ -347,6 +355,8 @@ export const useSettings = () => {
     useEffect(() => { safeSetItem(HIGHLIGHT_NOORANI_KEY, String(highlightNoorani)); }, [highlightNoorani]);
     useEffect(() => { safeSetItem(HIGHLIGHT_NOORANI_INCLUDE_WAW_KEY, String(highlightNooraniIncludeWaw)); }, [highlightNooraniIncludeWaw]);
     useEffect(() => { safeSetItem(HIGHLIGHT_NOORANI_INCLUDE_TAA_MARBUTA_KEY, String(highlightNooraniIncludeTaaMarbuta)); }, [highlightNooraniIncludeTaaMarbuta]);
+    useEffect(() => { safeSetItem(SHOW_JUMMAL_KEY, String(showJummal)); }, [showJummal]);
+    useEffect(() => { safeSetItem(JUMMAL_METHOD_KEY, jummalMethod); }, [jummalMethod]);
     useEffect(() => { safeSetItem(MUSHAF_FRAME_STYLE_KEY, mushafFrameStyle); }, [mushafFrameStyle]);
     useEffect(() => { safeSetItem(HIDE_MUSHAF_FRAMES_KEY, String(hideMushafFrames)); }, [hideMushafFrames]);
     useEffect(() => { safeSetItem(AYAH_HIGHLIGHT_DURATION_KEY, ayahHighlightDuration); }, [ayahHighlightDuration]);
@@ -405,6 +415,8 @@ export const useSettings = () => {
         highlightNoorani, setHighlightNoorani,
         highlightNooraniIncludeWaw, setHighlightNooraniIncludeWaw,
         highlightNooraniIncludeTaaMarbuta, setHighlightNooraniIncludeTaaMarbuta,
+        showJummal, setShowJummal,
+        jummalMethod, setJummalMethod,
         isShamarlyDownloaded,
         isDownloadingShamarly,
         shamarlyDownloadProgress,

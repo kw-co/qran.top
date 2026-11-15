@@ -3,6 +3,7 @@ import { useSettingsContext } from '../../contexts/SettingsContext';
 import type { FontSize, FontStyleType, WordClickBehavior } from '../../types';
 import { CheckIcon, SunIcon, MoonIcon, SparklesIcon } from '../icons';
 import { renderWordWithNoorani } from '../../utils/nooraniHighlight';
+import { calculateWordJummal } from '../../utils/jummalEngine';
 import { safeLocalStorage } from '../../utils/storage';
 
 const FONT_SIZES: { id: FontSize; label: string; px: string }[] = [
@@ -115,7 +116,9 @@ const ReadingSettings: React.FC = () => {
         removeShamarlyMushaf,
         enableShamarlyInHeader, setEnableShamarlyInHeader,
         hideMushafFrames, setHideMushafFrames,
-        ayahHighlightDuration, setAyahHighlightDuration
+        ayahHighlightDuration, setAyahHighlightDuration,
+        showJummal, setShowJummal,
+        jummalMethod, setJummalMethod
     } = useSettingsContext();
 
     const handleDownloadFonts = async (e: React.MouseEvent) => {
@@ -447,6 +450,32 @@ const ReadingSettings: React.FC = () => {
                             ﴿ <span className="text-amber-600 dark:text-amber-400 font-bold">حـٓمٓ</span> ۝ تَنزِيلُ ٱلۡكِتَٰبِ مِنَ ٱللَّهِ ٱلۡعَزِيزِ ٱلۡعَلِيمِ ﴾
                         </p>
                     )}
+                    {showJummal && (
+                        <div className="mt-3 pt-3 border-t border-border-subtle flex flex-col items-center gap-2">
+                            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                                🔢 معاينة عرض الجُمَّل ({jummalMethod === 'eastern' ? 'الجُمَّل الشرقي المشرقي' : 'الجُمَّل الغربي المغربي'} - خاص بالرسم العثماني):
+                            </span>
+                            <div className="flex flex-wrap items-end justify-center gap-3 py-1" dir="rtl">
+                                {['بِسْمِ', 'ٱللَّهِ', 'ٱلرَّحْمَٰنِ', 'ٱلرَّحِيمِ'].map((w, idx) => {
+                                    const wJummal = calculateWordJummal(w, jummalMethod);
+                                    return (
+                                        <span key={idx} className="inline-flex flex-col items-center">
+                                            <span className="font-quran-title text-lg sm:text-xl text-text-primary leading-normal">{w}</span>
+                                            <span className="text-[11px] font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                                                {wJummal.total}
+                                            </span>
+                                        </span>
+                                    );
+                                })}
+                                <span className="inline-flex flex-col items-center">
+                                    <span className="font-quran-title text-lg sm:text-xl text-primary font-bold leading-normal">﴿١﴾</span>
+                                    <span className="text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+                                        {['بِسْمِ', 'ٱللَّهِ', 'ٱلرَّحْمَٰنِ', 'ٱلرَّحِيمِ'].reduce((acc, w) => acc + calculateWordJummal(w, jummalMethod).total, 0)}
+                                    </span>
+                                </span>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -535,6 +564,78 @@ const ReadingSettings: React.FC = () => {
                     ميزات وتفضيلات إضافية
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {/* Jummal Display Toggle + Eastern/Western Sub-selector */}
+                    <div className="space-y-2 sm:col-span-2 lg:col-span-3">
+                        <SwitchItem
+                            id="switch-show-jummal"
+                            icon={<span className="text-emerald-600 dark:text-emerald-400 font-bold text-sm font-mono">أبجد</span>}
+                            title="عرض الجُمَّل"
+                            subtitle="عرض مجموع كل كلمة تحتها بسطر منفصل والمجموع الكامل للآية تحت رقم الآية (يعمل في الخط العثماني)"
+                            badge="بدون تحميل • أوفلاين"
+                            badgeColor="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                            checked={showJummal}
+                            onChange={() => {
+                                const next = !showJummal;
+                                setShowJummal(next);
+                                if (next && fontStyle !== 'uthmani') {
+                                    setFontStyle('uthmani');
+                                    setSelectedEdition('quran-uthmani-quran-academy');
+                                }
+                            }}
+                        />
+
+                        {showJummal && (
+                            <div className="mr-5 pr-3 border-r-2 border-emerald-500/40 dark:border-emerald-500/30 space-y-2 animate-fade-in">
+                                <div className="text-xs font-bold text-text-secondary mb-1">
+                                    اختر نظام حساب الجُمَّل (الشرقي أو الغربي):
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => setJummalMethod('eastern')}
+                                        className={`p-3 rounded-xl border text-right transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                                            jummalMethod === 'eastern'
+                                                ? 'bg-emerald-500/10 border-emerald-500/50 ring-1 ring-emerald-500/30 shadow-xs'
+                                                : 'bg-surface border-border-default hover:bg-surface-hover/50'
+                                        }`}
+                                    >
+                                        <div>
+                                            <div className="font-bold text-sm text-text-primary flex items-center gap-1.5">
+                                                <span>الجُمَّل الشرقي (المشرقي)</span>
+                                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">القياسي</span>
+                                            </div>
+                                            <div className="text-[11px] text-text-muted mt-0.5">
+                                                أبجد هوز حطي كلمن <strong>سعفص قرشت</strong> ثخذ <strong>ضظغ</strong> (س=60، ص=90، ش=300، ض=800، ظ=900، غ=1000)
+                                            </div>
+                                        </div>
+                                        {jummalMethod === 'eastern' && <CheckIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setJummalMethod('western')}
+                                        className={`p-3 rounded-xl border text-right transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                                            jummalMethod === 'western'
+                                                ? 'bg-amber-500/10 border-amber-500/50 ring-1 ring-amber-500/30 shadow-xs'
+                                                : 'bg-surface border-border-default hover:bg-surface-hover/50'
+                                        }`}
+                                    >
+                                        <div>
+                                            <div className="font-bold text-sm text-text-primary flex items-center gap-1.5">
+                                                <span>الجُمَّل الغربي (المغربي)</span>
+                                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">المغربي والأندلسي</span>
+                                            </div>
+                                            <div className="text-[11px] text-text-muted mt-0.5">
+                                                أبجد هوز حطي كلمن <strong>صعفض قرست</strong> ثخذ <strong>ظغش</strong> (ص=60، ض=90، س=300، ظ=800، غ=900، ش=1000)
+                                            </div>
+                                        </div>
+                                        {jummalMethod === 'western' && <CheckIcon className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
                     {/* Minimal Margins & Disable Frames */}
                     <SwitchItem
                         id="switch-hide-mushaf-frames"

@@ -1,5 +1,5 @@
 import React, { createContext, useContext } from 'react';
-import type { FontSize, FontStyleType, QuranEdition, WordClickBehavior, MushafType, CopyTextFormat, CopyCitationFormat, CopyMultiFormat, MushafFrameStyle, AyahHighlightDuration } from '../types';
+import type { FontSize, FontStyleType, QuranEdition, WordClickBehavior, MushafType, CopyTextFormat, CopyCitationFormat, CopyMultiFormat, MushafFrameStyle, AyahHighlightDuration, JummalMethod } from '../types';
 
 interface SettingsContextType {
     fontSize: FontSize;
@@ -74,6 +74,10 @@ interface SettingsContextType {
     setHighlightNooraniIncludeWaw: (enabled: boolean) => void;
     highlightNooraniIncludeTaaMarbuta: boolean;
     setHighlightNooraniIncludeTaaMarbuta: (enabled: boolean) => void;
+    showJummal: boolean;
+    setShowJummal: (show: boolean) => void;
+    jummalMethod: JummalMethod;
+    setJummalMethod: (method: JummalMethod) => void;
 }
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
