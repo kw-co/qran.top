@@ -23,6 +23,14 @@ import {
   JUZ_PAGE_RANGES, 
   SajdahInfo 
 } from '../data/quranSymbolsData';
+import {
+  UnifiedPageBadge,
+  UnifiedJuzBadge,
+  UnifiedHizbBadge,
+  UnifiedPageIcon,
+  UnifiedJuzIcon,
+  UnifiedHizbIcon,
+} from './QuranUnifiedBadges';
 
 interface HomeViewProps {
   surahList: SurahReference[];
@@ -258,9 +266,9 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
       <div className="bg-surface rounded-2xl shadow-xs border border-border-default overflow-hidden">
         <div className="flex items-stretch overflow-x-auto no-scrollbar">
           <TabButton tab="surahs" label="السور" icon={<BookOpenIcon className="w-4 h-4 sm:w-5 sm:h-5" />} badge={114} />
-          <TabButton tab="pages" label="صفحات" icon={<PaperIcon className="w-4 h-4 sm:w-5 sm:h-5" />} badge={604} />
-          <TabButton tab="juz" label="الأجزاء" icon={<JuzOneIcon className="w-4 h-4 sm:w-5 sm:h-5" />} badge={30} />
-          <TabButton tab="hizbs" label="الأحزاب" icon={<QueueListIcon className="w-4 h-4 sm:w-5 sm:h-5" />} badge={60} />
+          <TabButton tab="pages" label="صفحات" icon={<UnifiedPageIcon className="w-4 h-4 sm:w-5 sm:h-5" />} badge={604} />
+          <TabButton tab="juz" label="الأجزاء" icon={<UnifiedJuzIcon className="w-4 h-4 sm:w-5 sm:h-5" />} badge={30} />
+          <TabButton tab="hizbs" label="الأحزاب" icon={<UnifiedHizbIcon className="w-4 h-4 sm:w-5 sm:h-5" />} badge={60} />
           <TabButton 
             tab="symbols" 
             label="الرموز والسجدات" 
@@ -393,11 +401,9 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                     title={`صفحة ${pageNumber} • سورة ${surahName} • الجزء ${juzNumber}${sajdah ? ` • سجدة تلاوة: آية ${sajdah.ayahNumber}` : ''}`}
                     aria-label={`صفحة ${pageNumber}`}
                   >
-                    {/* Top row: Page number & Badges */}
+                    {/* Top row: Unified Page Badge & Juz/Sajdah Badges */}
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-base sm:text-lg font-bold text-text-primary group-hover:text-primary transition-colors">
-                        {pageNumber}
-                      </span>
+                      <UnifiedPageBadge pageNumber={pageNumber} asSpan size="sm" />
 
                       {sajdah ? (
                         <span 
@@ -406,14 +412,8 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                         >
                           ۩
                         </span>
-                      ) : isJuzStart ? (
-                        <span className="text-[10px] bg-primary/10 text-primary font-bold px-1 py-0.2 rounded">
-                          مطلع
-                        </span>
                       ) : (
-                        <span className="text-[10px] text-text-muted font-mono">
-                          جـ{juzNumber}
-                        </span>
+                        <UnifiedJuzBadge juzNumber={juzNumber} asSpan size="sm" />
                       )}
                     </div>
 
@@ -470,9 +470,7 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                           الصفحات: ص {pageRange.madinahStart} إلى ص {pageRange.madinahEnd} (مصحف المدينة)
                         </span>
                       </div>
-                      <span className="w-8 h-8 rounded-xl bg-primary/10 text-primary font-bold flex items-center justify-center font-mono text-sm shrink-0">
-                        {juz.number}
-                      </span>
+                      <UnifiedJuzBadge juzNumber={juz.number} asSpan size="lg" />
                     </div>
 
                     {/* Surahs included */}
@@ -544,12 +542,13 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                       <span className="font-bold text-sm sm:text-base text-text-primary">
                         الحزب {hizb.number}
                       </span>
-                      <span className="text-amber-500 font-serif font-bold text-base">۞</span>
+                      <UnifiedHizbBadge hizbNumber={hizb.number} asSpan size="md" />
                     </div>
 
-                    <span className="text-[11px] text-text-muted block">
-                      الجزء {belongingJuz}
-                    </span>
+                    <div className="flex items-center gap-1 text-[11px] text-text-muted">
+                      <UnifiedJuzBadge juzNumber={belongingJuz} asSpan size="sm" />
+                      <span>الجزء {belongingJuz}</span>
+                    </div>
 
                     <span className="text-xs text-text-secondary font-medium block">
                       يبدأ من سورة {formatSurahNameForDisplay(hizb.startSurahName)} (آية {hizb.startAyah})

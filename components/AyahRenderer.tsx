@@ -13,6 +13,7 @@ import { findSajdahByAyah, getHizbQuarterLabel, openQuranSymbolModal } from '../
 import QuranSymbolPopover from './QuranSymbolPopover';
 import { calculateWordJummal, calculateAyahJummal } from '../utils/jummalEngine';
 import JummalBreakdownPopover, { JummalBreakdownTarget } from './JummalBreakdownPopover';
+import { UnifiedHizbBadge } from './QuranUnifiedBadges';
 
 interface AyahRendererProps {
     ayahsToRender: Ayah[];
@@ -303,12 +304,14 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                             const hInfo = ayah.hizbQuarter ? getHizbQuarterLabel(ayah.hizbQuarter) : null;
                                             const tooltip = hInfo 
                                                 ? `${hInfo.fullLabel} - اضغط لمعرفة ملخص الرمز` 
-                                                : 'علامة ربع الحزب ۞ (النجمة القرآنية) - اضغط لملخص الرمز';
+                                                : 'علامة ربع الحزب (النجمة القرآنية) - اضغط لملخص الرمز';
 
                                             return (
                                                 <React.Fragment key={wIdx}>
-                                                    <button
-                                                        type="button"
+                                                    <UnifiedHizbBadge
+                                                        hizbNumber={hInfo?.hizbNumber || ayah.hizbQuarter || 1}
+                                                        title={tooltip}
+                                                        className="quran-symbol-trigger mx-1 align-middle"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             setActiveSymbolPopover({
@@ -321,12 +324,7 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                                                 triggerElement: e.currentTarget
                                                             });
                                                         }}
-                                                        className="quran-symbol-trigger inline-flex items-center justify-center mx-1 px-1.5 py-0.5 rounded-lg text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/25 border border-emerald-500/30 font-bold transition-all hover:scale-110 active:scale-95 cursor-pointer shadow-xs align-middle select-none text-base sm:text-lg font-serif"
-                                                        title={tooltip}
-                                                        aria-label={tooltip}
-                                                    >
-                                                        ۞
-                                                    </button>
+                                                    />
                                                     {' '}
                                                 </React.Fragment>
                                             );
@@ -430,12 +428,14 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                         const hInfo = ayah.hizbQuarter ? getHizbQuarterLabel(ayah.hizbQuarter) : null;
                                         const tooltip = hInfo 
                                             ? `${hInfo.fullLabel} - اضغط لمعرفة ملخص الرمز` 
-                                            : 'علامة ربع الحزب ۞ (النجمة القرآنية) - اضغط لملخص الرمز';
+                                            : 'علامة ربع الحزب (النجمة القرآنية) - اضغط لملخص الرمز';
 
                                         return (
                                             <React.Fragment key={wordIndex}>
-                                                <button
-                                                    type="button"
+                                                <UnifiedHizbBadge
+                                                    hizbNumber={hInfo?.hizbNumber || ayah.hizbQuarter || 1}
+                                                    title={tooltip}
+                                                    className="quran-symbol-trigger mx-1 align-middle"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         setActiveSymbolPopover({
@@ -448,12 +448,7 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                                             triggerElement: e.currentTarget
                                                         });
                                                     }}
-                                                    className="quran-symbol-trigger inline-flex items-center justify-center mx-1 px-1.5 py-0.5 rounded-lg text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/25 border border-emerald-500/30 font-bold transition-all hover:scale-110 active:scale-95 cursor-pointer shadow-xs align-middle select-none text-base sm:text-lg font-serif"
-                                                    title={tooltip}
-                                                    aria-label={tooltip}
-                                                >
-                                                    ۞
-                                                </button>
+                                                />
                                                 {wordIndex < arr.length - 1 && ' '}
                                             </React.Fragment>
                                         );

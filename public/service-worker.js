@@ -1,6 +1,6 @@
 // service-worker.js
 
-const STATIC_CACHE_NAME = 'qran-top-static-v38'; // Auto-stamped on every build by vite.config.ts
+const STATIC_CACHE_NAME = 'qran-top-static-v39'; // Auto-stamped on every build by vite.config.ts
 const DATA_CACHE_NAME = 'qran-top-data-v23'; // Persistent cache for Quran texts & Mushaf fonts (never deleted on UI updates)
 
 const IS_PREVIEW_HOST =

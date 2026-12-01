@@ -2,6 +2,7 @@ import React from 'react';
 import { formatSurahNameForDisplay } from '../utils/text';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { openQuranSymbolModal } from '../data/quranSymbolsData';
+import { UnifiedJuzBadge, UnifiedHizbBadge, UnifiedJuzIcon, UnifiedHizbIcon } from './QuranUnifiedBadges';
 
 interface IndexItemProps {
   type: 'الجزء' | 'الحزب';
@@ -41,7 +42,14 @@ const IndexItem: React.FC<IndexItemProps> = ({ type, number, startSurah, startAy
         className="flex items-center gap-1.5 p-2.5 bg-surface rounded-xl shadow-xs hover:shadow-md hover:bg-surface-hover hover:border-primary/50 transition-all duration-200 cursor-pointer border border-border-default h-full flex-col text-center justify-between"
         aria-label={`${type} ${number}`}
       >
-        <div className="flex-grow min-w-0 py-1">
+        <div className="flex-grow min-w-0 py-1 flex flex-col items-center">
+            <div className="mb-1">
+                {type === 'الجزء' ? (
+                    <UnifiedJuzBadge juzNumber={number} asSpan size="md" />
+                ) : (
+                    <UnifiedHizbBadge hizbNumber={number} asSpan size="md" />
+                )}
+            </div>
             <span className="text-base text-text-primary font-bold block">
                 {type} {number}
             </span>
@@ -55,7 +63,11 @@ const IndexItem: React.FC<IndexItemProps> = ({ type, number, startSurah, startAy
             className="w-full mt-2 py-1 px-2 rounded-lg text-[11px] font-bold text-primary bg-primary/5 hover:bg-primary/15 border border-primary/15 transition-colors flex items-center justify-center gap-1 cursor-pointer"
             title={`شرح ومعلومات كاملة عن ${type} ${number}`}
         >
-            <span>{type === 'الجزء' ? '📖' : '۞'}</span>
+            {type === 'الجزء' ? (
+                <UnifiedJuzIcon className="w-3.5 h-3.5 text-primary" />
+            ) : (
+                <UnifiedHizbIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            )}
             <span>شرح وتفاصيل</span>
         </button>
       </a>

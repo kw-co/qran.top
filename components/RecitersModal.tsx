@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ALL_AUDIO_EDITIONS } from '../data/audioEditions';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { SpeakerWaveIcon, SearchIcon, CheckIcon, XIcon } from './icons';
@@ -28,44 +29,48 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
         onClose();
     };
 
-    return (
+    const modalContent = (
         <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fade-in p-4"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[100] animate-fade-in p-3 sm:p-4"
+            dir="rtl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="reciters-modal-title"
             onClick={onClose}
         >
             <div
-                className="bg-surface rounded-2xl shadow-2xl w-full max-w-lg mx-auto p-5 sm:p-6 border border-border-default flex flex-col max-h-[85vh] animate-scale-up"
+                className="bg-surface rounded-2xl shadow-2xl w-full max-w-md mx-auto p-4 sm:p-5 border border-border-default flex flex-col max-h-[82vh] animate-scale-up text-right"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="flex items-center justify-between pb-4 border-b border-border-default flex-shrink-0">
-                    <div className="flex items-center gap-2.5">
-                        <div className="p-2 rounded-xl bg-primary/10 text-primary">
+                <div className="flex items-center justify-between pb-3 border-b border-border-default flex-shrink-0 gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                             <SpeakerWaveIcon className="w-5 h-5" />
                         </div>
-                        <div>
-                            <h2 id="reciters-modal-title" className="text-lg font-bold text-text-primary">
+                        <div className="text-right min-w-0">
+                            <h2 id="reciters-modal-title" className="text-base sm:text-lg font-bold text-text-primary leading-tight">
                                 قائمة الأئمة والقراء
                             </h2>
-                            <p className="text-xs text-text-muted">اختر القارئ المفضل للاستماع للتلاوة العطرة</p>
+                            <p className="text-[11px] text-text-muted mt-0.5 truncate">
+                                اختر القارئ المفضل للاستماع للتلاوة
+                            </p>
                         </div>
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="p-2 rounded-full hover:bg-surface-subtle text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                        className="w-8 h-8 rounded-full hover:bg-surface-subtle text-text-muted hover:text-text-primary transition-colors cursor-pointer flex items-center justify-center shrink-0"
                         aria-label="إغلاق"
                     >
-                        <XIcon className="w-5 h-5" />
+                        <XIcon className="w-4 h-4" />
                     </button>
                 </div>
 
                 {/* Search Bar */}
-                <div className="py-3 flex-shrink-0">
+                <div className="py-2.5 flex-shrink-0">
                     <div className="relative">
-                        <SearchIcon className="w-4 h-4 text-text-muted absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <SearchIcon className="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                             id="reciter-search-input"
                             name="reciterSearch"
@@ -74,16 +79,15 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="ابحث عن إمام أو قارئ..."
-                            className="w-full pr-10 pl-4 py-2 bg-surface-subtle border border-border-default rounded-xl text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
-                            autoFocus
+                            className="w-full pr-9 pl-3 py-2 bg-surface-subtle border border-border-default rounded-xl text-xs sm:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all text-right"
                         />
                     </div>
                 </div>
 
                 {/* Reciter List */}
-                <div className="overflow-y-auto space-y-2 pr-1 my-1 flex-1 min-h-[200px]">
+                <div className="overflow-y-auto space-y-1.5 pr-0.5 my-1 flex-1 min-h-[180px]">
                     {filteredReciters.length === 0 ? (
-                        <div className="text-center py-10 text-text-muted text-sm">
+                        <div className="text-center py-8 text-text-muted text-xs">
                             لم يتم العثور على قارئ بهذا الاسم
                         </div>
                     ) : (
@@ -92,27 +96,27 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                             return (
                                 <button
                                     key={reciter.identifier}
+                                    type="button"
                                     onClick={() => handleSelect(reciter.identifier)}
-                                    className={`w-full p-3.5 rounded-xl border text-right transition-all flex items-center justify-between cursor-pointer ${
+                                    className={`w-full px-3 py-2.5 rounded-xl border text-right transition-all flex items-center justify-between gap-2 cursor-pointer ${
                                         isSelected
-                                            ? 'bg-primary/10 border-primary text-primary font-bold shadow-xs'
-                                            : 'bg-surface-subtle border-border-default/60 hover:bg-surface-hover hover:border-primary/40 text-text-primary'
+                                            ? 'bg-primary/10 border-primary text-primary font-bold shadow-2xs'
+                                            : 'bg-surface-subtle/70 border-border-default/60 hover:bg-surface-hover hover:border-primary/40 text-text-primary'
                                     }`}
                                 >
-                                    <div className="flex items-center gap-3">
-                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
-                                            isSelected ? 'bg-primary text-white' : 'bg-surface text-text-muted border border-border-default'
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                            isSelected ? 'bg-primary text-white' : 'bg-surface text-primary/80 border border-border-default'
                                         }`}>
-                                            🕌
+                                            <SpeakerWaveIcon className="w-3.5 h-3.5" />
                                         </div>
-                                        <div>
-                                            <div className="text-sm font-bold">{reciter.name}</div>
-                                            <div className="text-xs opacity-75 font-sans" dir="ltr">{reciter.englishName}</div>
-                                        </div>
+                                        <span className="text-xs sm:text-sm font-bold truncate">
+                                            {reciter.name}
+                                        </span>
                                     </div>
                                     {isSelected && (
-                                        <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center flex-shrink-0">
-                                            <CheckIcon className="w-4 h-4" />
+                                        <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center flex-shrink-0">
+                                            <CheckIcon className="w-3.5 h-3.5" />
                                         </div>
                                     )}
                                 </button>
@@ -122,10 +126,11 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                 </div>
 
                 {/* Footer */}
-                <div className="pt-3 border-t border-border-default flex-shrink-0 text-center">
+                <div className="pt-2.5 border-t border-border-default flex-shrink-0 text-center">
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="w-full py-2.5 rounded-xl bg-surface-subtle border border-border-default font-semibold text-xs text-text-secondary hover:bg-surface-hover transition-colors cursor-pointer"
+                        className="w-full py-2 rounded-xl bg-surface-subtle border border-border-default font-semibold text-xs text-text-secondary hover:bg-surface-hover transition-colors cursor-pointer"
                     >
                         إغلاق
                     </button>
@@ -133,6 +138,8 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
             </div>
         </div>
     );
+
+    return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };
 
 export default RecitersModal;

@@ -12,6 +12,7 @@ import WordActionPopover from './WordActionPopover';
 import WordMorphologyModal from './WordMorphologyModal';
 import { findSajdahByAyah, openQuranSymbolModal } from '../data/quranSymbolsData';
 import { getDigitSumBreakdown } from '../utils/digitSum';
+import { UnifiedPageBadge, UnifiedJuzBadge, UnifiedHizbBadge } from './QuranUnifiedBadges';
 
 interface SearchResultItemProps {
   ayah: Ayah;
@@ -43,6 +44,7 @@ interface SearchResultItemProps {
     activeDiacriticFilter?: string;
     activePhraseFilter?: string;
     exactMatch?: boolean;
+    isRootSearch?: boolean;
 }
 
 const cleanVoweledWord = (text: string | undefined | null): string => {
@@ -96,7 +98,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
     fontSize, fontStyle, searchType, isCurrentlyPlaying, isPlaybackLoading, itemRef, pulsingWordIndex,
     resultIndex, simpleAyahText, onUthmaniWordClick, onSaveAyah, onCopyAyah, onPlayAyah, copiedAyah,
     imlaeiSimpleData, simpleCleanData, isDigitSum, targetAyahNumber, inResultsFilter,
-    activeDiacriticFilter, activePhraseFilter, exactMatch
+    activeDiacriticFilter, activePhraseFilter, exactMatch, isRootSearch
 }) => {
     const { wordClickBehavior, enableWordAudio, enableMorphology, showMuqattaatInSearch, highlightHaMeem, highlightNoorani, highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta } = useSettingsContext();
 
@@ -370,15 +372,16 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                 } else {
                     const validQueryWords = queryWords.map(normalizeArabicText).filter(q => q.length > 0);
                     if (validQueryWords.length > 0) {
+                        const requireExactWord = Boolean(isRootSearch) || Boolean(exactMatch && validQueryWords.length === 1);
                         if (isImlaeiSearch) {
                             const iWord = alignmentInfo[index]?.imlaeiWord;
                             if (iWord) {
                                 const iNorm = normalizeArabicText(iWord);
-                                isMatch = iNorm.length > 0 && validQueryWords.some(q => (exactMatch && validQueryWords.length === 1) ? iNorm === q : iNorm.includes(q));
+                                isMatch = iNorm.length > 0 && validQueryWords.some(q => requireExactWord ? iNorm === q : iNorm.includes(q));
                             }
                         } else {
                             const uNorm = normalizeArabicText(word);
-                            isMatch = uNorm.length > 0 && validQueryWords.some(q => (exactMatch && validQueryWords.length === 1) ? uNorm === q : uNorm.includes(q));
+                            isMatch = uNorm.length > 0 && validQueryWords.some(q => requireExactWord ? uNorm === q : uNorm.includes(q));
                         }
                     }
                 }
@@ -422,8 +425,9 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                     : 'bg-surface-subtle'
             }`}
         >
-            <div className="flex justify-between items-center mb-2 gap-4">
-                <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex justify-between items-start mb-2.5 gap-2">
+                {/* Right Side: Surah Name + Ayah Number Medallion (and optional Muqattaat/Sajdah/DigitSum below) */}
+                <div className="flex flex-col items-start gap-1.5 min-w-0">
                     {(() => {
                         const cleanSurahName = (displayAyah.surah?.name || '').replace(/^(سُورَةُ|سورة)\s*/, '');
                         return (
@@ -432,9 +436,9 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                                 className="inline-flex items-center gap-1.5 text-primary-text font-bold cursor-pointer rounded-md p-1 -m-1 hover:bg-surface-hover transition-colors group"
                                 aria-label={`الانتقال إلى ${cleanSurahName} الآية ${displayAyah.numberInSurah}`}
                             >
-                                <span className="font-quran-title text-base sm:text-lg">{cleanSurahName}</span>
+                                <span className="font-quran-title text-base sm:text-lg whitespace-nowrap">{cleanSurahName}</span>
                                 <span 
-                                    className="inline-flex items-center justify-center relative w-7 h-7 sm:w-7.5 sm:h-7.5 select-none text-primary align-middle group-hover:scale-110 transition-transform"
+                                    className="inline-flex items-center justify-center relative w-7 h-7 sm:w-7.5 sm:h-7.5 select-none text-primary align-middle group-hover:scale-110 transition-transform flex-shrink-0"
                                     title={`الآية ${displayAyah.numberInSurah}`}
                                 >
                                     <svg 
@@ -463,166 +467,165 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                         );
                     })()}
 
-                    {madinahPageNumber && (
-                        <a
-                            href={`#/page/${madinahPageNumber}?ayah=${displayAyah.numberInSurah}`}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-surface text-text-secondary border border-border-default hover:text-primary hover:border-primary/40 transition-all cursor-pointer shadow-2xs"
-                            title={`الصفحة ${madinahPageNumber} (مصحف المدينة)`}
-                            aria-label={`الصفحة ${madinahPageNumber}`}
-                        >
-                            <PaperIcon className="w-3.5 h-3.5 text-primary" />
-                            <span>{madinahPageNumber}</span>
-                        </a>
-                    )}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                        {(() => {
+                            const letters = getSurahMuqattaat(displayAyah.surah?.number);
+                            if (!letters || !showMuqattaatInSearch) return null;
+                            return (
+                                <button 
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        e.preventDefault();
+                                        if (displayAyah.surah) {
+                                            const safeQuery = currentQuery ? encodeURIComponent(currentQuery) : '';
+                                            window.location.hash = `#/search/${safeQuery}?search_edition=${searchEdition || 'quran-simple-clean'}&ts=${displayAyah.surah.number}`;
+                                        }
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] md:text-xs font-medium bg-primary/5 text-primary border border-primary/10 hover:bg-primary/10 active:scale-95 dark:bg-primary/10 dark:text-primary dark:border-primary/25 transition-all cursor-pointer select-none"
+                                >
+                                    <SparklesIcon className="w-2.5 h-2.5 flex-shrink-0 text-primary/70" />
+                                    <span className="font-semibold">{letters}</span>
+                                </button>
+                            );
+                        })()}
 
-                    {searchType === 'number' && isDigitSum && targetAyahNumber && (() => {
-                        const breakdown = getDigitSumBreakdown(displayAyah.numberInSurah, targetAyahNumber);
-                        if (!breakdown) return null;
-                        return (
-                            <span 
-                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 shadow-2xs" 
-                                title={`مجموع خانات الآية ${displayAyah.numberInSurah}: ${breakdown.formula}`}
-                            >
-                                <span className="font-sans text-[11px] opacity-75">مجموع الخانات:</span>
-                                <span>{breakdown.formula}</span>
-                            </span>
-                        );
-                    })()}
+                        {(() => {
+                            const sNum = displayAyah.surah?.number || 0;
+                            const sajdah = findSajdahByAyah(sNum, displayAyah.numberInSurah);
+                            if (!sajdah) return null;
+                            return (
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        openQuranSymbolModal({ type: 'sajdah', sajdahNumber: sajdah.sajdahNumber });
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-all cursor-pointer shadow-xs"
+                                    title={`سجدة تلاوة رقم ${sajdah.sajdahNumber} من 15 (${sajdah.agreementType}) - اضغط لمعرفة التفاصيل`}
+                                >
+                                    <span className="text-sm font-serif leading-none">۩</span>
+                                    <span>سجدة {sajdah.sajdahNumber}</span>
+                                </button>
+                            );
+                        })()}
 
-                    {(() => {
-                        const sNum = displayAyah.surah?.number || 0;
-                        const sajdah = findSajdahByAyah(sNum, displayAyah.numberInSurah);
-                        if (!sajdah) return null;
-                        return (
-                            <button
-                                type="button"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    openQuranSymbolModal({ type: 'sajdah', sajdahNumber: sajdah.sajdahNumber });
-                                }}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-all cursor-pointer shadow-xs"
-                                title={`سجدة تلاوة رقم ${sajdah.sajdahNumber} من 15 (${sajdah.agreementType}) - اضغط لمعرفة التفاصيل`}
-                            >
-                                <span className="text-sm font-serif leading-none">۩</span>
-                                <span>سجدة {sajdah.sajdahNumber}</span>
-                            </button>
-                        );
-                    })()}
-
-                    {displayAyah.juz && (
-                        <button
-                            type="button"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                openQuranSymbolModal({ type: 'juz', juzNumber: displayAyah.juz });
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-surface text-text-secondary border border-border-default hover:text-primary hover:border-primary/40 transition-all cursor-pointer shadow-2xs"
-                            title={`الجزء ${displayAyah.juz} - اضغط لمعرفة تفاصيل وسور هذا الجزء`}
-                            aria-label={`الجزء ${displayAyah.juz}`}
-                        >
-                            <span>📖</span>
-                            <span>{displayAyah.juz}</span>
-                        </button>
-                    )}
-
-                    {displayAyah.hizbQuarter && (
-                        <button
-                            type="button"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                openQuranSymbolModal({ type: 'hizb', quarterNumber: displayAyah.hizbQuarter });
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-all cursor-pointer shadow-2xs"
-                            title={`الربع ${displayAyah.hizbQuarter} من 240 - اضغط لعرض التفاصيل`}
-                            aria-label={`الربع ${displayAyah.hizbQuarter}`}
-                        >
-                            <span>۞</span>
-                            <span>{displayAyah.hizbQuarter}</span>
-                        </button>
-                    )}
+                        {searchType === 'number' && isDigitSum && targetAyahNumber && (() => {
+                            const breakdown = getDigitSumBreakdown(displayAyah.numberInSurah, targetAyahNumber);
+                            if (!breakdown) return null;
+                            return (
+                                <span 
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 shadow-2xs" 
+                                    title={`مجموع خانات الآية ${displayAyah.numberInSurah}: ${breakdown.formula}`}
+                                >
+                                    <span className="font-sans text-[11px] opacity-75">مجموع الخانات:</span>
+                                    <span>{breakdown.formula}</span>
+                                </span>
+                            );
+                        })()}
+                    </div>
                 </div>
 
-                <div className="flex items-center gap-2 flex-shrink-0">
-                    {(() => {
-                        const letters = getSurahMuqattaat(displayAyah.surah?.number);
-                        if (!letters || !showMuqattaatInSearch) return null;
-                        return (
-                            <button 
+                {/* Left Side: 2 Clean Rows -> Row 1: Unified Page, Juz, Hizb Badges | Row 2: Tools directly below */}
+                <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+                    {/* Row 1 (Top-Left): Page, Juz, Hizb with Unified Symbols */}
+                    <div className="flex items-center gap-1">
+                        {madinahPageNumber && (
+                            <UnifiedPageBadge
+                                pageNumber={madinahPageNumber}
+                                href={`#/page/${madinahPageNumber}?surah=${displayAyah.surah?.number || ''}&ayah=${displayAyah.numberInSurah}`}
+                                title={`الصفحة ${madinahPageNumber} (مصحف المدينة)`}
+                                size="sm"
+                            />
+                        )}
+
+                        {displayAyah.juz && (
+                            <UnifiedJuzBadge
+                                juzNumber={displayAyah.juz}
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    e.preventDefault();
-                                    if (displayAyah.surah) {
-                                        const safeQuery = currentQuery ? encodeURIComponent(currentQuery) : '';
-                                        window.location.hash = `#/search/${safeQuery}?search_edition=${searchEdition || 'quran-simple-clean'}&ts=${displayAyah.surah.number}`;
-                                    }
+                                    openQuranSymbolModal({ type: 'juz', juzNumber: displayAyah.juz });
                                 }}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] md:text-xs font-medium bg-primary/5 text-primary border border-primary/10 hover:bg-primary/10 active:scale-95 dark:bg-primary/10 dark:text-primary dark:border-primary/25 transition-all cursor-pointer select-none"
+                                title={`الجزء ${displayAyah.juz} - اضغط لمعرفة تفاصيل وسور هذا الجزء`}
+                                size="sm"
+                            />
+                        )}
+
+                        {displayAyah.hizbQuarter && (
+                            <UnifiedHizbBadge
+                                hizbOrQuarterNumber={displayAyah.hizbQuarter}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    openQuranSymbolModal({ type: 'hizb', quarterNumber: displayAyah.hizbQuarter });
+                                }}
+                                title={`الربع ${displayAyah.hizbQuarter} من 240 - اضغط لعرض التفاصيل`}
+                                size="sm"
+                            />
+                        )}
+                    </div>
+
+                    {/* Row 2 (Bottom-Left): Action Tools directly under Page/Juz/Hizb */}
+                    <div className="flex items-center gap-1.5">
+                        {displayAyah.surah?.number && (
+                            <a
+                                href={`https://corpuscoranicum.de/en/verse-navigator/sura/${displayAyah.surah.number}/verse/${displayAyah.numberInSurah}/manuscripts`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="p-1.5 rounded-lg text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition-all flex items-center justify-center shadow-2xs"
+                                aria-label="نسخ المصحف التاريخية (Corpus Coranicum)"
+                                title="نسخ المصحف والمخطوطات التاريخية لهذه الآية"
                             >
-                                <SparklesIcon className="w-2.5 h-2.5 flex-shrink-0 text-primary/70" />
-                                <span className="font-semibold">{letters}</span>
+                                <AncientManuscriptIcon className="w-4 h-4 text-amber-700 dark:text-amber-400" />
+                            </a>
+                        )}
+                        {onPlayAyah && (
+                            <button
+                                onClick={() => onPlayAyah(resultIndex)}
+                                className={`p-1.5 rounded-lg border transition-all flex items-center gap-1 text-xs font-semibold ${
+                                    isCurrentlyPlaying
+                                        ? 'bg-primary text-white border-primary shadow-xs'
+                                        : 'text-text-secondary hover:text-primary hover:bg-surface-hover border-border-default'
+                                }`}
+                                aria-label="تشغيل صوت الآية"
+                                title="استماع لهذه الآية"
+                            >
+                                {isCurrentlyPlaying && isPlaybackLoading ? (
+                                    <SpinnerIcon className="w-4 h-4 animate-spin text-white" />
+                                ) : isCurrentlyPlaying ? (
+                                    <SpeakerWaveIcon className="w-4 h-4 text-white animate-pulse" />
+                                ) : (
+                                    <PlayIcon className="w-4 h-4 text-primary" />
+                                )}
+                                <span className="hidden sm:inline">استماع</span>
                             </button>
-                        );
-                    })()}
-                    {displayAyah.surah?.number && (
-                        <a
-                            href={`https://corpuscoranicum.de/en/verse-navigator/sura/${displayAyah.surah.number}/verse/${displayAyah.numberInSurah}/manuscripts`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="p-1.5 rounded-lg text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition-all flex items-center justify-center shadow-2xs"
-                            aria-label="نسخ المصحف التاريخية (Corpus Coranicum)"
-                            title="نسخ المصحف والمخطوطات التاريخية لهذه الآية"
-                        >
-                            <AncientManuscriptIcon className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-                        </a>
-                    )}
-                    {onPlayAyah && (
-                        <button
-                            onClick={() => onPlayAyah(resultIndex)}
-                            className={`p-1.5 rounded-lg border transition-all flex items-center gap-1 text-xs font-semibold ${
-                                isCurrentlyPlaying
-                                    ? 'bg-primary text-white border-primary shadow-xs'
-                                    : 'text-text-secondary hover:text-primary hover:bg-surface-hover border-border-default'
-                            }`}
-                            aria-label="تشغيل صوت الآية"
-                            title="استماع لهذه الآية"
-                        >
-                            {isCurrentlyPlaying && isPlaybackLoading ? (
-                                <SpinnerIcon className="w-4 h-4 animate-spin text-white" />
-                            ) : isCurrentlyPlaying ? (
-                                <SpeakerWaveIcon className="w-4 h-4 text-white animate-pulse" />
-                            ) : (
-                                <PlayIcon className="w-4 h-4 text-primary" />
-                            )}
-                            <span className="hidden sm:inline">استماع</span>
-                        </button>
-                    )}
-                    {onCopyAyah && (
-                        <button
-                            onClick={() => onCopyAyah(displayAyah)}
-                            className="p-1.5 rounded-lg text-text-secondary hover:text-primary hover:bg-surface-hover border border-border-default transition-all flex items-center gap-1 text-xs font-semibold"
-                            aria-label="نسخ الآية"
-                            title="نسخ الآية مع المرجع"
-                        >
-                            {copiedAyah === displayAyah.number ? (
-                                <CheckIcon className="w-4 h-4 text-green-500" />
-                            ) : (
-                                <CopyIcon className="w-4 h-4 text-primary" />
-                            )}
-                            <span className="hidden sm:inline">نسخ</span>
-                        </button>
-                    )}
-                    {onSaveAyah && (
-                        <button
-                            onClick={() => onSaveAyah(displayAyah)}
-                            className="p-1.5 rounded-lg text-text-secondary hover:text-primary hover:bg-surface-hover border border-border-default transition-all flex items-center gap-1 text-xs font-semibold"
-                            aria-label="حفظ الآية في الدفتر"
-                            title="حفظ الآية في الدفتر"
-                        >
-                            <BookmarkIcon className="w-4 h-4 text-primary" />
-                            <span className="hidden sm:inline">حفظ</span>
-                        </button>
-                    )}
+                        )}
+                        {onCopyAyah && (
+                            <button
+                                onClick={() => onCopyAyah(displayAyah)}
+                                className="p-1.5 rounded-lg text-text-secondary hover:text-primary hover:bg-surface-hover border border-border-default transition-all flex items-center gap-1 text-xs font-semibold"
+                                aria-label="نسخ الآية"
+                                title="نسخ الآية مع المرجع"
+                            >
+                                {copiedAyah === displayAyah.number ? (
+                                    <CheckIcon className="w-4 h-4 text-green-500" />
+                                ) : (
+                                    <CopyIcon className="w-4 h-4 text-primary" />
+                                )}
+                                <span className="hidden sm:inline">نسخ</span>
+                            </button>
+                        )}
+                        {onSaveAyah && (
+                            <button
+                                onClick={() => onSaveAyah(displayAyah)}
+                                className="p-1.5 rounded-lg text-text-secondary hover:text-primary hover:bg-surface-hover border border-border-default transition-all flex items-center gap-1 text-xs font-semibold"
+                                aria-label="حفظ الآية في الدفتر"
+                                title="حفظ الآية في الدفتر"
+                            >
+                                <BookmarkIcon className="w-4 h-4 text-primary" />
+                                <span className="hidden sm:inline">حفظ</span>
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
             <p

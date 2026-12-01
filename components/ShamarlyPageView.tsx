@@ -14,6 +14,7 @@ import { QURAN_INDEX } from '../quranIndex';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { useTheme } from '../hooks/useTheme';
 import { openQuranSymbolModal } from '../data/quranSymbolsData';
+import { UnifiedJuzBadge, UnifiedPageBadge } from './QuranUnifiedBadges';
 
 interface ShamarlyPageViewProps {
     pageNumber: number;
@@ -302,28 +303,18 @@ export const ShamarlyPageView: React.FC<ShamarlyPageViewProps> = ({
                         </div>
 
                         {/* Left: Juz Number */}
-                        <button
-                            type="button"
+                        <UnifiedJuzBadge
+                            juzNumber={pageInfo.juzNumber}
                             onClick={() => openQuranSymbolModal({ type: 'juz', juzNumber: pageInfo.juzNumber })}
-                            className="hover:text-amber-900 dark:hover:text-amber-300 hover:underline transition-colors cursor-pointer flex items-center gap-1 font-bold"
-                            title={`شرح ومعلومات الجزء ${pageInfo.juzNumber} - اضغط لمعرفة التفاصيل`}
-                        >
-                            <span>📖</span>
-                            <span>الجزء {pageInfo.juzNumber.toLocaleString('ar-EG')}</span>
-                        </button>
+                        />
                     </>
                 ) : (
                     <>
                         {/* Right: Juz Number */}
-                        <button
-                            type="button"
+                        <UnifiedJuzBadge
+                            juzNumber={pageInfo.juzNumber}
                             onClick={() => openQuranSymbolModal({ type: 'juz', juzNumber: pageInfo.juzNumber })}
-                            className="hover:text-amber-900 dark:hover:text-amber-300 hover:underline transition-colors cursor-pointer flex items-center gap-1 font-bold"
-                            title={`شرح ومعلومات الجزء ${pageInfo.juzNumber} - اضغط لمعرفة التفاصيل`}
-                        >
-                            <span>📖</span>
-                            <span>الجزء {pageInfo.juzNumber.toLocaleString('ar-EG')}</span>
-                        </button>
+                        />
 
                         {/* Center: Integrated Subtle Zoom Controls */}
                         <div className="flex items-center gap-1.5 opacity-70 hover:opacity-100 transition-opacity">
@@ -551,19 +542,12 @@ export const ShamarlyPageView: React.FC<ShamarlyPageViewProps> = ({
                         <span className="text-xs text-text-muted font-mono">/ {SHAMARLY_TOTAL_PAGES}</span>
                     </form>
                 ) : (
-                    <button
-                        type="button"
+                    <UnifiedPageBadge
+                        pageNumber={safePage}
                         onClick={() => setIsJumping(true)}
-                        className="group flex items-baseline gap-1 cursor-pointer"
                         title="انقر للانتقال المباشر لرقم صفحة"
-                    >
-                        <span className="font-bold font-mono text-lg text-amber-800 dark:text-amber-500 group-hover:underline">
-                            {safePage.toLocaleString('ar-EG')}
-                        </span>
-                        <span className="text-[10px] text-text-muted font-mono">
-                            / {SHAMARLY_TOTAL_PAGES.toLocaleString('ar-EG')}
-                        </span>
-                    </button>
+                        size="lg"
+                    />
                 )}
 
                 <button 

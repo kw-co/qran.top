@@ -304,23 +304,36 @@ export const SearchView: React.FC<SearchViewProps> = ({
     setCachedAnalysisExists(false);
   }, [query, correctedQuery, searchType]);
 
-  itemRefs.current = displayedResults.map((_, i) => itemRefs.current[i] ?? React.createRef());
+  itemRefs.current = filteredResults.map((_, i) => itemRefs.current[i] ?? React.createRef());
+
+  const lastScrolledPlayingAyahRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (currentlyPlayingAyahGlobalNumber) {
-        const playingIndex = displayedResults.findIndex(ayah => ayah.number === currentlyPlayingAyahGlobalNumber);
-        if (playingIndex !== -1) {
-            if (playingIndex >= visibleCount) {
-                setVisibleCount(playingIndex + 20);
-            }
-            setTimeout(() => {
-                if (itemRefs.current[playingIndex]?.current) {
-                    itemRefs.current[playingIndex].current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }
-            }, 100);
-        }
+    if (!currentlyPlayingAyahGlobalNumber) {
+      lastScrolledPlayingAyahRef.current = null;
+      return;
     }
-  }, [currentlyPlayingAyahGlobalNumber, displayedResults, visibleCount]);
+    const playingIndex = filteredResults.findIndex(ayah => ayah.number === currentlyPlayingAyahGlobalNumber);
+    if (playingIndex !== -1) {
+      if (playingIndex >= visibleCount) {
+        setVisibleCount(playingIndex + 20);
+        return;
+      }
+      if (lastScrolledPlayingAyahRef.current !== currentlyPlayingAyahGlobalNumber) {
+        lastScrolledPlayingAyahRef.current = currentlyPlayingAyahGlobalNumber;
+        setTimeout(() => {
+          const el = itemRefs.current[playingIndex]?.current;
+          if (el) {
+            const rect = el.getBoundingClientRect();
+            const isAlreadyWellVisible = rect.top >= 70 && rect.bottom <= window.innerHeight - 100;
+            if (!isAlreadyWellVisible) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }
+        }, 100);
+      }
+    }
+  }, [currentlyPlayingAyahGlobalNumber, filteredResults, visibleCount]);
 
   const handleSaveSearch = () => {
     const queryToSave = correctedQuery || query;
@@ -381,24 +394,101 @@ export const SearchView: React.FC<SearchViewProps> = ({
     }
   };
   
-  const handlePlayAll = () => {
-    if (displayedResults.length > 0) {
-      onStartPlayback(displayedResults, selectedAudioEdition, 0, {
+  const activePlaylistResults = useMemo(() => {
+    return filteredResults.length > 0 ? filteredResults : displayedResults;
+  }, [filteredResults, displayedResults]);
+
+  const handlePlayAll = useCallback(() => {
+    if (activePlaylistResults.length > 0) {
+      onStartPlayback(activePlaylistResults, selectedAudioEdition, 0, {
         isExplicitPlaylist: true,
         repeatAyahTarget: 1,
         repeatPlaylistTarget: 1,
       });
     }
-  };
-
+  }, [activePlaylistResults, onStartPlayback, selectedAudioEdition]);
 
   const handlePlaySingleAyah = useCallback((index: number) => {
-    if (displayedResults.length > 0) {
-      onStartPlayback(displayedResults, selectedAudioEdition, index, {
+    if (activePlaylistResults.length > 0) {
+      onStartPlayback(activePlaylistResults, selectedAudioEdition, index, {
         isExplicitPlaylist: true,
       });
     }
-  }, [displayedResults, onStartPlayback, selectedAudioEdition]);
+  }, [activePlaylistResults, onStartPlayback, selectedAudioEdition]);
+
+  // Listen for the bottom floating Toolbox Play button to play the ayah currently in front of the user
+  useEffect(() => {
+    const handlePlayFromViewport = () => {
+      if (activePlaylistResults.length === 0) return;
+
+      const elements = document.querySelectorAll('[id^="search-result-ayah-"]');
+      let targetGlobalAyahNumber: number | null = null;
+
+      if (elements.length > 0) {
+        let chosenElement: Element | null = null;
+        const headerOffset = 120;
+
+        // 1. Check if a tall card spans across the upper/middle reading area of the screen
+        for (let i = 0; i < elements.length; i++) {
+          const el = elements[i];
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= headerOffset && rect.bottom >= window.innerHeight * 0.45) {
+            chosenElement = el;
+            break;
+          }
+        }
+
+        // 2. Otherwise find the visible card whose top is closest to the reading line just below the header
+        if (!chosenElement) {
+          let closestDistance = Infinity;
+          elements.forEach((el) => {
+            const rect = el.getBoundingClientRect();
+            if (rect.bottom > 150 && rect.top < window.innerHeight - 60) {
+              const distance = Math.abs(rect.top - headerOffset);
+              if (distance < closestDistance) {
+                closestDistance = distance;
+                chosenElement = el;
+              }
+            }
+          });
+        }
+
+        // 3. Fallback to any visible card in the viewport
+        if (!chosenElement) {
+          elements.forEach((el) => {
+            if (chosenElement) return;
+            const rect = el.getBoundingClientRect();
+            if (rect.bottom > 0 && rect.top < window.innerHeight) {
+              chosenElement = el;
+            }
+          });
+        }
+
+        if (chosenElement) {
+          const idAttr = (chosenElement as HTMLElement).id || '';
+          const parsedNum = parseInt(idAttr.replace('search-result-ayah-', ''), 10);
+          if (!isNaN(parsedNum) && parsedNum > 0) {
+            targetGlobalAyahNumber = parsedNum;
+          }
+        }
+      }
+
+      let startIndex = 0;
+      if (targetGlobalAyahNumber !== null) {
+        const foundIdx = activePlaylistResults.findIndex(a => a.number === targetGlobalAyahNumber);
+        if (foundIdx !== -1) {
+          startIndex = foundIdx;
+        }
+      }
+
+      onStartPlayback(activePlaylistResults, selectedAudioEdition, startIndex, {
+        isExplicitPlaylist: true,
+      });
+    };
+
+    window.addEventListener('toolbox-play-from-viewport', handlePlayFromViewport);
+    return () => window.removeEventListener('toolbox-play-from-viewport', handlePlayFromViewport);
+  }, [activePlaylistResults, onStartPlayback, selectedAudioEdition]);
 
   // --- Ayah Action Handlers ---
   const handleUthmaniWordClick = useCallback((e: React.MouseEvent<HTMLButtonElement>, resultIndex: number, simpleAyahText: string) => {
@@ -579,6 +669,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       activeDiacriticFilter={activeDiacriticFilter}
                       activePhraseFilter={activePhraseFilter}
                       exactMatch={exactMatch}
+                      isRootSearch={isRootSearch}
                     />
                   );
                 })}

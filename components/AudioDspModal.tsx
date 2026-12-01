@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { audioDspService, AudioDspConfig, DEFAULT_DSP_CONFIG } from '../services/audioDspService';
 import { SparklesIcon, XIcon, CheckIcon } from './icons';
 
@@ -34,9 +35,9 @@ export const AudioDspModal: React.FC<AudioDspModalProps> = ({ isOpen, onClose })
         audioDspService.saveConfig(DEFAULT_DSP_CONFIG);
     };
 
-    return (
+    const modalContent = (
         <div 
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-xs animate-fade-in"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-3 bg-black/60 backdrop-blur-xs animate-fade-in"
             onClick={onClose}
             dir="rtl"
         >
@@ -270,4 +271,6 @@ export const AudioDspModal: React.FC<AudioDspModalProps> = ({ isOpen, onClose })
             </div>
         </div>
     );
+
+    return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };

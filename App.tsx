@@ -318,7 +318,7 @@ const App: React.FC = () => {
                         onStartPlayback={handleStartPlayback}
                         isPlaybackLoading={!!playbackInfo?.trigger}
                     />
-                    <main className="pt-8 pb-24">
+                    <main className="pt-2 sm:pt-6 pb-24">
                         <AppRouter
                             pathParts={pathParts}
                             queryParams={queryParams}

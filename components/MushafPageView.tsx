@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallback } from 'react';
 import { fetchPageVersesV4, QuranV4Verse } from '../services/quranApiV4';
 import { QURAN_INDEX } from '../quranIndex';
 import { useSettingsContext } from '../contexts/SettingsContext';
@@ -9,6 +9,7 @@ import { openQuranSymbolModal } from '../data/quranSymbolsData';
 import { CopyPageModal, PageAyahForCopy } from './CopyPageModal';
 import { CopyIcon } from './icons';
 import { normalizeArabicText } from '../utils/text';
+import { UnifiedJuzBadge, UnifiedPageBadge } from './QuranUnifiedBadges';
 
 interface MushafPageViewProps {
   pageNumber: number;
@@ -116,6 +117,22 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
     return () => { isMounted = false; };
   }, [pageNumber]);
 
+  const scrollElementToCenter = (element: HTMLElement) => {
+    try {
+      const rect = element.getBoundingClientRect();
+      const scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+      const targetY = Math.max(0, rect.top + scrollTop - (window.innerHeight / 2) + (rect.height / 2));
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    } catch {
+      // ignore
+    }
+    try {
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch {
+      // ignore
+    }
+  };
+
   // Scroll to highlighted ayah when page and verses load
   useEffect(() => {
     if (highlightAyahNumber && !loading) {
@@ -123,20 +140,27 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
       const elementId = `ayah-${targetSurah}-${highlightAyahNumber}`;
       
       let attempts = 0;
+      let followUpTimer: ReturnType<typeof setTimeout> | null = null;
       const intervalId = setInterval(() => {
-        const element = document.getElementById(elementId);
+        const element =
+          document.getElementById(elementId) ||
+          (document.querySelector(`[id^="ayah-"][id$="-${highlightAyahNumber}"]`) as HTMLElement | null);
         attempts++;
         if (element) {
           clearInterval(intervalId);
-          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } else if (attempts > 30) {
+          scrollElementToCenter(element);
+          followUpTimer = setTimeout(() => scrollElementToCenter(element), 200);
+        } else if (attempts > 35) {
           clearInterval(intervalId);
         }
-      }, 100);
+      }, 80);
 
-      return () => clearInterval(intervalId);
+      return () => {
+        clearInterval(intervalId);
+        if (followUpTimer) clearTimeout(followUpTimer);
+      };
     }
-  }, [loading, highlightAyahNumber, targetSurahNumber, pageNumber]);
+  }, [loading, highlightAyahNumber, targetSurahNumber, pageNumber, verses]);
 
   // Scroll to playing ayah during audio playback
   useEffect(() => {
@@ -147,11 +171,94 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
         const elementId = `ayah-${sNum}-${playingVerse.verse_number}`;
         const element = document.getElementById(elementId);
         if (element) {
-          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          scrollElementToCenter(element);
         }
       }
     }
   }, [currentlyPlayingAyahGlobalNumber, loading, verses]);
+
+  const mainRef = useRef<HTMLElement>(null);
+
+  // Auto-fit all 15 lines edge-to-edge inside the Mushaf frame to maximize font size on mobile while preventing any overflow at 120% browser zoom
+  const fitLinesToFrame = useCallback(() => {
+    const mainEl = mainRef.current;
+    if (!mainEl) return;
+
+    const availableWidth = mainEl.clientWidth - 2;
+    if (availableWidth <= 0) return;
+
+    const useMadinahGlyphFont = fontStyle === 'mushaf' && isFontReady;
+    const basePx = useMadinahGlyphFont
+      ? Math.min(38, Math.max(14, availableWidth * 0.056))
+      : Math.min(30, Math.max(12, availableWidth * 0.044));
+
+    const lineEls = Array.from(mainEl.querySelectorAll<HTMLElement>('.mushaf-line-fit'));
+    if (lineEls.length === 0) return;
+
+    // Pass 1: Reset transforms and apply uniform container-based pixel font size
+    for (const el of lineEls) {
+      el.style.transform = 'none';
+      el.style.width = '100%';
+      el.style.fontSize = `${basePx}px`;
+    }
+
+    // Measure the widest line on this page
+    let maxScrollWidth = 0;
+    for (const el of lineEls) {
+      if (el.scrollWidth > maxScrollWidth) {
+        maxScrollWidth = el.scrollWidth;
+      }
+    }
+
+    // Pass 2: Scale uniform font size so the widest line fills availableWidth (enlarging on mobile if room exists, or shrinking if 120% zoom overflows)
+    if (maxScrollWidth > 0) {
+      const ratio = (availableWidth / maxScrollWidth) * 0.992;
+      const maxAllowedPx = useMadinahGlyphFont ? 38 : 30;
+      const fittedPx = Math.min(maxAllowedPx, Math.max(9.5, basePx * ratio));
+      for (const el of lineEls) {
+        el.style.fontSize = `${fittedPx}px`;
+      }
+    }
+
+    // Pass 3: Fail-safe per-line horizontal fit if Android Chrome forced minimum text inflation still overflows
+    for (const el of lineEls) {
+      const sw = el.scrollWidth;
+      if (sw > availableWidth + 1) {
+        const lineScale = (availableWidth / sw) * 0.994;
+        el.style.transformOrigin = 'right center';
+        el.style.transform = `scaleX(${lineScale})`;
+      }
+    }
+  }, [fontStyle, isFontReady]);
+
+  useLayoutEffect(() => {
+    if (loading) return;
+    fitLinesToFrame();
+
+    const mainEl = mainRef.current;
+    let ro: ResizeObserver | null = null;
+    if (mainEl && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => {
+        fitLinesToFrame();
+      });
+      ro.observe(mainEl);
+    }
+
+    if (typeof document !== 'undefined' && (document as any).fonts?.ready) {
+      (document as any).fonts.ready.then(() => {
+        fitLinesToFrame();
+      });
+    }
+
+    const timer = setTimeout(fitLinesToFrame, 120);
+    window.addEventListener('resize', fitLinesToFrame);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', fitLinesToFrame);
+      if (ro) ro.disconnect();
+    };
+  }, [loading, verses, pageNumber, isFontReady, fontStyle, fitLinesToFrame]);
 
   if (loading) {
     return (
@@ -210,11 +317,12 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
   // Page info
   const firstVerse = verses[0];
   let surahName = '';
+  let surahId = 1;
   let juzNumber = 1;
   if (firstVerse) {
-    const sId = parseInt(firstVerse.verse_key.split(':')[0], 10);
-    const surahInfo = QURAN_INDEX.find(s => s.number === sId);
-    if (surahInfo) surahName = String(surahInfo.name).replace(/^سُورَةُ\s*/, '').trim();
+    surahId = parseInt(firstVerse.verse_key.split(':')[0], 10) || 1;
+    const surahInfo = QURAN_INDEX.find(s => s.number === surahId);
+    if (surahInfo) surahName = String(surahInfo.name).replace(/^(سُورَةُ|سورة|سوره)\s*/i, '').trim();
     if (firstVerse.juz_number) juzNumber = firstVerse.juz_number;
   }
 
@@ -232,41 +340,52 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
   const showSurahName = !isFirstLineChapterHeader();
   const frameClass = 'frame-none minimal-margins';
 
+  const renderJuzBadgeButton = () => (
+    <UnifiedJuzBadge
+      juzNumber={juzNumber}
+      onClick={() => openQuranSymbolModal({ type: 'juz', juzNumber: juzNumber })}
+    />
+  );
+
+  const renderSurahNameWithNumber = () =>
+    showSurahName && surahName ? (
+      <span className="inline-flex items-center gap-1 font-bold text-text-primary">
+        <span>{surahName}</span>
+        <span className="text-xs font-mono font-bold text-text-secondary/90 tracking-tighter" title={`رقم السورة في المصحف: ${surahId}`}>
+          [{surahId}]
+        </span>
+      </span>
+    ) : (
+      <span />
+    );
+
   return (
-    <div className={`mushaf-page ${frameClass} mx-auto w-full max-w-2xl relative select-text shadow-none border-none p-1 sm:p-2`} dir="rtl">
+    <div
+      className={`mushaf-page ${frameClass} mx-auto w-full max-w-2xl relative select-text shadow-none border-none p-0 sm:p-2 overflow-hidden`}
+      style={{ WebkitTextSizeAdjust: '100%', textSizeAdjust: '100%' }}
+      dir="rtl"
+    >
       {/* Header */}
-      <header className="mushaf-header flex justify-between px-2 font-bold text-text-secondary text-xs sm:text-sm pb-1 mb-2">
+      <header className="mushaf-header flex items-center justify-between px-1.5 sm:px-2 font-bold text-text-secondary text-xs sm:text-sm pb-1 mb-1">
         {isOddPage ? (
             <>
-                <span>{showSurahName ? `سورة ${surahName}` : ''}</span>
-                <button
-                    type="button"
-                    onClick={() => openQuranSymbolModal({ type: 'juz', juzNumber: juzNumber })}
-                    className="hover:text-amber-900 dark:hover:text-amber-300 hover:underline transition-colors cursor-pointer flex items-center gap-1 font-bold"
-                    title={`شرح وتفاصيل الجزء ${juzNumber} - اضغط لمعرفة التفاصيل`}
-                >
-                    <span>📖</span>
-                    <span>الجزء {juzNumber.toLocaleString('ar-EG')}</span>
-                </button>
+                {renderSurahNameWithNumber()}
+                {renderJuzBadgeButton()}
             </>
         ) : (
             <>
-                <button
-                    type="button"
-                    onClick={() => openQuranSymbolModal({ type: 'juz', juzNumber: juzNumber })}
-                    className="hover:text-amber-900 dark:hover:text-amber-300 hover:underline transition-colors cursor-pointer flex items-center gap-1 font-bold"
-                    title={`شرح وتفاصيل الجزء ${juzNumber} - اضغط لمعرفة التفاصيل`}
-                >
-                    <span>📖</span>
-                    <span>الجزء {juzNumber.toLocaleString('ar-EG')}</span>
-                </button>
-                <span>{showSurahName ? `سورة ${surahName}` : ''}</span>
+                {renderJuzBadgeButton()}
+                {renderSurahNameWithNumber()}
             </>
         )}
       </header>
 
       {/* Main 15 Lines */}
-      <main className="flex flex-col justify-between w-full h-full" style={{ minHeight: '60vh', padding: hideMushafFrames ? '0 0.15rem' : '0 0.5rem' }}>
+      <main
+        ref={mainRef}
+        className="flex flex-col justify-between w-full h-full overflow-hidden px-0.5 sm:px-1.5"
+        style={{ minHeight: '60vh' }}
+      >
         {(() => {
           const assignedAyahIds = new Set<string>();
 
@@ -277,10 +396,13 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                const missingInfo = getMissingLineInfo(lineNum);
                if (missingInfo) {
                    if (missingInfo.type === 'chapter_header') {
-                       const sName = QURAN_INDEX.find(s => s.number === missingInfo.surahNumber)?.name || '';
+                       const sName = (QURAN_INDEX.find(s => s.number === missingInfo.surahNumber)?.name || '').replace(/^(سُورَةُ|سورة|سوره)\s*/i, '').trim();
                        return (
-                           <div key={`missing-${lineNum}`} className="w-full text-center py-2 my-1">
-                               <h2 className="font-quran-title text-xl sm:text-2xl text-primary font-bold">{sName}</h2>
+                           <div key={`missing-${lineNum}`} className="w-full text-center py-1.5 my-0.5">
+                               <h2 className="inline-flex items-center gap-1 font-quran-title text-xl sm:text-2xl text-primary font-bold">
+                                   <span>{sName}</span>
+                                   <span className="text-xs sm:text-sm font-mono font-bold text-text-secondary/90">[{missingInfo.surahNumber}]</span>
+                               </h2>
                            </div>
                        );
                    }
@@ -302,10 +424,13 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                const type = lineItems[0].word.char_type_name;
                if (type === 'chapter_header') {
                   const sNum = parseInt(lineItems[0].verse.verse_key.split(':')[0], 10);
-                  const sName = QURAN_INDEX.find(s => s.number === sNum)?.name || '';
+                  const sName = (QURAN_INDEX.find(s => s.number === sNum)?.name || '').replace(/^(سُورَةُ|سورة|سوره)\s*/i, '').trim();
                   return (
-                      <div key={lineNum} className="w-full text-center py-2 my-1">
-                          <h2 className="font-quran-title text-xl sm:text-2xl text-primary font-bold">{sName}</h2>
+                      <div key={lineNum} className="w-full text-center py-1.5 my-0.5">
+                          <h2 className="inline-flex items-center gap-1 font-quran-title text-xl sm:text-2xl text-primary font-bold">
+                              <span>{sName}</span>
+                              <span className="text-xs sm:text-sm font-mono font-bold text-text-secondary/90">[{sNum}]</span>
+                          </h2>
                       </div>
                   );
                }
@@ -344,11 +469,11 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
             return (
               <div 
                 key={lineNum} 
-                className={`w-full flex items-center ${shouldCenter ? 'justify-center gap-2' : 'justify-between'} ${lineFontClass} leading-relaxed sm:leading-loose text-text-primary`}
+                className={`mushaf-line-fit w-full flex items-center whitespace-nowrap ${shouldCenter ? 'justify-center gap-2' : 'justify-between'} ${lineFontClass} leading-relaxed sm:leading-loose text-text-primary`}
                 style={
                   useMadinahGlyphFont 
-                    ? { padding: '0', fontSize: 'clamp(1.25rem, 5.2vw, 2.4rem)', justifyContent: shouldCenter ? 'center' : 'space-between' } 
-                    : { padding: '0.1rem 0', fontSize: 'clamp(0.85rem, 3.8vw, 1.75rem)' }
+                    ? { padding: '0', fontSize: 'clamp(13px, 4.4vw, 32px)', justifyContent: shouldCenter ? 'center' : 'space-between' } 
+                    : { padding: '0.1rem 0', fontSize: 'clamp(11px, 3.4vw, 24px)' }
                 }
               >
                 {groupedItems.map(({ word, verse, pauseMarks }, idx) => {
@@ -453,16 +578,12 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
          >
            السابق
          </button>
-         <button 
-           type="button"
+         <UnifiedPageBadge
+           pageNumber={pageNumber}
            onClick={() => setIsCopyPageModalOpen(true)}
-           className="group inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-amber-300/60 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-300 transition-all cursor-pointer shadow-xs hover:shadow hover:scale-105"
            title="انقر لنسخ الصفحة الحالية كنص مع خيارات التشكيل والتوثيق"
-           aria-label={`نسخ الصفحة ${pageNumber} كنص`}
-         >
-           <CopyIcon className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity" />
-           <span className="font-bold font-mono text-lg">{pageNumber}</span>
-         </button>
+           size="lg"
+         />
          <button 
            onClick={() => pageNumber < totalPages && onPageChange(pageNumber + 1)}
            disabled={pageNumber >= totalPages}

@@ -435,8 +435,14 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
 
             if (pageSurahs.length > 0) {
                 const queryAyah = queryParams.get('ayah') ? parseInt(queryParams.get('ayah')!, 10) : null;
+                const querySurah = queryParams.get('surah') ? parseInt(queryParams.get('surah')!, 10) : null;
+                const targetSurahForPage =
+                    (querySurah ? pageSurahs.find(s => s.number === querySurah) : undefined) ||
+                    (queryAyah ? pageSurahs.find(s => s.ayahs.some(a => a.numberInSurah === queryAyah)) : undefined) ||
+                    pageSurahs[0];
+
                 return <SurahDetailView 
-                    surah={pageSurahs[0]}
+                    surah={targetSurahForPage}
                     pageSurahs={pageSurahs}
                     highlightAyahNumber={queryAyah}
                     onWordClick={handleSearch}

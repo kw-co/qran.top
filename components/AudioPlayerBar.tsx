@@ -268,221 +268,146 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     const isDhikrActive = repeatAyahTarget > 1 || repeatAyahTarget === 0;
 
     return (
-        <div className="fixed bottom-0 left-0 right-0 bg-surface/95 dark:bg-neutral-900/95 backdrop-blur-md z-40 border-t border-border-default shadow-[0_-8px_30px_rgba(0,0,0,0.15)] animate-fade-in" dir="rtl">
-            <audio 
-                ref={audioRef} 
-                crossOrigin="anonymous"
-                preload="auto" 
-                onError={handleAudioError}
-                onTimeUpdate={handleTimeUpdate}
-                onLoadedMetadata={handleLoadedMetadata}
-                onEnded={handleAudioEnded}
-            />
-
-            {/* Time / Seek Bar Slider across top edge */}
-            <div className="relative w-full group">
-                <input
-                    type="range"
-                    min={0}
-                    max={duration || 100}
-                    step={0.1}
-                    value={currentTime}
-                    disabled={!duration || isLoading}
-                    onMouseDown={() => setIsSeeking(true)}
-                    onMouseUp={() => setIsSeeking(false)}
-                    onTouchStart={() => setIsSeeking(true)}
-                    onTouchEnd={() => setIsSeeking(false)}
-                    onChange={handleSeekChange}
-                    className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-700 accent-primary cursor-pointer transition-all hover:h-2"
-                    aria-label="التحكم بموضع الصوت"
+        <>
+            <div className="fixed bottom-0 left-0 right-0 bg-surface/95 dark:bg-neutral-900/95 backdrop-blur-md z-40 border-t border-border-default shadow-[0_-4px_20px_rgba(0,0,0,0.12)] animate-fade-in" dir="rtl">
+                <audio 
+                    ref={audioRef} 
+                    crossOrigin="anonymous"
+                    preload="auto" 
+                    onError={handleAudioError}
+                    onTimeUpdate={handleTimeUpdate}
+                    onLoadedMetadata={handleLoadedMetadata}
+                    onEnded={handleAudioEnded}
                 />
-            </div>
 
-            <div className="max-w-5xl mx-auto px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-1.5">
-                {audioErrorNotice && (
-                    <div className="text-xs text-amber-500 bg-amber-500/10 px-3 py-1 rounded-lg text-center font-medium">
-                        {audioErrorNotice}
-                    </div>
-                )}
+                {/* Ultra-thin Seek Bar Slider across top edge */}
+                <div className="relative w-full leading-none">
+                    <input
+                        type="range"
+                        min={0}
+                        max={duration || 100}
+                        step={0.1}
+                        value={currentTime}
+                        disabled={!duration || isLoading}
+                        onMouseDown={() => setIsSeeking(true)}
+                        onMouseUp={() => setIsSeeking(false)}
+                        onTouchStart={() => setIsSeeking(true)}
+                        onTouchEnd={() => setIsSeeking(false)}
+                        onChange={handleSeekChange}
+                        className="block w-full h-1 bg-neutral-200 dark:bg-neutral-700 accent-primary cursor-pointer transition-all hover:h-1.5"
+                        aria-label="التحكم بموضع الصوت"
+                    />
+                </div>
 
-                <div className="flex items-center justify-between gap-2 sm:gap-4">
-                    {/* Left: Ayah & Reciter Info */}
-                    <div className="flex-1 min-w-0 pr-1">
-                        <div className="flex items-center gap-2 flex-wrap">
+                <div className="max-w-4xl mx-auto px-2.5 py-1.5 sm:px-4 flex flex-col gap-1">
+                    {audioErrorNotice && (
+                        <div className="text-[11px] text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-md text-center font-medium">
+                            {audioErrorNotice}
+                        </div>
+                    )}
+
+                    {/* Single Sleek Compact Bar */}
+                    <div className="flex items-center justify-between gap-2">
+                        {/* Right Side: Play/Pause + Reciter Selector */}
+                        <div className="flex items-center gap-2 min-w-0">
+                            <button 
+                                onClick={onPlayPause} 
+                                disabled={isLoading} 
+                                className="w-8 h-8 sm:w-9 sm:h-9 bg-primary text-white rounded-full shadow-sm hover:bg-primary-hover active:scale-95 transition-all disabled:bg-primary/60 cursor-pointer flex items-center justify-center shrink-0"
+                                title={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
+                                aria-label={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
+                            >
+                                {isLoading ? (
+                                    <SpinnerIcon className="w-4 h-4 animate-spin" />
+                                ) : isPlaying ? (
+                                    <PauseIcon className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                                ) : (
+                                    <PlayIcon className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                                )}
+                            </button>
+
                             <button
                                 onClick={() => setIsRecitersModalOpen(true)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs transition-colors cursor-pointer shrink-0"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs transition-colors cursor-pointer min-w-0 border border-primary/20"
                                 title="تغيير القارئ (قائمة الأئمة)"
                             >
-                                <SpeakerWaveIcon className="w-3.5 h-3.5" />
-                                <span className="max-w-[120px] truncate">{audioEdition?.name || 'اختر القارئ'}</span>
+                                <SpeakerWaveIcon className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate max-w-[135px] sm:max-w-[220px]">
+                                    {audioEdition?.name || 'اختر القارئ'}
+                                </span>
                             </button>
-
-                            <span className="text-text-primary font-bold text-xs sm:text-sm truncate">
-                                سورة {getSurahName()}
-                            </span>
-
-                            {currentAyah?.numberInSurah && (
-                                <span className="text-xs text-text-secondary bg-surface-subtle px-1.5 py-0.5 rounded-md border border-border-default shrink-0">
-                                    الآية {currentAyah.numberInSurah}
-                                </span>
-                            )}
-
-                            {playlist.length > 1 && (
-                                <span className="text-[11px] text-text-muted hidden md:inline">
-                                    ({currentIndex + 1} من {playlist.length})
-                                </span>
-                            )}
                         </div>
 
-                        {/* Time labels & Active Dhikr Indicator */}
-                        <div className="flex items-center gap-3 text-[11px] text-text-muted mt-1">
-                            <span className="font-mono" dir="ltr">
-                                {formatTime(currentTime)} / {formatTime(duration)}
-                            </span>
+                        {/* Left Side: DSP, Dhikr, Speed & Close */}
+                        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                            {/* Audio DSP Button */}
+                            <button
+                                onClick={() => {
+                                    audioDspService.ensureContextRunning();
+                                    setIsDspModalOpen(true);
+                                }}
+                                className={`h-7 sm:h-8 px-2 rounded-lg border transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                                    dspConfig.enabled
+                                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-400 font-bold shadow-2xs'
+                                        : 'border-border-default text-text-secondary hover:text-amber-500 hover:bg-surface-subtle'
+                                }`}
+                                title="الهندسة الصوتية للتلاوة"
+                            >
+                                <SparklesIcon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${dspConfig.enabled ? 'animate-pulse text-amber-500' : ''}`} />
+                                <span className="text-[11px] hidden md:inline font-semibold">
+                                    {dspConfig.enabled ? 'صدى ونقاء' : 'هندسة الصوت'}
+                                </span>
+                            </button>
 
-                            {/* Dhikr Badge in audio bar */}
-                            {isDhikrActive && (
-                                <button
-                                    onClick={() => setIsDhikrModalOpen(true)}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/30 text-[10px] sm:text-xs cursor-pointer hover:bg-emerald-500/25 transition-colors"
-                                    title="إعدادات الذكر والتكرار النشط"
-                                >
-                                    <SparklesIcon className="w-3 h-3 animate-pulse" />
-                                    <span>
-                                        الذكر: المرة {currentAyahRepeatCount} من {repeatAyahTarget === 0 ? '∞' : repeatAyahTarget}
+                            {/* Dhikr / Repetition Button */}
+                            <button
+                                onClick={() => setIsDhikrModalOpen(true)}
+                                className={`h-7 sm:h-8 px-2 rounded-lg border transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                                    isDhikrActive
+                                        ? 'bg-emerald-500/15 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold shadow-2xs'
+                                        : 'border-border-default text-text-secondary hover:text-primary hover:bg-surface-subtle'
+                                }`}
+                                title="وضع الذكر والتكرار"
+                            >
+                                <DhikrIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                                {isDhikrActive && (
+                                    <span className="text-[10px] font-mono font-bold">
+                                        {currentAyahRepeatCount}/{repeatAyahTarget === 0 ? '∞' : repeatAyahTarget}
                                     </span>
+                                )}
+                            </button>
+
+                            {/* Speed Toggle */}
+                            {setPlaybackSpeed && (
+                                <button
+                                    onClick={handleCycleSpeed}
+                                    className="h-7 sm:h-8 px-2 rounded-lg border border-border-default text-[11px] font-mono font-bold text-text-secondary hover:text-primary hover:bg-surface-subtle transition-colors cursor-pointer flex items-center justify-center"
+                                    title="سرعة القراءة"
+                                >
+                                    {playbackSpeed}x
                                 </button>
                             )}
-                        </div>
-                    </div>
 
-                    {/* Center: Main Playback Controls */}
-                    <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
-                        {/* Skip -5s */}
-                        <button 
-                            onClick={() => handleSkip(-5)} 
-                            disabled={isLoading}
-                            className="p-1.5 text-text-muted hover:text-text-primary transition-colors hidden sm:block cursor-pointer"
-                            title="ترجيع 5 ثوانٍ"
-                        >
-                            <span className="text-[11px] font-mono font-bold">-5ث</span>
-                        </button>
-
-                        {/* Prev Ayah */}
-                        <button 
-                            onClick={onPrev} 
-                            disabled={isLoading} 
-                            className="p-1.5 sm:p-2 text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50 cursor-pointer"
-                            title="الآية السابقة"
-                        >
-                            <BackwardIcon className="w-5 h-5 sm:w-6 sm:h-6" />
-                        </button>
-
-                        {/* Play / Pause button */}
-                        <button 
-                            onClick={onPlayPause} 
-                            disabled={isLoading} 
-                            className="p-2.5 sm:p-3 bg-primary text-white rounded-full shadow-lg hover:bg-primary-hover active:scale-95 transition-all disabled:bg-primary/60 cursor-pointer flex items-center justify-center"
-                            title={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
-                        >
-                            {isLoading ? (
-                                <SpinnerIcon className="w-6 h-6 sm:w-7 sm:h-7 animate-spin" />
-                            ) : isPlaying ? (
-                                <PauseIcon className="w-6 h-6 sm:w-7 sm:h-7" />
-                            ) : (
-                                <PlayIcon className="w-6 h-6 sm:w-7 sm:h-7" />
-                            )}
-                        </button>
-
-                        {/* Next Ayah */}
-                        <button 
-                            onClick={onNext} 
-                            disabled={isLoading} 
-                            className="p-1.5 sm:p-2 text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50 cursor-pointer"
-                            title="الآية التالية"
-                        >
-                            <ForwardIcon className="w-5 h-5 sm:w-6 sm:h-6" />
-                        </button>
-
-                        {/* Skip +5s */}
-                        <button 
-                            onClick={() => handleSkip(5)} 
-                            disabled={isLoading}
-                            className="p-1.5 text-text-muted hover:text-text-primary transition-colors hidden sm:block cursor-pointer"
-                            title="تقديم 5 ثوانٍ"
-                        >
-                            <span className="text-[11px] font-mono font-bold">+5ث</span>
-                        </button>
-                    </div>
-
-                    {/* Right: DSP, Dhikr Mode, Speed & Close Controls */}
-                    <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-                        {/* Audio DSP (Vocal Mastering & Reverb) Button */}
-                        <button
-                            onClick={() => {
-                                audioDspService.ensureContextRunning();
-                                setIsDspModalOpen(true);
-                            }}
-                            className={`p-1.5 sm:p-2 rounded-xl border transition-all flex items-center gap-1.5 cursor-pointer ${
-                                dspConfig.enabled
-                                    ? 'bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-400 font-bold shadow-xs'
-                                    : 'border-border-default text-text-secondary hover:text-amber-500 hover:bg-surface-subtle'
-                            }`}
-                            title="الهندسة الصوتية للتلاوة: عزل رنين 250Hz • إشعاع 3500Hz • صدى خفيف"
-                        >
-                            <SparklesIcon className={`w-4 h-4 sm:w-5 sm:h-5 ${dspConfig.enabled ? 'animate-pulse text-amber-500' : ''}`} />
-                            <span className="text-xs hidden md:inline font-semibold">
-                                {dspConfig.enabled ? 'صدى ونقاء' : 'هندسة الصوت'}
-                            </span>
-                        </button>
-
-                        {/* Dhikr / Repetition Button */}
-                        <button
-                            onClick={() => setIsDhikrModalOpen(true)}
-                            className={`p-1.5 sm:p-2 rounded-xl border transition-all flex items-center gap-1 cursor-pointer ${
-                                isDhikrActive
-                                    ? 'bg-emerald-500/15 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold shadow-xs'
-                                    : 'border-border-default text-text-secondary hover:text-primary hover:bg-surface-subtle'
-                            }`}
-                            title="وضع الذكر والتكرار (تكرار الآيات بعدد محدد)"
-                        >
-                            <DhikrIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-                            <span className="text-xs hidden md:inline font-semibold">
-                                {isDhikrActive ? `${repeatAyahTarget === 0 ? '∞' : `${repeatAyahTarget}x`}` : 'ذكر'}
-                            </span>
-                        </button>
-
-                        {/* Speed Toggle */}
-                        {setPlaybackSpeed && (
-                            <button
-                                onClick={handleCycleSpeed}
-                                className="px-2 py-1 rounded-lg border border-border-default text-[11px] sm:text-xs font-mono font-bold text-text-secondary hover:text-primary hover:bg-surface-subtle transition-colors cursor-pointer"
-                                title="سرعة القراءة"
+                            {/* Close Player */}
+                            <button 
+                                onClick={onClose} 
+                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-subtle transition-colors cursor-pointer flex items-center justify-center"
+                                title="إغلاق المشغل"
+                                aria-label="إغلاق المشغل"
                             >
-                                {playbackSpeed}x
+                                <XIcon className="w-4 h-4" />
                             </button>
-                        )}
-
-                        {/* Close Player */}
-                        <button 
-                            onClick={onClose} 
-                            className="p-1.5 sm:p-2 rounded-full text-text-muted hover:text-text-primary hover:bg-surface-subtle transition-colors cursor-pointer"
-                            title="إغلاق المشغل"
-                        >
-                            <XIcon className="w-5 h-5" />
-                        </button>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            {/* Reciters Modal */}
+            {/* Modals rendered outside the backdrop-blur bar */}
             <RecitersModal
                 isOpen={isRecitersModalOpen}
                 onClose={() => setIsRecitersModalOpen(false)}
             />
 
-            {/* Dhikr / Repetition Modal */}
             {setRepeatAyahTarget && setRepeatPlaylistTarget && setDelaySeconds && (
                 <DhikrModal
                     isOpen={isDhikrModalOpen}
@@ -497,12 +422,12 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                     playlistLength={playlist.length}
                 />
             )}
-            {/* Audio DSP Modal */}
+
             <AudioDspModal
                 isOpen={isDspModalOpen}
                 onClose={() => setIsDspModalOpen(false)}
             />
-        </div>
+        </>
     );
 };
 

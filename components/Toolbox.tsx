@@ -69,6 +69,21 @@ const Toolbox: React.FC<ToolboxProps> = ({
             return;
         }
 
+        const pathStr = currentPath || window.location.hash || '#/';
+        const [path] = pathStr.substring(1).split('?');
+        const pathParts = path.split('/').filter(Boolean);
+
+        // On Search or Hawameem Search pages, delegate to SearchView's viewport-aware playback handler
+        if (
+            pathParts[0] === 'search' ||
+            pathParts[0] === 'hm' ||
+            pathParts[0] === 'hawameem' ||
+            document.querySelectorAll('[id^="search-result-ayah-"]').length > 0
+        ) {
+            window.dispatchEvent(new CustomEvent('toolbox-play-from-viewport'));
+            return;
+        }
+
         let startIndex = 0;
         const elements = document.querySelectorAll('[id^="ayah-"]');
         if (elements.length > 0) {
@@ -92,9 +107,6 @@ const Toolbox: React.FC<ToolboxProps> = ({
                 const parts = id.split('-');
                 if (parts.length === 3) {
                     const aNum = parseInt(parts[2], 10);
-                    const pathStr = currentPath || window.location.hash || '#/';
-                    const [path] = pathStr.substring(1).split('?');
-                    const pathParts = path.split('/').filter(Boolean);
 
                     if (pathParts[0] === 'surah') {
                         startIndex = Math.max(0, aNum - 1);
@@ -160,9 +172,9 @@ const Toolbox: React.FC<ToolboxProps> = ({
                     isActive={isAudioPlayerVisible}
                 >
                     {isPlaybackLoading ? (
-                        <SpinnerIcon className="w-4 h-4 sm:w-5 sm:h-5 animate-spin text-primary" />
+                        <SpinnerIcon className={`w-4 h-4 sm:w-5 sm:h-5 animate-spin ${isAudioPlayerVisible ? 'text-white' : 'text-primary'}`} />
                     ) : (
-                        <PlayIcon className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
+                        <PlayIcon className={`w-4 h-4 sm:w-5 sm:h-5 ${isAudioPlayerVisible ? 'text-white' : 'text-primary'}`} />
                     )}
                 </ToolButton>
 

@@ -98,13 +98,13 @@
 }
 
 html, body {
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100vw;
   width: 100%;
 }
 
 #root {
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100vw;
   width: 100%;
 }
@@ -348,7 +348,9 @@ html.theme-isha .shamarly-page-img {
   .mushaf-page.frame-ornate,
   .mushaf-page.frame-none,
   .mushaf-page.minimal-margins {
-    padding: 0.5rem 0.25rem !important;
+    padding: 0.25rem 0 !important;
+    margin-top: 0.15rem !important;
+    margin-bottom: 0.25rem !important;
   }
 }
 

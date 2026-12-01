@@ -11,6 +11,7 @@ import {
 import { JUZ_INDEX, HIZB_INDEX } from '../quranPartitions';
 import { QURAN_INDEX } from '../quranIndex';
 import { CopyIcon, CheckIcon, PlayIcon, SparklesIcon } from './icons';
+import { UnifiedJuzIcon, UnifiedHizbIcon } from './QuranUnifiedBadges';
 
 export type QuranSymbolModalType = 'sajdah' | 'hizb' | 'juz';
 
@@ -106,8 +107,8 @@ export const QuranSymbolInfoModal: React.FC<QuranSymbolInfoModalProps> = ({
         <div className="p-4 sm:p-5 border-b border-border-default bg-surface-subtle/80 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="p-2 rounded-2xl bg-primary/10 text-primary text-xl font-bold">
-                {activeTab === 'sajdah' ? '۩' : (activeTab === 'hizb' ? '۞' : '📖')}
+              <span className="p-2 rounded-2xl bg-primary/10 text-primary text-xl font-bold flex items-center justify-center">
+                {activeTab === 'sajdah' ? '۩' : (activeTab === 'hizb' ? <UnifiedHizbIcon className="w-6 h-6" /> : <UnifiedJuzIcon className="w-6 h-6" />)}
               </span>
               <div>
                 <h2 className="text-lg sm:text-xl font-bold font-quran-title text-primary-text-strong">
@@ -149,7 +150,7 @@ export const QuranSymbolInfoModal: React.FC<QuranSymbolInfoModalProps> = ({
                   : 'text-text-secondary hover:text-text-primary hover:bg-surface-subtle'
               }`}
             >
-              <span className="text-base font-serif">۞</span>
+              <UnifiedHizbIcon className="w-4 h-4 shrink-0" />
               <span>الأحزاب والأرباع</span>
             </button>
             <button
@@ -160,7 +161,7 @@ export const QuranSymbolInfoModal: React.FC<QuranSymbolInfoModalProps> = ({
                   : 'text-text-secondary hover:text-text-primary hover:bg-surface-subtle'
               }`}
             >
-              <span>📖</span>
+              <UnifiedJuzIcon className="w-4 h-4 shrink-0" />
               <span>الأجزاء الثلاثون</span>
             </button>
           </div>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ClearIcon, SparklesIcon, SearchIcon, SpinnerIcon, BookOpenIcon } from './icons';
+import { getArabicRoot } from '../utils/roots';
 
 interface WordMorphologyModalProps {
     word: string;
@@ -71,26 +72,20 @@ function extractArabicRoot(word: string): string {
         'غشاوة': 'غ - ش - و',
         'عذاب': 'ع - ذ - ب',
         'عظيم': 'ع - ظ - م',
+        'كلمات': 'ك - ل - م',
+        'لكلمات': 'ك - ل - م',
+        'بكلمات': 'ك - ل - م',
+        'كلماته': 'ك - ل - م',
+        'كلمة': 'ك - ل - م',
     };
 
     if (knownRoots[clean]) return knownRoots[clean];
 
-    let stripped = clean;
-    if (stripped.startsWith('ال') && stripped.length > 4) stripped = stripped.substring(2);
-    if ((stripped.startsWith('و') || stripped.startsWith('ف') || stripped.startsWith('ب') || stripped.startsWith('ك') || stripped.startsWith('ل')) && stripped.length > 3) {
-        stripped = stripped.substring(1);
+    const computed = getArabicRoot(clean);
+    if (computed && computed.length >= 2) {
+        return computed.split('').join(' - ');
     }
-    if (stripped.startsWith('ال') && stripped.length > 4) stripped = stripped.substring(2);
-
-    if (stripped.endsWith('ين') || stripped.endsWith('ون') || stripped.endsWith('ات') || stripped.endsWith('هم') || stripped.endsWith('كم') || stripped.endsWith('نا')) {
-        if (stripped.length > 4) stripped = stripped.substring(0, stripped.length - 2);
-    }
-
-    const chars = stripped.split('').filter(c => c !== 'ا' && c !== ' ' && c.length === 1);
-    if (chars.length >= 3) {
-        return chars.slice(0, 3).join(' - ');
-    }
-    return stripped.split('').join(' - ') || 'أ - ص - ل';
+    return clean.split('').join(' - ') || 'أ - ص - ل';
 }
 
 const WordMorphologyModal: React.FC<WordMorphologyModalProps> = ({

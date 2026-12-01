@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { XIcon, SparklesIcon, CheckIcon, ArrowPathIcon } from './icons';
 
 interface DhikrModalProps {
@@ -73,8 +74,8 @@ export const DhikrModal: React.FC<DhikrModalProps> = ({
         }
     };
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in" dir="rtl">
+    const modalContent = (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in" dir="rtl" onClick={onClose}>
             <div 
                 className="bg-surface border border-border-default rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl overflow-y-auto max-h-[92vh] flex flex-col gap-5 text-text-primary"
                 onClick={(e) => e.stopPropagation()}
@@ -249,6 +250,8 @@ export const DhikrModal: React.FC<DhikrModalProps> = ({
             </div>
         </div>
     );
+
+    return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };
 
 export default DhikrModal;
