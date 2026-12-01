@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronDownIcon, ChevronUpIcon, ClearIcon, CheckIcon } from '../icons';
 import FormattedDiacriticWord from './FormattedDiacriticWord';
+import { analyzeWordDiacritics, HARAKAH_CATEGORY_META } from '../../utils/diacriticSorting';
 
 export interface PhraseFilterItem {
     phrase: string;
@@ -11,6 +12,8 @@ export interface DiacriticVariantItem {
     word: string;
     count: number;
 }
+
+export type DrawerSortOrder = 'alpha' | 'freq' | 'ending' | 'length';
 
 export interface SearchFiltersDrawerProps {
     phraseFilters: PhraseFilterItem[];
@@ -23,8 +26,8 @@ export interface SearchFiltersDrawerProps {
     totalResultsCount?: number;
     activeTab?: 'phrases' | 'diacritics';
     onTabChange?: (tab: 'phrases' | 'diacritics') => void;
-    sortOrder?: 'alpha' | 'freq';
-    onSortOrderChange?: (sort: 'alpha' | 'freq') => void;
+    sortOrder?: DrawerSortOrder;
+    onSortOrderChange?: (sort: DrawerSortOrder) => void;
 }
 
 export const SearchFiltersDrawer: React.FC<SearchFiltersDrawerProps> = ({
@@ -58,7 +61,7 @@ export const SearchFiltersDrawer: React.FC<SearchFiltersDrawerProps> = ({
 
     // Internal state with sync to optional external props
     const [internalTab, setInternalTab] = useState<'phrases' | 'diacritics'>('diacritics');
-    const [internalSort, setInternalSort] = useState<'alpha' | 'freq'>('alpha');
+    const [internalSort, setInternalSort] = useState<DrawerSortOrder>('alpha');
     const [isExpanded, setIsExpanded] = useState<boolean>(false);
     
     // Zoom control for diacritic words in chips (default: large)
@@ -72,7 +75,7 @@ export const SearchFiltersDrawer: React.FC<SearchFiltersDrawerProps> = ({
         if (onTabChange) onTabChange(tab);
     };
 
-    const handleSortChange = (sort: 'alpha' | 'freq') => {
+    const handleSortChange = (sort: DrawerSortOrder) => {
         setInternalSort(sort);
         if (onSortOrderChange) onSortOrderChange(sort);
     };
@@ -106,16 +109,38 @@ export const SearchFiltersDrawer: React.FC<SearchFiltersDrawerProps> = ({
         const copy = [...phraseFilters];
         if (sortOrder === 'alpha') {
             return copy.sort((a, b) => a.phrase.localeCompare(b.phrase, 'ar'));
+        } else if (sortOrder === 'length') {
+            return copy.sort((a, b) => a.phrase.length - b.phrase.length || b.count - a.count);
         } else {
             return copy.sort((a, b) => b.count - a.count || a.phrase.localeCompare(b.phrase, 'ar'));
         }
     }, [phraseFilters, sortOrder]);
 
-    // Sort diacritics: Default is ALPHABETICAL (أ - ي)
+    // Sort diacritics
     const sortedDiacritics = useMemo(() => {
         const copy = [...diacriticVariants];
         if (sortOrder === 'alpha') {
-            return copy.sort((a, b) => a.word.localeCompare(b.word, 'ar'));
+            return copy.sort((a, b) => {
+                const anaA = analyzeWordDiacritics(a.word);
+                const anaB = analyzeWordDiacritics(b.word);
+                return anaA.plainWord.localeCompare(anaB.plainWord, 'ar') || a.word.localeCompare(b.word, 'ar');
+            });
+        } else if (sortOrder === 'ending') {
+            return copy.sort((a, b) => {
+                const anaA = analyzeWordDiacritics(a.word);
+                const anaB = analyzeWordDiacritics(b.word);
+                const orderA = HARAKAH_CATEGORY_META[anaA.endingCategory].order;
+                const orderB = HARAKAH_CATEGORY_META[anaB.endingCategory].order;
+                if (orderA !== orderB) return orderA - orderB;
+                if (anaA.endingSubRank !== anaB.endingSubRank) return anaA.endingSubRank - anaB.endingSubRank;
+                return b.count - a.count;
+            });
+        } else if (sortOrder === 'length') {
+            return copy.sort((a, b) => {
+                const anaA = analyzeWordDiacritics(a.word);
+                const anaB = analyzeWordDiacritics(b.word);
+                return anaA.letterCount - anaB.letterCount || b.count - a.count;
+            });
         } else {
             return copy.sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, 'ar'));
         }
@@ -346,7 +371,7 @@ export const SearchFiltersDrawer: React.FC<SearchFiltersDrawerProps> = ({
                         {/* Sort Options: Default is Alphabetical */}
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                             <span className="text-text-muted font-medium">ترتيب المفردات:</span>
-                            <div className="inline-flex rounded-lg border border-border-default bg-surface p-0.5">
+                            <div className="inline-flex flex-wrap rounded-lg border border-border-default bg-surface p-0.5">
                                 <button
                                     type="button"
                                     onClick={() => handleSortChange('alpha')}
@@ -368,6 +393,30 @@ export const SearchFiltersDrawer: React.FC<SearchFiltersDrawerProps> = ({
                                     }`}
                                 >
                                     الأكثر تكراراً
+                                </button>
+                                {effectiveTab === 'diacritics' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSortChange('ending')}
+                                        className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
+                                            sortOrder === 'ending'
+                                                ? 'bg-primary text-white shadow-2xs'
+                                                : 'text-text-secondary hover:text-text-primary'
+                                        }`}
+                                    >
+                                        حركة الآخر
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => handleSortChange('length')}
+                                    className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
+                                        sortOrder === 'length'
+                                            ? 'bg-primary text-white shadow-2xs'
+                                            : 'text-text-secondary hover:text-text-primary'
+                                    }`}
+                                >
+                                    حسب الطول
                                 </button>
                             </div>
 

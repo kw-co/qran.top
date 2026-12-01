@@ -608,6 +608,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           totalResultsCount={baseUnfilteredCount}
           neighboringWords={neighboringWords}
           onNeighborClick={(word) => onNewSearch(`${editableQuery.trim()} ${word}`)}
+          isRootSearch={isRootSearch}
         />
       )}
 

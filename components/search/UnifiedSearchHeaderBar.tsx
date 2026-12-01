@@ -141,10 +141,10 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
   const targetSurahObj = targetSurahNumber ? QURAN_INDEX[targetSurahNumber - 1] : null;
 
   return (
-    <div className="mb-4 bg-surface rounded-2xl border border-border-default shadow-xs overflow-hidden transition-all">
+    <div className="mb-2.5 bg-surface rounded-xl border border-border-default shadow-2xs overflow-hidden transition-all">
       {/* Discreet spelling correction banner if applicable */}
       {correctedQuery && !isRootSearch && (
-        <div className="px-4 py-2.5 bg-blue-500/10 border-b border-blue-500/20 text-xs text-text-secondary flex items-center justify-between gap-2 flex-wrap">
+        <div className="px-3 py-2 bg-blue-500/10 border-b border-blue-500/20 text-xs text-text-secondary flex items-center justify-between gap-2 flex-wrap">
           <span>
             لم نجد نتائج لـ "{query}". نعرض أقرب لفظ: <strong className="text-primary font-bold">{correctedQuery}</strong>
           </span>
@@ -157,109 +157,95 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
         </div>
       )}
 
-      {/* Main Unified Command Bar */}
-      <div className="p-3.5 sm:p-4.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        {/* Left: Query title + stats + fast toggles */}
-        <div className="flex-1 min-w-0 space-y-2">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="text-base sm:text-lg font-bold text-text-primary flex items-center gap-1.5 flex-wrap">
-              <span className="text-text-secondary text-sm font-normal">
-                {searchType === 'number' ? 'الآيات رقم:' : isRootSearch ? 'جذر:' : 'نتائج البحث عن:'}
-              </span>
-              <span className="text-primary font-bold bg-primary/10 px-2.5 py-0.5 rounded-lg border border-primary/20">
-                {searchType === 'number' ? query : String(correctedQuery || query).replace(/"/g, '')}
-              </span>
-            </h2>
+      {/* Main Compact Single-Row Command Bar */}
+      <div className="p-2 sm:p-2.5 flex items-center justify-between gap-2 flex-wrap">
+        {/* Right side (RTL): Quick Mode Toggles + Stats Pills */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {searchType === 'text' && (isSingleWordSearch || isRootSearch) && onToggleRootSearch && (
+            <button
+              type="button"
+              onClick={() => onToggleRootSearch(!isRootSearch)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                isRootSearch
+                  ? 'bg-indigo-600 text-white shadow-2xs'
+                  : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
+              }`}
+              title="البحث عن كافة تصريفات ومشتقات هذا الجذر في شيفرة الهدهد"
+            >
+              <span>🌱</span>
+              <span>{isRootSearch ? 'البحث بالجذر (مُفعّل)' : 'البحث بالجذر'}</span>
+            </button>
+          )}
 
-            {targetSurahObj && (
-              <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-surface-subtle border border-border-default text-text-secondary">
-                في {targetSurahObj.name}
-              </span>
-            )}
+          {searchType === 'text' && isSingleWordSearch && !isRootSearch && (
+            <button
+              type="button"
+              onClick={() => setExactMatch(!exactMatch)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                exactMatch
+                  ? 'bg-purple-600 text-white shadow-2xs'
+                  : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
+              }`}
+              title="تفعيل المطابقة التامة للحروف فقط"
+            >
+              <span>{exactMatch ? '✓' : '🎯'}</span>
+              <span>مطابقة تامة ({exactOccurrences})</span>
+            </button>
+          )}
 
-            {/* Total count pill */}
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
-              {displayedResultsCount} آية
+          {searchType === 'number' && onToggleDigitSum && (
+            <button
+              type="button"
+              onClick={() => onToggleDigitSum(!isDigitSum)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                isDigitSum
+                  ? 'bg-amber-600 text-white shadow-2xs'
+                  : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
+              }`}
+              title="إظهار الآيات التي يساوي مجموع أرقامها هذا الرقم"
+            >
+              <span>🧮</span>
+              <span>{isDigitSum ? 'مجموع الأرقام (مُفعّل)' : 'مجموع أرقام الآيات'}</span>
+            </button>
+          )}
+
+          {/* Total count pill */}
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
+            {displayedResultsCount} آية
+          </span>
+
+          {/* Occurrences count (if single word) */}
+          {searchType === 'text' && isSingleWordSearch && !isRootSearch && generalOccurrences > 0 && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-800 dark:text-blue-300 border border-blue-500/30" title="إجمالي مرات ورود الكلمة">
+              {generalOccurrences} تكراراً
             </span>
+          )}
 
-            {/* Occurrences count (if single word) */}
-            {searchType === 'text' && isSingleWordSearch && !isRootSearch && generalOccurrences > 0 && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-800 dark:text-blue-300 border border-blue-500/30" title="إجمالي مرات ورود الكلمة">
-                {generalOccurrences} تكراراً
-              </span>
-            )}
+          {targetSurahObj && (
+            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-surface-subtle border border-border-default text-text-secondary">
+              في {targetSurahObj.name}
+            </span>
+          )}
 
-            {/* Active Muqattaat filter pill */}
-            {activeMuqattaatFilter && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
-                <span>تصفية: {activeMuqattaatFilter}</span>
-                {onClearMuqattaatFilter && (
-                  <button
-                    type="button"
-                    onClick={onClearMuqattaatFilter}
-                    className="hover:text-red-500 px-0.5 cursor-pointer"
-                    title="إلغاء تصفية السور"
-                  >
-                    ✕
-                  </button>
-                )}
-              </span>
-            )}
-          </div>
-
-          {/* Quick Mode Toggles (Single click toggles) */}
-          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-            {searchType === 'text' && isSingleWordSearch && !isRootSearch && (
-              <button
-                type="button"
-                onClick={() => setExactMatch(!exactMatch)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  exactMatch
-                    ? 'bg-purple-600 text-white shadow-2xs'
-                    : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
-                }`}
-                title="تفعيل المطابقة التامة للحروف فقط"
-              >
-                <span>{exactMatch ? '✓' : '🎯'}</span>
-                <span>مطابقة تامة ({exactOccurrences})</span>
-              </button>
-            )}
-
-            {searchType === 'text' && (isSingleWordSearch || isRootSearch) && onToggleRootSearch && (
-              <button
-                type="button"
-                onClick={() => onToggleRootSearch(!isRootSearch)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  isRootSearch
-                    ? 'bg-indigo-600 text-white shadow-2xs'
-                    : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
-                }`}
-                title="البحث عن كافة تصريفات ومشتقات هذا الجذر"
-              >
-                <span>🌱</span>
-                <span>{isRootSearch ? 'البحث بالجذر (مُفعّل)' : 'البحث بالجذر'}</span>
-              </button>
-            )}
-
-            {searchType === 'number' && onToggleDigitSum && (
-              <button
-                type="button"
-                onClick={() => onToggleDigitSum(!isDigitSum)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  isDigitSum
-                    ? 'bg-amber-600 text-white shadow-2xs'
-                    : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
-                }`}
-                title="إظهار الآيات التي يساوي مجموع أرقامها هذا الرقم"
-              >
-                <span>🧮</span>
-                <span>{isDigitSum ? 'مجموع الأرقام (مُفعّل)' : 'مجموع أرقام الآيات'}</span>
-              </button>
-            )}
-          </div>
+          {/* Active Muqattaat filter pill */}
+          {activeMuqattaatFilter && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+              <span>تصفية: {activeMuqattaatFilter}</span>
+              {onClearMuqattaatFilter && (
+                <button
+                  type="button"
+                  onClick={onClearMuqattaatFilter}
+                  className="hover:text-red-500 px-0.5 cursor-pointer"
+                  title="إلغاء تصفية السور"
+                >
+                  ✕
+                </button>
+              )}
+            </span>
+          )}
         </div>
 
-        {/* Right: Action Buttons (All directly outside, no Tools button, no Dhikr button) */}
+        {/* Left side (RTL): Action Buttons */}
         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
           {/* Play All */}
           <button

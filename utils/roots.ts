@@ -130,6 +130,11 @@ export const computeArabicRoot = (word: string): string => {
         if (w[3] === 'ت') {
             return w.substring(0, 3);
         }
+        // Proclitic Kaf al-Tashbih ('ك' + C1 + C2 + C3) -> e.g., كلمح (ك + لمح), كمثل (ك + مثل)
+        if (w[0] === 'ك') {
+            return w.substring(1);
+        }
+        return w;
     }
 
     if (w.length === 5) {
