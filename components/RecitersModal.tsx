@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ALL_AUDIO_EDITIONS } from '../data/audioEditions';
+import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION, DEFAULT_SECONDARY_AUDIO_EDITION } from '../data/audioEditions';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { SpeakerWaveIcon, SearchIcon, CheckIcon, XIcon } from './icons';
 
@@ -93,6 +93,8 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                     ) : (
                         filteredReciters.map((reciter) => {
                             const isSelected = selectedAudioEdition === reciter.identifier;
+                            const isPrimaryDefault = reciter.identifier === DEFAULT_PRIMARY_AUDIO_EDITION;
+                            const isSecondaryDefault = reciter.identifier === DEFAULT_SECONDARY_AUDIO_EDITION;
                             return (
                                 <button
                                     key={reciter.identifier}
@@ -104,7 +106,7 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                                             : 'bg-surface-subtle/70 border-border-default/60 hover:bg-surface-hover hover:border-primary/40 text-text-primary'
                                     }`}
                                 >
-                                    <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
                                         <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                                             isSelected ? 'bg-primary text-white' : 'bg-surface text-primary/80 border border-border-default'
                                         }`}>
@@ -113,6 +115,21 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                                         <span className="text-xs sm:text-sm font-bold truncate">
                                             {reciter.name}
                                         </span>
+                                        {isPrimaryDefault && (
+                                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-primary/12 text-primary border border-primary/25 shrink-0">
+                                                الافتراضي
+                                            </span>
+                                        )}
+                                        {isSecondaryDefault && (
+                                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 shrink-0">
+                                                البديل
+                                            </span>
+                                        )}
+                                        {reciter.playbackScope === 'surah' && (
+                                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 shrink-0">
+                                                سورة كاملة
+                                            </span>
+                                        )}
                                     </div>
                                     {isSelected && (
                                         <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center flex-shrink-0">

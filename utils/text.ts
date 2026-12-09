@@ -1,4 +1,4 @@
-import type { CopyTextFormat, CopyCitationFormat, CopyMultiFormat } from '../types';
+import type { CopyTextFormat, CopyCitationFormat, CopyMultiFormat, NumericSearchMode } from '../types';
 
 // Normalizes Arabic-Indic digits (٠-٩) and Eastern Arabic-Indic digits (۰-۹) to standard ASCII digits (0-9)
 export const normalizeDigits = (str: string | undefined | null | number): string => {
@@ -88,6 +88,249 @@ export const tryParseSingleAyahNumber = (rawQuery: string | undefined | null): n
     if (postfixMatch) {
         const val = parseInt(postfixMatch[1], 10);
         if (val >= 1 && val <= 286) return val;
+    }
+
+    return null;
+};
+
+export interface NumericSearchIntent {
+    number: number;
+    rangeEnd?: number;
+    westernNumber?: number;
+    mode: NumericSearchMode;
+    jummalScope?: 'word' | 'ayah';
+}
+
+// Extracts a positive integer OR integer range (e.g. "7", "5-10", "5 إلى 10") for search dropdown suggestions
+export const extractNumericSearchInput = (
+    rawQuery: string | undefined | null
+): { number: number; rangeEnd?: number } | null => {
+    if (!rawQuery) return null;
+    let q = String(rawQuery).trim();
+    q = q.replace(/^[«"'\(\[﴿]\s*/, '').replace(/\s*[»"'\)\]﴾]$/, '').trim();
+    if (!q) return null;
+
+    const norm = normalizeDigits(q)
+        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+        .replace(/[أإآٱ]/g, 'ا')
+        .trim();
+
+    if (/^\d+$/.test(norm)) {
+        const val = parseInt(norm, 10);
+        if (val >= 1 && val <= 1000000) return { number: val };
+    }
+
+    const rangeMatch = norm.match(/^(\d+)\s*(?:-|–|—|\.\.|الي)\s*(\d+)$/);
+    if (rangeMatch) {
+        const a = parseInt(rangeMatch[1], 10);
+        const b = parseInt(rangeMatch[2], 10);
+        if (a >= 1 && b >= 1 && a <= 1000000 && b <= 1000000) {
+            const min = Math.min(a, b);
+            const max = Math.max(a, b);
+            return min === max ? { number: min } : { number: min, rangeEnd: max };
+        }
+    }
+
+    const ayahNum = tryParseSingleAyahNumber(rawQuery);
+    if (ayahNum !== null) return { number: ayahNum };
+
+    return null;
+};
+
+// Extracts any positive integer from bare number or explicit numeric/jummal prefixes for search suggestions
+export const extractBarePositiveInteger = (rawQuery: string | undefined | null): number | null => {
+    const parsed = extractNumericSearchInput(rawQuery);
+    return parsed && !parsed.rangeEnd ? parsed.number : null;
+};
+
+// Parses explicit numeric search queries including Ayah number, Digit Sum, Uthmani Jummal, Word Count, and Letter Count
+export const parseNumericSearchIntent = (rawQuery: string | undefined | null): NumericSearchIntent | null => {
+    if (!rawQuery) return null;
+    let q = String(rawQuery).trim();
+    q = q.replace(/^[«"'\(\[﴿]\s*/, '').replace(/\s*[»"'\)\]﴾]$/, '').trim();
+    if (!q) return null;
+
+    const ayahNum = tryParseSingleAyahNumber(q);
+    if (ayahNum !== null) {
+        return { number: ayahNum, mode: 'ayah_number' };
+    }
+
+    const norm = normalizeDigits(q)
+        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+        .replace(/[أإآٱ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    // Pure integer > 286 (no ayah has number > 286, so default directly to Eastern Jummal)
+    if (/^\d+$/.test(norm)) {
+        const val = parseInt(norm, 10);
+        if (val >= 1 && val <= 1000000) {
+            return val > 286
+                ? { number: val, mode: 'jummal_eastern', jummalScope: 'word' }
+                : { number: val, mode: 'ayah_number' };
+        }
+    }
+
+    // Bare integer range (e.g. "5-10" or "5 إلى 10") defaults to ayah word_count range
+    const bareRangeMatch = norm.match(/^(\d+)\s*(?:-|–|—|\.\.|الي)\s*(\d+)$/);
+    if (bareRangeMatch) {
+        const a = parseInt(bareRangeMatch[1], 10);
+        const b = parseInt(bareRangeMatch[2], 10);
+        if (a >= 1 && b >= 1 && a <= 1000000 && b <= 1000000) {
+            const min = Math.min(a, b);
+            const max = Math.max(a, b);
+            return {
+                number: min,
+                rangeEnd: max !== min ? max : undefined,
+                mode: 'word_count',
+                jummalScope: 'ayah',
+            };
+        }
+    }
+
+    // Check dual-number Zaytouna syntax: e.g. "160/190 زيتونة", "160-190 آية زيتونة", "160 190 زيتونة"
+    const dualMatch = norm.match(/\b(\d+)\s*(?:[\/\-]|و|,|\s)\s*(\d+)\b/);
+    if (dualMatch) {
+        const n1 = parseInt(dualMatch[1], 10);
+        const n2 = parseInt(dualMatch[2], 10);
+        const dualRemainder = norm.replace(dualMatch[0], ' ').replace(/\s+/g, ' ').trim();
+        const dualTokens = dualRemainder ? dualRemainder.split(' ') : [];
+        const allowedZaytounaDual = new Set([
+            'زيتونه', 'الزيتونه', 'zaytouna', 'جمل', 'الجمل', 'حساب',
+            'كلمه', 'كلمات', 'ايه', 'الايه', 'ايات', 'الايات', 'كامله'
+        ]);
+        if (
+            !isNaN(n1) && !isNaN(n2) &&
+            n1 > 0 && n1 <= 1000000 &&
+            n2 > 0 && n2 <= 1000000 &&
+            dualTokens.length > 0 &&
+            dualTokens.every(t => allowedZaytounaDual.has(t)) &&
+            dualTokens.some(t => ['زيتونه', 'الزيتونه', 'zaytouna'].includes(t))
+        ) {
+            const isAyahScope = dualTokens.some(t => ['ايه', 'الايه', 'ايات', 'الايات', 'كامله'].includes(t));
+            return {
+                number: n1,
+                westernNumber: n2 !== n1 ? n2 : undefined,
+                mode: 'jummal_zaytouna',
+                jummalScope: isAyahScope ? 'ayah' : 'word',
+            };
+        }
+    }
+
+    // Check range syntax with stat keywords: e.g. "5-10 كلمات", "3-7 حروف", "20-30 حرف آية"
+    const statRangeMatch = norm.match(/\b(\d+)\s*(?:-|–|—|\.\.|الي)\s*(\d+)\b/);
+    if (statRangeMatch) {
+        const a = parseInt(statRangeMatch[1], 10);
+        const b = parseInt(statRangeMatch[2], 10);
+        const rangeRemainder = norm.replace(statRangeMatch[0], ' ').replace(/\s+/g, ' ').trim();
+        const rangeTokens = rangeRemainder ? rangeRemainder.split(' ') : [];
+        if (!isNaN(a) && !isNaN(b) && a > 0 && b > 0 && a <= 1000000 && b <= 1000000 && rangeTokens.length > 0) {
+            const min = Math.min(a, b);
+            const max = Math.max(a, b);
+            const wordKeywords = new Set(['كلمه', 'الكلمه', 'كلمات', 'الكلمات', 'عدد', 'ايه', 'الايه', 'ايات', 'الايات', 'عثماني']);
+            const letterKeywords = new Set(['حرف', 'الحرف', 'حروف', 'الحروف', 'احرف', 'الاحرف', 'عدد', 'كلمه', 'الكلمه', 'كلمات', 'الكلمات', 'ايه', 'الايه', 'ايات', 'الايات', 'عثماني']);
+
+            const hasLetterKeyword = rangeTokens.some(t => ['حرف', 'الحرف', 'حروف', 'الحروف', 'احرف', 'الاحرف'].includes(t));
+            const hasWordKeyword = rangeTokens.some(t => ['كلمه', 'الكلمه', 'كلمات', 'الكلمات'].includes(t));
+
+            if (hasLetterKeyword && rangeTokens.every(t => letterKeywords.has(t))) {
+                const isAyahScope = rangeTokens.some(t => ['ايه', 'الايه', 'ايات', 'الايات'].includes(t));
+                return {
+                    number: min,
+                    rangeEnd: max !== min ? max : undefined,
+                    mode: 'letter_count',
+                    jummalScope: isAyahScope ? 'ayah' : 'word',
+                };
+            }
+            if (hasWordKeyword && rangeTokens.every(t => wordKeywords.has(t))) {
+                return {
+                    number: min,
+                    rangeEnd: max !== min ? max : undefined,
+                    mode: 'word_count',
+                    jummalScope: 'ayah',
+                };
+            }
+        }
+    }
+
+    // Check single-number explicit syntax: Jummal, Word Count, Letter Count, Digit Sum
+    const numMatch = norm.match(/\b(\d+)\b/);
+    if (!numMatch) return null;
+
+    const numVal = parseInt(numMatch[1], 10);
+    if (isNaN(numVal) || numVal <= 0 || numVal > 1000000) return null;
+
+    const remainder = norm
+        .replace(numMatch[0], ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    if (!remainder) return null;
+
+    const tokens = remainder.split(' ');
+    const allowedJummalKeywords = new Set([
+        'جمل', 'الجمل', 'حساب', 'شرقي', 'الشرقي', 'مشرقي', 'المشرقي',
+        'غربي', 'الغربي', 'مغربي', 'المغربي', 'زيتونه', 'الزيتونه', 'zaytouna',
+        'كلمه', 'كلمات', 'ايه', 'الايه', 'ايات', 'الايات', 'كامله'
+    ]);
+
+    if (tokens.every(t => allowedJummalKeywords.has(t))) {
+        const hasJummalOrDirection = tokens.some(t =>
+            ['جمل', 'الجمل', 'شرقي', 'الشرقي', 'مشرقي', 'المشرقي', 'غربي', 'الغربي', 'مغربي', 'المغربي', 'زيتونه', 'الزيتونه', 'zaytouna'].includes(t)
+        );
+        if (hasJummalOrDirection) {
+            const isZaytouna = tokens.some(t => ['زيتونه', 'الزيتونه', 'zaytouna'].includes(t));
+            const isWestern = tokens.some(t => ['غربي', 'الغربي', 'مغربي', 'المغربي'].includes(t));
+            const isAyahScope = tokens.some(t => ['ايه', 'الايه', 'ايات', 'الايات', 'كامله'].includes(t));
+            return {
+                number: numVal,
+                mode: isZaytouna ? 'jummal_zaytouna' : (isWestern ? 'jummal_western' : 'jummal_eastern'),
+                jummalScope: isAyahScope ? 'ayah' : 'word',
+            };
+        }
+    }
+
+    // Check Letter Count syntax: e.g. "5 حروف", "5 حرف", "20 حرف آية", "5 حروف كلمة"
+    const allowedLetterKeywords = new Set([
+        'حرف', 'الحرف', 'حروف', 'الحروف', 'احرف', 'الاحرف',
+        'عدد', 'كلمه', 'الكلمه', 'كلمات', 'الكلمات',
+        'ايه', 'الايه', 'ايات', 'الايات', 'عثماني'
+    ]);
+    if (
+        tokens.every(t => allowedLetterKeywords.has(t)) &&
+        tokens.some(t => ['حرف', 'الحرف', 'حروف', 'الحروف', 'احرف', 'الاحرف'].includes(t))
+    ) {
+        const isAyahScope = tokens.some(t => ['ايه', 'الايه', 'ايات', 'الايات'].includes(t));
+        return {
+            number: numVal,
+            mode: 'letter_count',
+            jummalScope: isAyahScope ? 'ayah' : 'word',
+        };
+    }
+
+    // Check Word Count syntax: e.g. "7 كلمات", "7 كلمة", "عدد الكلمات 7", "7 كلمات آية"
+    const allowedWordCountKeywords = new Set([
+        'كلمه', 'الكلمه', 'كلمات', 'الكلمات', 'عدد',
+        'ايه', 'الايه', 'ايات', 'الايات', 'عثماني'
+    ]);
+    if (
+        tokens.every(t => allowedWordCountKeywords.has(t)) &&
+        tokens.some(t => ['كلمه', 'الكلمه', 'كلمات', 'الكلمات'].includes(t))
+    ) {
+        return {
+            number: numVal,
+            mode: 'word_count',
+            jummalScope: 'ayah',
+        };
+    }
+
+    const allowedDigitSumKeywords = new Set(['مجموع', 'المجموع', 'خانات', 'الخانات', 'ارقام', 'الارقام', 'ايه', 'الايه', 'ايات', 'الايات']);
+    if (tokens.every(t => allowedDigitSumKeywords.has(t)) && tokens.some(t => t === 'مجموع' || t === 'المجموع')) {
+        return {
+            number: numVal,
+            mode: 'digit_sum',
+        };
     }
 
     return null;

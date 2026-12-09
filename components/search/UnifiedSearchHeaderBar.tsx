@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   SearchIcon, PlayIcon, SpinnerIcon, DocumentDuplicateIcon, 
-  ShareIcon, CheckIcon, DownloadIcon, BookmarkIcon
+  ShareIcon, CheckIcon, DownloadIcon, BookmarkIcon, ClearIcon
 } from '../icons';
 import { QURAN_INDEX } from '../../quranIndex';
 import { FULL_29_MUQATTAAT_LIST } from './SearchResultsHeader';
+import type { JummalMethod, NumericSearchMode, SurahData } from '../../types';
+import { calculateQueryUthmaniJummal } from '../../utils/jummalEngine';
 
 interface MuqattaatStatItem {
   surah: number;
@@ -35,6 +38,15 @@ interface UnifiedSearchHeaderBarProps {
   onToggleRootSearch?: (val: boolean) => void;
   isDigitSum?: boolean;
   onToggleDigitSum?: (val: boolean) => void;
+  numericMode?: NumericSearchMode;
+  searchRangeMax?: number;
+  jummalMethod?: JummalMethod;
+  zaytounaWesternTarget?: number;
+  jummalScope?: 'word' | 'ayah';
+  jummalWordScopeCount?: number;
+  jummalAyahScopeCount?: number;
+  onChangeNumberMode?: (mode: NumericSearchMode) => void;
+  onChangeJummalScope?: (scope: 'word' | 'ayah') => void;
   // Muqattaat active filter and map drawer props
   allMuqattaatStats?: MuqattaatStatItem[];
   activeMuqattaatFilter?: string;
@@ -54,6 +66,8 @@ interface UnifiedSearchHeaderBarProps {
   highlightedWordsCount?: number;
   copyHighlightedToast?: string;
   onNewSearch: (query: string) => void;
+  uthmaniData?: SurahData[];
+  simpleCleanData?: SurahData[];
 }
 
 export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
@@ -72,6 +86,15 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
   onToggleRootSearch,
   isDigitSum = false,
   onToggleDigitSum,
+  numericMode = 'ayah_number',
+  searchRangeMax,
+  jummalMethod,
+  zaytounaWesternTarget,
+  jummalScope = 'word',
+  jummalWordScopeCount = 0,
+  jummalAyahScopeCount = 0,
+  onChangeNumberMode,
+  onChangeJummalScope,
   allMuqattaatStats = [],
   activeMuqattaatFilter = '',
   onSelectMuqattaatFilter,
@@ -89,6 +112,8 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
   highlightedWordsCount = 0,
   copyHighlightedToast,
   onNewSearch,
+  uthmaniData,
+  simpleCleanData,
 }) => {
   const [isMuqattaatOpen, setIsMuqattaatOpen] = useState<boolean>(() => {
     try {
@@ -98,6 +123,82 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
     }
   });
   const [hoveredSurah, setHoveredSurah] = useState<MuqattaatStatItem | null>(null);
+
+  const wordJummalHint = useMemo(() => {
+    if (searchType !== 'text') return null;
+    const effectiveText = !isRootSearch && correctedQuery ? correctedQuery : query;
+    return calculateQueryUthmaniJummal(effectiveText, uthmaniData, simpleCleanData);
+  }, [searchType, isRootSearch, correctedQuery, query, uthmaniData, simpleCleanData]);
+
+  const [isWordJummalOpen, setIsWordJummalOpen] = useState(false);
+  const [jummalPopoverScope, setJummalPopoverScope] = useState<'word' | 'ayah'>('word');
+  const jummalTriggerRef = useRef<HTMLButtonElement>(null);
+  const jummalPopoverRef = useRef<HTMLDivElement>(null);
+  const [jummalPopoverStyle, setJummalPopoverStyle] = useState<React.CSSProperties>({ opacity: 0, pointerEvents: 'none' });
+
+  useEffect(() => {
+    setIsWordJummalOpen(false);
+    setJummalPopoverScope((wordJummalHint?.wordCount || 1) > 1 ? 'ayah' : 'word');
+  }, [query, correctedQuery, searchType, wordJummalHint?.wordCount]);
+
+  useEffect(() => {
+    if (!isWordJummalOpen) return;
+    const handleDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        jummalPopoverRef.current &&
+        !jummalPopoverRef.current.contains(target) &&
+        jummalTriggerRef.current &&
+        !jummalTriggerRef.current.contains(target)
+      ) {
+        setIsWordJummalOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsWordJummalOpen(false);
+    };
+    document.addEventListener('mousedown', handleDown);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleDown);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isWordJummalOpen]);
+
+  useLayoutEffect(() => {
+    if (!isWordJummalOpen || !jummalPopoverRef.current || !jummalTriggerRef.current) return;
+    const popover = jummalPopoverRef.current;
+    const rect = jummalTriggerRef.current.getBoundingClientRect();
+    const popWidth = popover.offsetWidth;
+    const popHeight = popover.offsetHeight;
+    const vw = window.innerWidth;
+    const margin = 10;
+
+    let left = rect.left + window.scrollX + rect.width / 2 - popWidth / 2;
+    if (left < margin) left = margin;
+    else if (left + popWidth > vw - margin) left = vw - popWidth - margin;
+
+    let top = rect.bottom + window.scrollY + 8;
+    if (rect.bottom + popHeight + 16 > window.innerHeight && rect.top - popHeight - 8 > 10) {
+      top = rect.top + window.scrollY - popHeight - 8;
+    }
+
+    setJummalPopoverStyle({
+      position: 'absolute',
+      top: `${top}px`,
+      left: `${left}px`,
+      opacity: 1,
+      pointerEvents: 'auto',
+    });
+  }, [isWordJummalOpen, wordJummalHint, jummalPopoverScope]);
+
+  const handleTriggerJummalValueSearch = (val: number, method: 'eastern' | 'western' | 'zaytouna', westernVal?: number) => {
+    setIsWordJummalOpen(false);
+    const scopeToken = jummalPopoverScope === 'ayah' ? ' آية' : '';
+    const methodToken = method === 'zaytouna' ? 'زيتونة' : method === 'western' ? 'جمل غربي' : 'جمل شرقي';
+    const numToken = method === 'zaytouna' && westernVal && westernVal !== val ? `${val}/${westernVal}` : String(val);
+    onNewSearch(`${numToken}${scopeToken} ${methodToken}`);
+  };
 
   const toggleMuqattaat = () => {
     const nextState = !isMuqattaatOpen;
@@ -193,20 +294,94 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
             </button>
           )}
 
-          {searchType === 'number' && onToggleDigitSum && (
-            <button
-              type="button"
-              onClick={() => onToggleDigitSum(!isDigitSum)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                isDigitSum
-                  ? 'bg-amber-600 text-white shadow-2xs'
-                  : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
-              }`}
-              title="إظهار الآيات التي يساوي مجموع أرقامها هذا الرقم"
-            >
-              <span>🧮</span>
-              <span>{isDigitSum ? 'مجموع الأرقام (مُفعّل)' : 'مجموع أرقام الآيات'}</span>
-            </button>
+          {searchType === 'number' && onChangeNumberMode ? (
+            <div className="flex items-center gap-1 flex-wrap">
+              <button
+                type="button"
+                onClick={() => onChangeNumberMode('ayah_number')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  numericMode === 'ayah_number'
+                    ? 'bg-primary text-white shadow-2xs'
+                    : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
+                }`}
+                title="البحث عن الآيات التي تحمل هذا الرقم في السور"
+              >
+                <span>📖</span>
+                <span>رقم الآية</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeNumberMode(jummalMethod ? (`jummal_${jummalMethod}` as NumericSearchMode) : 'jummal_eastern')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  jummalMethod
+                    ? (jummalMethod === 'zaytouna'
+                        ? 'bg-teal-600 text-white shadow-2xs'
+                        : jummalMethod === 'western'
+                        ? 'bg-amber-600 text-white shadow-2xs'
+                        : 'bg-emerald-600 text-white shadow-2xs')
+                    : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
+                }`}
+                title="البحث في الكلمات والآيات بحساب الجُمَّل العثماني (شرقي / غربي / زيتونة)"
+              >
+                <span>{jummalMethod === 'zaytouna' ? '🫒' : '🔢'}</span>
+                <span>الجُمَّل</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeNumberMode('word_count')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  numericMode === 'word_count'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
+                }`}
+                title="البحث عن الآيات حسب عدد كلماتها بالرسم العثماني"
+              >
+                <span>📝</span>
+                <span>عدد الكلمات</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeNumberMode('letter_count')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  numericMode === 'letter_count'
+                    ? 'bg-sky-600 text-white shadow-2xs'
+                    : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
+                }`}
+                title="البحث في الكلمات والآيات حسب عدد حروفها المرسومة بالرسم العثماني"
+              >
+                <span>🔤</span>
+                <span>عدد الأحرف</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeNumberMode('digit_sum')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  numericMode === 'digit_sum'
+                    ? 'bg-amber-600 text-white shadow-2xs'
+                    : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
+                }`}
+                title="إظهار الآيات التي يساوي مجموع خانات أرقامها هذا الرقم"
+              >
+                <span>🧮</span>
+                <span>مجموع الأرقام</span>
+              </button>
+            </div>
+          ) : (
+            searchType === 'number' && onToggleDigitSum && (
+              <button
+                type="button"
+                onClick={() => onToggleDigitSum(!isDigitSum)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  isDigitSum
+                    ? 'bg-amber-600 text-white shadow-2xs'
+                    : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
+                }`}
+                title="إظهار الآيات التي يساوي مجموع أرقامها هذا الرقم"
+              >
+                <span>🧮</span>
+                <span>{isDigitSum ? 'مجموع الأرقام (مُفعّل)' : 'مجموع أرقام الآيات'}</span>
+              </button>
+            )
           )}
 
           {/* Total count pill */}
@@ -225,6 +400,29 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
             <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-surface-subtle border border-border-default text-text-secondary">
               في {targetSurahObj.name}
             </span>
+          )}
+
+          {/* Discreet Uthmani Jummal hint pill (Scenario 4) */}
+          {searchType === 'text' && wordJummalHint && (
+            <button
+              ref={jummalTriggerRef}
+              type="button"
+              onClick={() => setIsWordJummalOpen((prev) => !prev)}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-medium border transition-colors cursor-pointer ${
+                isWordJummalOpen
+                  ? 'bg-surface-hover text-text-primary border-border-default shadow-2xs'
+                  : 'bg-surface-subtle/70 hover:bg-surface-hover text-text-muted hover:text-text-primary border-border-default/60'
+              }`}
+              title="قيمة الجُمَّل العثماني — اضغط للبحث بهذه القيمة"
+              aria-expanded={isWordJummalOpen}
+            >
+              <span>∑</span>
+              <span>
+                {wordJummalHint.easternTotal === wordJummalHint.westernTotal
+                  ? wordJummalHint.easternTotal
+                  : `${wordJummalHint.easternTotal}/${wordJummalHint.westernTotal}`}
+              </span>
+            </button>
           )}
 
           {/* Active Muqattaat filter pill */}
@@ -349,6 +547,159 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
         </div>
       </div>
 
+      {/* Sub-Bar for Jummal / Word Count / Letter Count (Clean Matrix Controls) */}
+      {searchType === 'number' && jummalMethod && onChangeJummalScope && (
+        <div className="border-t border-border-subtle px-2.5 py-2 bg-surface-subtle/70 flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            {onChangeNumberMode && (
+              <div className="inline-flex items-center bg-surface p-0.5 rounded-lg border border-border-default text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => onChangeNumberMode('jummal_eastern')}
+                  className={`px-2 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
+                    jummalMethod === 'eastern'
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  شرقي
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeNumberMode('jummal_western')}
+                  className={`px-2 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
+                    jummalMethod === 'western'
+                      ? 'bg-amber-600 text-white shadow-2xs'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  غربي
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeNumberMode('jummal_zaytouna')}
+                  className={`px-2 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
+                    jummalMethod === 'zaytouna'
+                      ? 'bg-teal-600 text-white shadow-2xs'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                  title="شرقي قبل كلمة زيتونة (النور 24:35) وغربي من عندها فما بعد"
+                >
+                  🫒 زيتونة
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => onChangeJummalScope('word')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                  jummalScope === 'word'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                    : 'bg-surface text-text-secondary border-border-default hover:text-text-primary hover:bg-surface-hover'
+                }`}
+              >
+                <span>كلمات قيمتها {jummalMethod === 'zaytouna' && zaytounaWesternTarget ? `${query} / ${zaytounaWesternTarget}` : query}</span>
+                <span className={`px-1.5 py-0.2 rounded font-mono text-[10px] ${
+                  jummalScope === 'word'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-surface-subtle text-text-muted'
+                }`}>
+                  {jummalWordScopeCount} آية
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onChangeJummalScope('ayah')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                  jummalScope === 'ayah'
+                    ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
+                    : 'bg-surface text-text-secondary border-border-default hover:text-text-primary hover:bg-surface-hover'
+                }`}
+              >
+                <span>آيات مجموعها {jummalMethod === 'zaytouna' && zaytounaWesternTarget ? `${query} / ${zaytounaWesternTarget}` : query}</span>
+                <span className={`px-1.5 py-0.2 rounded font-mono text-[10px] ${
+                  jummalScope === 'ayah'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-surface-subtle text-text-muted'
+                }`}>
+                  {jummalAyahScopeCount} آية
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <span className="text-[11px] font-medium text-text-muted">
+            وفق الرسم العثماني (
+            {jummalMethod === 'zaytouna'
+              ? zaytounaWesternTarget
+                ? `زيتونة: شرقي (${query}) قبل النور 24:35 / غربي (${zaytounaWesternTarget}) بعدها`
+                : 'زيتونة: شرقي قبل النور 24:35 / غربي بعدها'
+              : jummalMethod === 'eastern'
+              ? 'الجُمَّل الشرقي'
+              : 'الجُمَّل الغربي'}
+            )
+          </span>
+        </div>
+      )}
+
+      {searchType === 'number' && numericMode === 'letter_count' && onChangeJummalScope && (
+        <div className="border-t border-border-subtle px-2.5 py-2 bg-surface-subtle/70 flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => onChangeJummalScope('word')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                jummalScope === 'word'
+                  ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
+                  : 'bg-surface text-text-secondary border-border-default hover:text-text-primary hover:bg-surface-hover'
+              }`}
+            >
+              <span>كلمات من {searchRangeMax ? `${query}–${searchRangeMax}` : query} أحرف</span>
+              <span className={`px-1.5 py-0.2 rounded font-mono text-[10px] ${
+                jummalScope === 'word' ? 'bg-white/25 text-white' : 'bg-surface-subtle text-text-muted'
+              }`}>
+                {jummalWordScopeCount} آية
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeJummalScope('ayah')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                jummalScope === 'ayah'
+                  ? 'bg-sky-700 text-white border-sky-700 shadow-2xs'
+                  : 'bg-surface text-text-secondary border-border-default hover:text-text-primary hover:bg-surface-hover'
+              }`}
+            >
+              <span>آيات من {searchRangeMax ? `${query}–${searchRangeMax}` : query} أحرف</span>
+              <span className={`px-1.5 py-0.2 rounded font-mono text-[10px] ${
+                jummalScope === 'ayah' ? 'bg-white/25 text-white' : 'bg-surface-subtle text-text-muted'
+              }`}>
+                {jummalAyahScopeCount} آية
+              </span>
+            </button>
+          </div>
+
+          <span className="text-[11px] font-medium text-text-muted">
+            الحروف المرسومة بالرسم العثماني (نفس قاعدة الجُمَّل)
+          </span>
+        </div>
+      )}
+
+      {searchType === 'number' && numericMode === 'word_count' && (
+        <div className="border-t border-border-subtle px-2.5 py-2 bg-surface-subtle/70 flex items-center justify-between gap-2 flex-wrap text-xs">
+          <span className="font-bold text-indigo-700 dark:text-indigo-300">
+            📝 آيات مكوّنة من <span className="font-mono">{searchRangeMax ? `${query}–${searchRangeMax}` : query}</span> كلمات
+          </span>
+          <span className="text-[11px] font-medium text-text-muted">
+            وفق الرسم العثماني (مستثنياً علامات الوقف والسجدة والحزب)
+          </span>
+        </div>
+      )}
+
       {/* Slide-down Noorani Surahs 29-Map Drawer (سحاب بيفتح ويسكر - منمنم بسطرين أو ثلاثة) */}
       {isMuqattaatOpen && allMuqattaatStats && allMuqattaatStats.length > 0 && (
         <div className="border-t border-border-subtle p-2.5 sm:p-3 bg-surface-subtle/90 animate-fade-in space-y-2">
@@ -424,6 +775,157 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
             ))}
           </div>
         </div>
+      )}
+
+      {/* Discreet Jummal Value Quick-Search Popover */}
+      {isWordJummalOpen && wordJummalHint && createPortal(
+        <div
+          ref={jummalPopoverRef}
+          style={jummalPopoverStyle}
+          dir="rtl"
+          className="z-50 bg-surface rounded-2xl shadow-xl border border-border-default p-3 w-72 sm:w-80 animate-fade-in text-text-primary backdrop-blur-md space-y-2.5"
+          role="dialog"
+          aria-label={`البحث بقيمة جُمَّل ${wordJummalHint.cleanedQuery}`}
+        >
+          <div className="flex items-start justify-between gap-2 pb-2 border-b border-border-subtle">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-text-primary truncate">
+                قيمة «{wordJummalHint.cleanedQuery}»
+              </div>
+              <div className="text-[11px] text-text-muted mt-0.5 flex items-center gap-1 flex-wrap">
+                <span>الرسم العثماني:</span>
+                <span className="font-uthmani text-sm text-text-secondary font-bold">
+                  {wordJummalHint.uthmaniDisplay}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsWordJummalOpen(false)}
+              className="text-text-muted hover:text-text-primary p-1 rounded-full hover:bg-surface-hover transition-colors cursor-pointer shrink-0"
+              title="إغلاق"
+            >
+              <ClearIcon className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Scope switcher inside popover */}
+          <div className="grid grid-cols-2 gap-1 bg-surface-subtle p-1 rounded-xl border border-border-default/60 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setJummalPopoverScope('word')}
+              className={`py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                jummalPopoverScope === 'word'
+                  ? 'bg-primary text-white shadow-2xs'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              كلمات بنفس القيمة
+            </button>
+            <button
+              type="button"
+              onClick={() => setJummalPopoverScope('ayah')}
+              className={`py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                jummalPopoverScope === 'ayah'
+                  ? 'bg-primary text-white shadow-2xs'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              آيات بنفس المجموع
+            </button>
+          </div>
+
+          <div className="space-y-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => handleTriggerJummalValueSearch(wordJummalHint.easternTotal, 'eastern')}
+              className="w-full px-2.5 py-2 rounded-xl bg-surface-subtle/70 hover:bg-emerald-500/10 border border-border-default/80 hover:border-emerald-500/35 flex items-center justify-between transition-colors cursor-pointer"
+            >
+              <span className="font-bold text-text-primary">الجُمَّل الشرقي</span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                <span>{wordJummalHint.easternTotal}</span>
+                <span className="text-[10px] font-sans">بحث ⟵</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleTriggerJummalValueSearch(wordJummalHint.westernTotal, 'western')}
+              className="w-full px-2.5 py-2 rounded-xl bg-surface-subtle/70 hover:bg-amber-500/10 border border-border-default/80 hover:border-amber-500/35 flex items-center justify-between transition-colors cursor-pointer"
+            >
+              <span className="font-bold text-text-primary">الجُمَّل الغربي</span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-bold text-amber-700 dark:text-amber-300">
+                <span>{wordJummalHint.westernTotal}</span>
+                <span className="text-[10px] font-sans">بحث ⟵</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                handleTriggerJummalValueSearch(
+                  wordJummalHint.easternTotal,
+                  'zaytouna',
+                  wordJummalHint.westernTotal
+                )
+              }
+              className="w-full px-2.5 py-2 rounded-xl bg-surface-subtle/70 hover:bg-teal-500/10 border border-border-default/80 hover:border-teal-500/35 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+              title="شرقي قبل كلمة زيتونة (النور 24:35) وغربي من عندها فما بعد"
+            >
+              <span className="font-bold text-text-primary">🫒 زيتونة</span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-bold text-teal-700 dark:text-teal-300">
+                <span>
+                  {wordJummalHint.easternTotal === wordJummalHint.westernTotal
+                    ? wordJummalHint.easternTotal
+                    : `${wordJummalHint.easternTotal} / ${wordJummalHint.westernTotal}`}
+                </span>
+                <span className="text-[10px] font-sans">بحث ⟵</span>
+              </span>
+            </button>
+
+            {wordJummalHint.letterCount > 0 && (
+              <div className="pt-1.5 mt-1.5 border-t border-border-subtle space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsWordJummalOpen(false);
+                    const cmd = jummalPopoverScope === 'ayah'
+                      ? `${wordJummalHint.letterCount} حرف آية`
+                      : `${wordJummalHint.letterCount} حروف`;
+                    onNewSearch(cmd);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-xl bg-surface-subtle/60 hover:bg-sky-500/10 border border-border-default/80 hover:border-sky-500/35 flex items-center justify-between transition-colors cursor-pointer"
+                  title={`البحث عن ${jummalPopoverScope === 'ayah' ? 'الآيات' : 'الكلمات'} ذات ${wordJummalHint.letterCount} أحرف عثمانية`}
+                >
+                  <span className="font-bold text-text-secondary">🔤 عدد الأحرف (عثماني)</span>
+                  <span className="inline-flex items-center gap-1.5 font-mono font-bold text-sky-700 dark:text-sky-300">
+                    <span>{wordJummalHint.letterCount} ح</span>
+                    <span className="text-[10px] font-sans">بحث ⟵</span>
+                  </span>
+                </button>
+
+                {wordJummalHint.wordCount > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsWordJummalOpen(false);
+                      onNewSearch(`${wordJummalHint.wordCount} كلمات`);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-surface-subtle/60 hover:bg-indigo-500/10 border border-border-default/80 hover:border-indigo-500/35 flex items-center justify-between transition-colors cursor-pointer"
+                    title={`البحث عن الآيات المكوّنة من ${wordJummalHint.wordCount} كلمات`}
+                  >
+                    <span className="font-bold text-text-secondary">📝 عدد الكلمات</span>
+                    <span className="inline-flex items-center gap-1.5 font-mono font-bold text-indigo-700 dark:text-indigo-300">
+                      <span>{wordJummalHint.wordCount} ك</span>
+                      <span className="text-[10px] font-sans">بحث ⟵</span>
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

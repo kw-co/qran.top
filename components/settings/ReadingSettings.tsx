@@ -587,9 +587,9 @@ const ReadingSettings: React.FC = () => {
                         {showJummal && (
                             <div className="mr-5 pr-3 border-r-2 border-emerald-500/40 dark:border-emerald-500/30 space-y-2 animate-fade-in">
                                 <div className="text-xs font-bold text-text-secondary mb-1">
-                                    اختر نظام حساب الجُمَّل (الشرقي أو الغربي):
+                                    اختر نظام حساب الجُمَّل (الشرقي أو الغربي أو زيتونة):
                                 </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                     <button
                                         type="button"
                                         onClick={() => setJummalMethod('eastern')}
@@ -600,7 +600,7 @@ const ReadingSettings: React.FC = () => {
                                         }`}
                                     >
                                         <div>
-                                            <div className="font-bold text-sm text-text-primary flex items-center gap-1.5">
+                                            <div className="font-bold text-sm text-text-primary flex items-center gap-1.5 flex-wrap">
                                                 <span>الجُمَّل الشرقي (المشرقي)</span>
                                                 <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">القياسي</span>
                                             </div>
@@ -621,7 +621,7 @@ const ReadingSettings: React.FC = () => {
                                         }`}
                                     >
                                         <div>
-                                            <div className="font-bold text-sm text-text-primary flex items-center gap-1.5">
+                                            <div className="font-bold text-sm text-text-primary flex items-center gap-1.5 flex-wrap">
                                                 <span>الجُمَّل الغربي (المغربي)</span>
                                                 <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">المغربي والأندلسي</span>
                                             </div>
@@ -630,6 +630,27 @@ const ReadingSettings: React.FC = () => {
                                             </div>
                                         </div>
                                         {jummalMethod === 'western' && <CheckIcon className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setJummalMethod('zaytouna')}
+                                        className={`p-3 rounded-xl border text-right transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                                            jummalMethod === 'zaytouna'
+                                                ? 'bg-teal-500/10 border-teal-500/50 ring-1 ring-teal-500/30 shadow-xs'
+                                                : 'bg-surface border-border-default hover:bg-surface-hover/50'
+                                        }`}
+                                    >
+                                        <div>
+                                            <div className="font-bold text-sm text-text-primary flex items-center gap-1.5 flex-wrap">
+                                                <span>🫒 زيتونة</span>
+                                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300 font-bold">شرقي ثم غربي</span>
+                                            </div>
+                                            <div className="text-[11px] text-text-muted mt-0.5">
+                                                كل ما قبل كلمة <strong>«زَيْتُونَةٍ»</strong> (النور 24:35) يُحسب <strong>شرقياً</strong>، ومنها فما بعدها إلى آخر المصحف <strong>غربياً</strong>
+                                            </div>
+                                        </div>
+                                        {jummalMethod === 'zaytouna' && <CheckIcon className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />}
                                     </button>
                                 </div>
                             </div>

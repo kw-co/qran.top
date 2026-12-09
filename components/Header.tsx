@@ -3,7 +3,7 @@ import { MenuIcon, LogoIcon } from './icons';
 import SearchForm from './SearchForm';
 import ThemeToggleButton from './ThemeToggleButton';
 import { useSettingsContext } from '../contexts/SettingsContext';
-import type { Ayah } from '../types';
+import type { Ayah, SurahData } from '../types';
 
 interface HeaderProps {
     setIsSidePanelOpen: (open: boolean) => void;
@@ -14,6 +14,8 @@ interface HeaderProps {
     loadingEditions: string[];
     onStartPlayback?: (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number) => void;
     isPlaybackLoading?: boolean;
+    uthmaniData?: SurahData[];
+    simpleCleanData?: SurahData[];
 }
 
 const Logo: React.FC = () => {
@@ -80,6 +82,8 @@ const Header: React.FC<HeaderProps> = ({
     currentPath,
     onSearch,
     searchDisabled,
+    uthmaniData,
+    simpleCleanData,
 }) => {
     // Auto-hide search bar on scroll down, show on scroll up on mobile
     const [isSearchVisible, setIsSearchVisible] = useState(true);
@@ -203,7 +207,13 @@ const Header: React.FC<HeaderProps> = ({
                     {/* Center Group: Unified Single-Line Search Bar (Maximized Width on Mobile) */}
                     <div className="flex-1 flex items-center justify-center min-w-0 px-0.5 sm:px-3">
                         <div className="w-full max-w-xl">
-                            <SearchForm onSearch={handleSearchWithReset} disabled={searchDisabled} initialQuery={searchQuery} />
+                            <SearchForm
+                                onSearch={handleSearchWithReset}
+                                disabled={searchDisabled}
+                                initialQuery={searchQuery}
+                                uthmaniData={uthmaniData}
+                                simpleCleanData={simpleCleanData}
+                            />
                         </div>
                     </div>
                     

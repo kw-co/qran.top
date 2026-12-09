@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import './index.css';
-import type { SurahData, Ayah, SavedItem } from './types';
+import type { SurahData, Ayah, SavedItem, JummalMethod } from './types';
 import { useQuranData } from './hooks/useQuranData';
 import { useSettings } from './hooks/useSettings';
 import { useRouting } from './hooks/useRouting';
@@ -18,7 +18,7 @@ import { lazyRetry } from './utils/lazyRetry';
 import { ArrowUpIcon, RefreshIcon, WifiOffIcon, ArrowRightIcon, HomeIcon, CheckIcon } from './components/icons';
 import Header from './components/Header';
 import { OpenQuranSymbolModalOptions, findSajdahByAyah } from './data/quranSymbolsData';
-import { tryParseSingleAyahNumber, normalizeDigits, cleanAyahSearchQuery } from './utils/text';
+import { parseNumericSearchIntent, normalizeDigits, cleanAyahSearchQuery } from './utils/text';
 
 const AudioPlayerBar = lazyRetry(() => import('./components/AudioPlayerBar'));
 const Toolbox = lazyRetry(() => import('./components/Toolbox'));
@@ -44,12 +44,14 @@ const App: React.FC = () => {
         simpleSearchableAyahs, 
         tryParseAyahReference, 
         performSearch, 
-        performSearchByAyahNumber 
+        performSearchByAyahNumber,
+        performSearchByJummal,
+        performSearchByUthmaniStat
     } = useSearch(allQuranData);
 
     const {
         playbackInfo, currentlyPlayingAyahGlobalNumber, selectedAudioEditionDetails,
-        handleStartPlayback, handlePlayPause, handlePlay, handlePause, handleNext, handlePrev, 
+        handleStartPlayback, handleFallbackToSecondaryReciter, handlePlayPause, handlePlay, handlePause, handleNext, handlePrev, handleSeekToIndex,
         handleAyahEnded, handleClosePlayback,
         repeatAyahTarget, setRepeatAyahTarget, currentAyahRepeatCount,
         repeatPlaylistTarget, setRepeatPlaylistTarget, currentPlaylistCycle,
@@ -151,10 +153,11 @@ const App: React.FC = () => {
 
     useEffect(() => {
         if (!isInitialLoading) {
-            const loader = document.querySelector('.static-loader');
+            const loader = document.querySelector('.static-loader') as HTMLElement | null;
             if (loader) {
-                (loader as HTMLElement).style.opacity = '0';
-                setTimeout(() => loader.remove(), 500);
+                loader.style.pointerEvents = 'none';
+                loader.style.opacity = '0';
+                setTimeout(() => loader.remove(), 180);
             }
         }
     }, [isInitialLoading]);
@@ -170,10 +173,35 @@ const App: React.FC = () => {
             return;
         }
 
-        // If the query is an ayah number (Arabic or English digits, e.g. "5", "٥", "آية 5", "الآية ٥", "رقم 5"), search across all surahs
-        const singleAyahNum = tryParseSingleAyahNumber(query);
-        if (singleAyahNum !== null && !position && !isRootSearch && !targetSurahNumber) {
-            handleSearchByAyahNumber(singleAyahNum);
+        // If the query is numeric (e.g. "5", "786", "66 جمل شرقي", "7 كلمات", "5 حروف"), route to numeric search
+        const numericIntent = !position && !isRootSearch && !targetSurahNumber ? parseNumericSearchIntent(query) : null;
+        if (numericIntent) {
+            if (numericIntent.mode === 'jummal_eastern') {
+                handleSearchByAyahNumber(numericIntent.number, { jummal: 'eastern', jscope: numericIntent.jummalScope });
+            } else if (numericIntent.mode === 'jummal_western') {
+                handleSearchByAyahNumber(numericIntent.number, { jummal: 'western', jscope: numericIntent.jummalScope });
+            } else if (numericIntent.mode === 'jummal_zaytouna') {
+                handleSearchByAyahNumber(numericIntent.number, {
+                    jummal: 'zaytouna',
+                    jscope: numericIntent.jummalScope,
+                    zw: numericIntent.westernNumber,
+                });
+            } else if (numericIntent.mode === 'word_count') {
+                handleSearchByAyahNumber(numericIntent.number, {
+                    stat: 'words',
+                    max: numericIntent.rangeEnd,
+                });
+            } else if (numericIntent.mode === 'letter_count') {
+                handleSearchByAyahNumber(numericIntent.number, {
+                    stat: 'letters',
+                    jscope: numericIntent.jummalScope,
+                    max: numericIntent.rangeEnd,
+                });
+            } else if (numericIntent.mode === 'digit_sum') {
+                handleSearchByAyahNumber(numericIntent.number, { digitsum: true });
+            } else {
+                handleSearchByAyahNumber(numericIntent.number);
+            }
             return;
         }
 
@@ -187,14 +215,25 @@ const App: React.FC = () => {
         window.location.hash = url;
     };
 
-    const handleSearchByAyahNumber = (ayahNumber: number | string) => {
+    const handleSearchByAyahNumber = (
+        ayahNumber: number | string,
+        options?: { jummal?: JummalMethod; jscope?: 'word' | 'ayah'; digitsum?: boolean; zw?: number; stat?: 'words' | 'letters'; max?: number }
+    ) => {
         if (settings.fontStyle === 'mushaf') {
             settings.setFontStyle('uthmani');
         }
         const num = typeof ayahNumber === 'number' ? ayahNumber : parseInt(normalizeDigits(String(ayahNumber)), 10);
         if (!isNaN(num) && num > 0) {
             setIsSearching(true);
-            window.location.hash = `#/search/number/${num}`;
+            const params = new URLSearchParams();
+            if (options?.jummal) params.set('jummal', options.jummal);
+            if (options?.stat) params.set('stat', options.stat);
+            if (options?.jscope) params.set('jscope', options.jscope);
+            if (options?.max && options.max > num) params.set('max', String(options.max));
+            if (options?.zw && options.zw > 0 && options.zw !== num) params.set('zw', String(options.zw));
+            if (options?.digitsum) params.set('digitsum', '1');
+            const qs = params.toString();
+            window.location.hash = qs ? `#/search/number/${num}?${qs}` : `#/search/number/${num}`;
         }
     };
 
@@ -317,6 +356,8 @@ const App: React.FC = () => {
                         loadingEditions={loadingEditions}
                         onStartPlayback={handleStartPlayback}
                         isPlaybackLoading={!!playbackInfo?.trigger}
+                        uthmaniData={allQuranData?.['quran-uthmani-quran-academy']}
+                        simpleCleanData={allQuranData?.['quran-simple-clean']}
                     />
                     <main className="pt-2 sm:pt-6 pb-24">
                         <AppRouter
@@ -346,6 +387,8 @@ const App: React.FC = () => {
                             hizbQuarterStartMap={hizbQuarterStartMap}
                             setIsSearching={setIsSearching}
                             performSearchByAyahNumber={performSearchByAyahNumber}
+                            performSearchByJummal={performSearchByJummal}
+                            performSearchByUthmaniStat={performSearchByUthmaniStat}
                             performSearch={performSearch}
                             setIsSidePanelOpen={setIsSidePanelOpen}
                         />
@@ -431,6 +474,18 @@ const App: React.FC = () => {
                             setDelaySeconds={setDelaySeconds}
                             playbackSpeed={playbackSpeed}
                             setPlaybackSpeed={setPlaybackSpeed}
+                            onSeekToIndex={handleSeekToIndex}
+                            onFallbackToSecondaryReciter={handleFallbackToSecondaryReciter}
+                            onSelectReciter={(newId) => {
+                                if (!playbackInfo) return;
+                                if (playbackInfo.isExplicitPlaylist) {
+                                    handleStartPlayback(playbackInfo.playlist, newId, playbackInfo.currentIndex, { isExplicitPlaylist: true });
+                                } else {
+                                    const currentItem = playbackInfo.playlist[playbackInfo.currentIndex];
+                                    const startIdx = currentItem && currentItem.numberInSurah > 0 ? Math.max(0, currentItem.numberInSurah - 1) : 0;
+                                    handleStartPlayback(currentItem?.surah?.number ? [currentItem] : [], newId, startIdx);
+                                }
+                            }}
                         />}
                     </React.Suspense>
                     {showScroll && (

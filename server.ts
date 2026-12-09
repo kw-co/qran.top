@@ -1,7 +1,6 @@
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import {
   checkAndInitCloudflare,
@@ -17,20 +16,28 @@ import {
   uncompleteKhatmahPart,
   clearAllBackendKhatmahs,
 } from './server/khatmahBackend';
-
 import { GoogleGenAI } from '@google/genai';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const portArgIdx = process.argv.indexOf('--port');
+  const portFromArgs = portArgIdx !== -1 && process.argv[portArgIdx + 1] ? parseInt(process.argv[portArgIdx + 1], 10) : NaN;
+  const PORT = !isNaN(portFromArgs) ? portFromArgs : (process.env.PORT ? parseInt(process.env.PORT, 10) : 3000);
+
+  // Bind port immediately so readiness probes and container health checks succeed in < 5ms
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Quran Server running on port ${PORT} (0.0.0.0)`);
+  });
 
   app.use(cors());
   app.use(express.json());
 
-  // Initialize storage on startup
+  // Immediate health endpoint for instant health checking
+  app.get('/api/health', (req, res) => {
+    res.json({ status: 'ok', time: new Date().toISOString() });
+  });
+
+  // Initialize storage in the background
   initBackendStorage().catch(err => {
     console.error('Initial storage init error:', err);
   });
@@ -92,10 +99,6 @@ ${dataString}
     }
   });
 
-  // 1. Health & Status
-  app.get('/api/health', (req, res) => {
-    res.json({ status: 'ok', time: new Date().toISOString() });
-  });
 
   // 2. Cloudflare Connection & Auto-Diagnostic Status
   app.get('/api/cloudflare/status', async (req, res) => {
@@ -231,11 +234,21 @@ ${dataString}
   // Vite Middleware & SPA Static Files
   // ==========================================
   if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
+    const vitePromise = createViteServer({
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
-    app.use(vite.middlewares);
+    vitePromise.catch(err => {
+      console.error('Vite initialization error:', err);
+    });
+    app.use(async (req, res, next) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
@@ -243,10 +256,6 @@ ${dataString}
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
-
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 Quran Server running on port ${PORT} (0.0.0.0)`);
-  });
 }
 
 startServer().catch(err => {

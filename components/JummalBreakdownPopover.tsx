@@ -1,8 +1,14 @@
 import React, { useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import type { JummalMethod } from '../types';
-import { calculateWordJummal, calculateAyahJummal } from '../utils/jummalEngine';
-import { ClearIcon, CopyIcon, CheckIcon } from './icons';
+import {
+    calculateWordJummal,
+    calculateAyahJummal,
+    resolveJummalDirection,
+    ZAYTOUNA_PIVOT_SURAH,
+    ZAYTOUNA_PIVOT_AYAH,
+} from '../utils/jummalEngine';
+import { ClearIcon, CopyIcon, CheckIcon, SearchIcon } from './icons';
 
 export type JummalBreakdownTarget =
     | {
@@ -11,6 +17,8 @@ export type JummalBreakdownTarget =
           surahNumber: number;
           surahName: string;
           ayahNumberInSurah: number;
+          wordIndex?: number;
+          zaytounaWordIndex?: number;
           triggerElement: HTMLElement;
       }
     | {
@@ -71,15 +79,29 @@ const JummalBreakdownPopover: React.FC<JummalBreakdownPopoverProps> = ({
     }, [target, jummalMethod]);
 
     const isEastern = jummalMethod === 'eastern';
+    const isWestern = jummalMethod === 'western';
+    const isZaytouna = jummalMethod === 'zaytouna';
+
+    const getMethodDisplayLabel = (m: JummalMethod) =>
+        m === 'zaytouna' ? 'زيتونة' : m === 'eastern' ? 'الشرقي' : 'الغربي';
 
     if (target.mode === 'word') {
-        const analysis = calculateWordJummal(target.word, jummalMethod);
+        const wordCtx = {
+            surahNumber: target.surahNumber,
+            ayahNumberInSurah: target.ayahNumberInSurah,
+            wordIndex: target.wordIndex,
+            zaytounaWordIndex: target.zaytounaWordIndex,
+        };
+        const analysis = calculateWordJummal(target.word, jummalMethod, wordCtx);
         const easternTotal = calculateWordJummal(target.word, 'eastern').total;
         const westernTotal = calculateWordJummal(target.word, 'western').total;
+        const zaytounaDir = resolveJummalDirection('zaytouna', wordCtx);
+        const zaytounaTotal = zaytounaDir === 'western' ? westernTotal : easternTotal;
 
         const handleCopyWordJummal = () => {
             const breakdownStr = analysis.letters.map((l) => `${l.originalChar}(${l.value})`).join(' + ');
-            const textToCopy = `﴿${target.word}﴾ (${target.surahName}: ${target.ayahNumberInSurah})\nحساب الجُمَّل (${isEastern ? 'الشرقي' : 'الغربي'}): ${analysis.total}\nتفكيك الحروف: ${breakdownStr} = ${analysis.total}`;
+            const dirDetail = isZaytouna ? `زيتونة - ${zaytounaDir === 'eastern' ? 'شرقي' : 'غربي'}` : getMethodDisplayLabel(jummalMethod);
+            const textToCopy = `﴿${target.word}﴾ (${target.surahName}: ${target.ayahNumberInSurah})\nحساب الجُمَّل (${dirDetail}): ${analysis.total}\nتفكيك الحروف: ${breakdownStr} = ${analysis.total}`;
             navigator.clipboard.writeText(textToCopy).then(() => {
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1800);
@@ -115,38 +137,69 @@ const JummalBreakdownPopover: React.FC<JummalBreakdownPopoverProps> = ({
                     </button>
                 </div>
 
-                {/* Method Quick Switcher */}
-                <div className="grid grid-cols-2 gap-1.5 mb-2.5 bg-surface-subtle p-1 rounded-xl border border-border-default/60 text-xs">
+                {/* Method Quick Switcher (Eastern / Western / Zaytouna) */}
+                <div className="grid grid-cols-3 gap-1 mb-2.5 bg-surface-subtle p-1 rounded-xl border border-border-default/60 text-[11px]">
                     <button
                         type="button"
                         onClick={() => onChangeMethod('eastern')}
-                        className={`py-1 px-2 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-between ${
+                        className={`py-1 px-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-between gap-1 ${
                             isEastern
                                 ? 'bg-emerald-600 text-white shadow-xs'
                                 : 'text-text-secondary hover:text-text-primary'
                         }`}
                     >
                         <span>شرقي</span>
-                        <span className="font-mono text-[11px]">{easternTotal}</span>
+                        <span className="font-mono text-[10px]">{easternTotal}</span>
                     </button>
                     <button
                         type="button"
                         onClick={() => onChangeMethod('western')}
-                        className={`py-1 px-2 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-between ${
-                            !isEastern
+                        className={`py-1 px-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-between gap-1 ${
+                            isWestern
                                 ? 'bg-amber-600 text-white shadow-xs'
                                 : 'text-text-secondary hover:text-text-primary'
                         }`}
                     >
                         <span>غربي</span>
-                        <span className="font-mono text-[11px]">{westernTotal}</span>
+                        <span className="font-mono text-[10px]">{westernTotal}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => onChangeMethod('zaytouna')}
+                        className={`py-1 px-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-between gap-1 ${
+                            isZaytouna
+                                ? 'bg-teal-600 text-white shadow-xs'
+                                : 'text-text-secondary hover:text-text-primary'
+                        }`}
+                        title="شرقي قبل النور 24:35 وغربي بعدها"
+                    >
+                        <span>🫒 زيتونة</span>
+                        <span className="font-mono text-[10px]">{zaytounaTotal}</span>
                     </button>
                 </div>
+
+                {isZaytouna && (
+                    <div className="mb-2 px-2.5 py-1 rounded-lg bg-teal-500/10 border border-teal-500/25 text-[11px] font-bold text-teal-700 dark:text-teal-300 text-center">
+                        🫒 زيتونة ➔ يُحسب هنا بال{zaytounaDir === 'eastern' ? 'شرقي' : 'غربي'}
+                    </div>
+                )}
 
                 {/* Letter-by-letter breakdown */}
                 <div className="bg-surface-subtle/70 border border-border-default rounded-xl p-2.5 mb-2.5">
                     <div className="text-[11px] text-text-muted mb-1.5 flex items-center justify-between">
-                        <span>تفكيك الحروف ({analysis.letterCount} أحرف):</span>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (analysis.letterCount > 0) {
+                                    onClose();
+                                    window.location.hash = `#/search/number/${analysis.letterCount}?stat=letters&jscope=word`;
+                                }
+                            }}
+                            className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors cursor-pointer"
+                            title={`البحث عن الكلمات التي عدد حروفها ${analysis.letterCount} بالرسم العثماني`}
+                        >
+                            تفكيك الحروف (<span className="font-mono font-bold text-sky-600 dark:text-sky-400 underline decoration-dotted">{analysis.letterCount}</span> أحرف):
+                        </button>
                         <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
                             المجموع = {analysis.total}
                         </span>
@@ -170,19 +223,33 @@ const JummalBreakdownPopover: React.FC<JummalBreakdownPopoverProps> = ({
                     </div>
                 </div>
 
-                {/* Footer stats & copy */}
-                <div className="flex items-center justify-between text-[11px] text-text-muted pt-1">
+                {/* Footer stats, search & copy */}
+                <div className="flex items-center justify-between gap-1.5 text-[11px] text-text-muted pt-1">
                     <span>
                         الجذر الرقمي: <strong className="font-mono text-text-primary">{analysis.digitalRoot}</strong>
                     </span>
-                    <button
-                        type="button"
-                        onClick={handleCopyWordJummal}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary font-bold transition-colors cursor-pointer"
-                    >
-                        {copied ? <CheckIcon className="w-3.5 h-3.5 text-emerald-500" /> : <CopyIcon className="w-3.5 h-3.5" />}
-                        <span>{copied ? 'تم النسخ' : 'نسخ التفكيك'}</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onClose();
+                                window.location.hash = `#/search/number/${analysis.total}?jummal=${jummalMethod}&jscope=word`;
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold transition-colors cursor-pointer"
+                            title={`البحث عن الكلمات التي قيمتها ${analysis.total}`}
+                        >
+                            <SearchIcon className="w-3 h-3" />
+                            <span>بحث</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleCopyWordJummal}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary font-bold transition-colors cursor-pointer"
+                        >
+                            {copied ? <CheckIcon className="w-3.5 h-3.5 text-emerald-500" /> : <CopyIcon className="w-3.5 h-3.5" />}
+                            <span>{copied ? 'تم النسخ' : 'نسخ'}</span>
+                        </button>
+                    </div>
                 </div>
             </div>,
             document.body
@@ -190,13 +257,27 @@ const JummalBreakdownPopover: React.FC<JummalBreakdownPopoverProps> = ({
     }
 
     // Mode: 'ayah'
-    const ayahAnalysis = calculateAyahJummal(target.ayahText, jummalMethod);
+    const ayahCtx = {
+        surahNumber: target.surahNumber,
+        ayahNumberInSurah: target.ayahNumberInSurah,
+    };
+    const ayahAnalysis = calculateAyahJummal(target.ayahText, jummalMethod, ayahCtx);
     const easternAyahTotal = calculateAyahJummal(target.ayahText, 'eastern').total;
     const westernAyahTotal = calculateAyahJummal(target.ayahText, 'western').total;
+    const zaytounaAyahTotal = calculateAyahJummal(target.ayahText, 'zaytouna', ayahCtx).total;
+    const isPivotAyah =
+        target.surahNumber === ZAYTOUNA_PIVOT_SURAH &&
+        target.ayahNumberInSurah === ZAYTOUNA_PIVOT_AYAH;
+    const ayahZaytounaDir = resolveJummalDirection('zaytouna', ayahCtx);
 
     const handleCopyAyahJummal = () => {
         const wordsStr = ayahAnalysis.words.map((w) => `${w.word} (${w.total})`).join(' + ');
-        const textToCopy = `﴿${target.ayahText}﴾ [${target.surahName}: ${target.ayahNumberInSurah}]\nالمجموع الكامل للآية (${isEastern ? 'الجُمَّل الشرقي' : 'الجُمَّل الغربي'}): ${ayahAnalysis.total}\nعدد الكلمات: ${ayahAnalysis.wordCount} | عدد الحروف: ${ayahAnalysis.letterCount}\nتفصيل الكلمات: ${wordsStr} = ${ayahAnalysis.total}`;
+        const modeDesc = isZaytouna
+            ? isPivotAyah
+                ? 'زيتونة: شرقي قبل كلمة زيتونة وغربي منها فما بعد'
+                : `زيتونة - ${ayahZaytounaDir === 'eastern' ? 'شرقي' : 'غربي'}`
+            : `الجُمَّل ${getMethodDisplayLabel(jummalMethod)}`;
+        const textToCopy = `﴿${target.ayahText}﴾ [${target.surahName}: ${target.ayahNumberInSurah}]\nالمجموع الكامل للآية (${modeDesc}): ${ayahAnalysis.total}\nعدد الكلمات: ${ayahAnalysis.wordCount} | عدد الحروف: ${ayahAnalysis.letterCount}\nتفصيل الكلمات: ${wordsStr} = ${ayahAnalysis.total}`;
         navigator.clipboard.writeText(textToCopy).then(() => {
             setCopied(true);
             setTimeout(() => setCopied(false), 1800);
@@ -232,33 +313,54 @@ const JummalBreakdownPopover: React.FC<JummalBreakdownPopoverProps> = ({
                 </button>
             </div>
 
-            {/* Method Switcher */}
-            <div className="grid grid-cols-2 gap-1.5 mb-2.5 bg-surface-subtle p-1 rounded-xl border border-border-default/60 text-xs">
+            {/* Method Switcher (Eastern / Western / Zaytouna) */}
+            <div className="grid grid-cols-3 gap-1 mb-2.5 bg-surface-subtle p-1 rounded-xl border border-border-default/60 text-[11px]">
                 <button
                     type="button"
                     onClick={() => onChangeMethod('eastern')}
-                    className={`py-1.5 px-2.5 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-between ${
+                    className={`py-1.5 px-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-between gap-1 ${
                         isEastern
                             ? 'bg-emerald-600 text-white shadow-xs'
                             : 'text-text-secondary hover:text-text-primary'
                     }`}
                 >
-                    <span>الجُمَّل الشرقي</span>
-                    <span className="font-mono text-xs">{easternAyahTotal}</span>
+                    <span>شرقي</span>
+                    <span className="font-mono text-[10px]">{easternAyahTotal}</span>
                 </button>
                 <button
                     type="button"
                     onClick={() => onChangeMethod('western')}
-                    className={`py-1.5 px-2.5 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-between ${
-                        !isEastern
+                    className={`py-1.5 px-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-between gap-1 ${
+                        isWestern
                             ? 'bg-amber-600 text-white shadow-xs'
                             : 'text-text-secondary hover:text-text-primary'
                     }`}
                 >
-                    <span>الجُمَّل الغربي</span>
-                    <span className="font-mono text-xs">{westernAyahTotal}</span>
+                    <span>غربي</span>
+                    <span className="font-mono text-[10px]">{westernAyahTotal}</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => onChangeMethod('zaytouna')}
+                    className={`py-1.5 px-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center justify-between gap-1 ${
+                        isZaytouna
+                            ? 'bg-teal-600 text-white shadow-xs'
+                            : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                    title="شرقي قبل النور 24:35 وغربي بعدها"
+                >
+                    <span>🫒 زيتونة</span>
+                    <span className="font-mono text-[10px]">{zaytounaAyahTotal}</span>
                 </button>
             </div>
+
+            {isZaytouna && (
+                <div className="mb-2 px-2.5 py-1 rounded-lg bg-teal-500/10 border border-teal-500/25 text-[11px] font-bold text-teal-700 dark:text-teal-300 text-center">
+                    {isPivotAyah
+                        ? '🫒 آية الفصل: ما قبل «زَيْتُونَةٍ» شرقي وما بعدها غربي'
+                        : `🫒 زيتونة ➔ يُحسب هنا بال${ayahZaytounaDir === 'eastern' ? 'شرقي' : 'غربي'}`}
+                </div>
+            )}
 
             {/* Summary KPIs */}
             <div className="grid grid-cols-3 gap-2 mb-2.5 text-center">
@@ -270,8 +372,34 @@ const JummalBreakdownPopover: React.FC<JummalBreakdownPopoverProps> = ({
                 </div>
                 <div className="p-2 rounded-xl bg-surface-subtle border border-border-default">
                     <div className="text-[10px] text-text-muted">الكلمات / الحروف</div>
-                    <div className="text-xs font-bold font-mono text-text-primary mt-0.5">
-                        {ayahAnalysis.wordCount} ك • {ayahAnalysis.letterCount} ح
+                    <div className="text-xs font-bold font-mono text-text-primary mt-0.5 flex items-center justify-center gap-1">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (ayahAnalysis.wordCount > 0) {
+                                    onClose();
+                                    window.location.hash = `#/search/number/${ayahAnalysis.wordCount}?stat=words`;
+                                }
+                            }}
+                            className="hover:text-amber-600 dark:hover:text-amber-400 underline decoration-dotted cursor-pointer"
+                            title={`البحث عن الآيات التي عدد كلماتها ${ayahAnalysis.wordCount}`}
+                        >
+                            {ayahAnalysis.wordCount} ك
+                        </button>
+                        <span>•</span>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (ayahAnalysis.letterCount > 0) {
+                                    onClose();
+                                    window.location.hash = `#/search/number/${ayahAnalysis.letterCount}?stat=letters&jscope=ayah`;
+                                }
+                            }}
+                            className="hover:text-sky-600 dark:hover:text-sky-400 underline decoration-dotted cursor-pointer"
+                            title={`البحث عن الآيات التي عدد حروفها ${ayahAnalysis.letterCount}`}
+                        >
+                            {ayahAnalysis.letterCount} ح
+                        </button>
                     </div>
                 </div>
                 <div className="p-2 rounded-xl bg-surface-subtle border border-border-default">
@@ -290,22 +418,45 @@ const JummalBreakdownPopover: React.FC<JummalBreakdownPopoverProps> = ({
                         className="inline-flex flex-col items-center px-2 py-1 rounded-lg bg-surface border border-border-default text-center"
                     >
                         <span className="font-quran-title text-sm text-text-primary leading-tight">{w.word}</span>
-                        <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        <span className={`text-[10px] font-mono font-bold ${
+                            isZaytouna && isPivotAyah
+                                ? (w.effectiveMethod === 'western' ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400')
+                                : 'text-emerald-600 dark:text-emerald-400'
+                        }`}>
                             {w.total}
+                            {isZaytouna && isPivotAyah && (
+                                <span className="mr-0.5 text-[9px] opacity-80">
+                                    {w.effectiveMethod === 'western' ? 'غ' : 'ش'}
+                                </span>
+                            )}
                         </span>
                     </div>
                 ))}
             </div>
 
-            {/* Copy Action */}
-            <button
-                type="button"
-                onClick={handleCopyAyahJummal}
-                className="w-full py-2 px-3 rounded-xl bg-primary text-white hover:bg-primary/90 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
-            >
-                {copied ? <CheckIcon className="w-4 h-4" /> : <CopyIcon className="w-4 h-4" />}
-                <span>{copied ? 'تم نسخ الآية مع حساب الجُمَّل!' : 'نسخ الآية مع تفصيل الجُمَّل'}</span>
-            </button>
+            {/* Copy & Search Actions */}
+            <div className="flex items-center gap-2">
+                <button
+                    type="button"
+                    onClick={() => {
+                        onClose();
+                        window.location.hash = `#/search/number/${ayahAnalysis.total}?jummal=${jummalMethod}&jscope=ayah`;
+                    }}
+                    className="py-2 px-3 rounded-xl bg-surface-subtle hover:bg-surface-hover text-text-primary border border-border-default font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                    title={`البحث عن الآيات التي مجموعها ${ayahAnalysis.total}`}
+                >
+                    <SearchIcon className="w-3.5 h-3.5" />
+                    <span>آيات = {ayahAnalysis.total}</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={handleCopyAyahJummal}
+                    className="flex-1 py-2 px-3 rounded-xl bg-primary text-white hover:bg-primary/90 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                >
+                    {copied ? <CheckIcon className="w-4 h-4" /> : <CopyIcon className="w-4 h-4" />}
+                    <span>{copied ? 'تم النسخ!' : 'نسخ الآية والتفصيل'}</span>
+                </button>
+            </div>
         </div>,
         document.body
     );

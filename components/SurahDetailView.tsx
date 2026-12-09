@@ -7,7 +7,7 @@ import { SpinnerIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, Sparkl
 import { safeLocalStorage } from '../utils/storage';
 import AyahActionPopover from './AyahActionPopover';
 import AyahRenderer from './AyahRenderer';
-import { formatSurahNameForDisplay, formatAyahForCopy, formatMultipleAyahsForCopy } from '../utils/text';
+import { formatSurahNameForDisplay, formatAyahForCopy, formatMultipleAyahsForCopy, normalizeArabicText } from '../utils/text';
 import { QURAN_INDEX } from '../quranIndex';
 import { getQuranTextStyle } from '../utils/font';
 import { useResearchData } from '../hooks/useResearchData';
@@ -16,7 +16,7 @@ import { IslamicSectionDivider } from './IslamicDecorations';
 import { openQuranSymbolModal } from '../data/quranSymbolsData';
 import { CopyPageModal, PageAyahForCopy } from './CopyPageModal';
 import { SurahHeaderBanner } from './SurahHeaderBanner';
-import { calculateWordJummal } from '../utils/jummalEngine';
+import { calculateWordJummal, countUthmaniAyahStats } from '../utils/jummalEngine';
 import { UnifiedJuzBadge, UnifiedPageBadge } from './QuranUnifiedBadges';
 
 interface SurahDetailViewProps {
@@ -32,6 +32,7 @@ interface SurahDetailViewProps {
   selectedAudioEdition: string;
   // --- Prop for word popover ---
   simpleCleanData: SurahData[];
+  uthmaniData?: SurahData[];
   hizbQuarterStartMap: Map<number, number>;
   forcedPageNumber?: number; // Prop to enforce a specific page number
   continuousPlaylist?: Ayah[];
@@ -43,7 +44,7 @@ const SurahDetailView: React.FC<SurahDetailViewProps> = ({
   surah, pageSurahs, highlightAyahNumber, onWordClick,
   onSaveAyah, onSearchByAyahNumber,
   currentlyPlayingAyahGlobalNumber, onStartPlayback, selectedAudioEdition,
-  simpleCleanData, hizbQuarterStartMap, forcedPageNumber, continuousPlaylist
+  simpleCleanData, uthmaniData, hizbQuarterStartMap, forcedPageNumber, continuousPlaylist
 }) => {
   const highlightRef = useRef<HTMLSpanElement>(null);
   const playingAyahRef = useRef<HTMLSpanElement>(null);
@@ -68,6 +69,43 @@ const SurahDetailView: React.FC<SurahDetailViewProps> = ({
   const [showMultiCopyToast, setShowMultiCopyToast] = useState(false);
   const [showResearchModal, setShowResearchModal] = useState<{ surahNum: number, ayahNum: number } | null>(null);
   const selectedAyahKeys = useMemo(() => selectedAyahs.map(a => `${a.surahNum}:${a.ayahNum}`), [selectedAyahs]);
+
+  const { totalSelectedWords, totalSelectedLetters } = useMemo(() => {
+    if (selectedAyahs.length === 0) return { totalSelectedWords: 0, totalSelectedLetters: 0 };
+    return selectedAyahs.reduce(
+      (acc, item) => {
+        let textForCount = '';
+        if (uthmaniData && uthmaniData.length > 0) {
+          const uSurah = uthmaniData.find(s => s.number === item.surahNum);
+          const uAyah = uSurah?.ayahs.find(a => a.numberInSurah === item.ayahNum);
+          if (uAyah?.text) {
+            textForCount = uAyah.text;
+          }
+        }
+        if (!textForCount) {
+          textForCount = item.text || '';
+          if (!textForCount && surah?.number === item.surahNum) {
+            textForCount = surah.ayahs.find(a => a.numberInSurah === item.ayahNum)?.text || '';
+          }
+          if (!textForCount && pageSurahs) {
+            const pSurah = pageSurahs.find(s => s.number === item.surahNum);
+            textForCount = pSurah?.ayahs.find(a => a.numberInSurah === item.ayahNum)?.text || '';
+          }
+        }
+        if (textForCount && item.ayahNum === 1 && item.surahNum !== 1 && item.surahNum !== 9) {
+          const tokens = textForCount.trim().split(/\s+/);
+          if (tokens.length >= 4 && normalizeArabicText(tokens.slice(0, 4).join(' ')) === 'بسم الله الرحمن الرحيم') {
+            textForCount = tokens.slice(4).join(' ');
+          }
+        }
+        const stats = countUthmaniAyahStats(textForCount);
+        acc.totalSelectedWords += stats.wordCount;
+        acc.totalSelectedLetters += stats.letterCount;
+        return acc;
+      },
+      { totalSelectedWords: 0, totalSelectedLetters: 0 }
+    );
+  }, [selectedAyahs, uthmaniData, surah, pageSurahs]);
 
   const handleAyahSelection = (e: React.MouseEvent, surahNum: number, ayahNum: number, text: string, surahName: string) => {
       e.preventDefault();
@@ -861,15 +899,25 @@ ${fullText}`;
             {showJummal && (
               <button
                 type="button"
-                onClick={() => setJummalMethod(jummalMethod === 'eastern' ? 'western' : 'eastern')}
+                onClick={() =>
+                  setJummalMethod(
+                    jummalMethod === 'eastern'
+                      ? 'western'
+                      : jummalMethod === 'western'
+                      ? 'zaytouna'
+                      : 'eastern'
+                  )
+                }
                 className={`px-2 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
                   jummalMethod === 'eastern'
                     ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
-                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                    : jummalMethod === 'western'
+                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                    : 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/30'
                 }`}
-                title="اضغط للتبديل بين حساب الجُمَّل الشرقي والجُمَّل الغربي"
+                title="اضغط للتبديل بين حساب الجُمَّل الشرقي والغربي وزيتونة"
               >
-                {jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}
+                {jummalMethod === 'eastern' ? 'شرقي' : jummalMethod === 'western' ? 'غربي' : '🫒 زيتونة'}
               </button>
             )}
           </div>
@@ -1249,18 +1297,67 @@ ${fullText}`;
 
       {/* Floating Selection Bar */}
       {isSelectionMode && selectedAyahs.length > 0 && (
-          <div className="fixed left-4 top-1/2 -translate-y-1/2 z-50 flex flex-col items-center gap-2 bg-surface p-2 sm:p-3 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-primary/20 animate-fade-in-up">
-              <div className="text-center font-bold text-sm text-primary mb-1">
+          <div className="fixed left-3 sm:left-4 top-1/2 -translate-y-1/2 z-50 flex flex-col items-center gap-2 bg-surface/95 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.14)] border border-primary/25 animate-fade-in-up min-w-[74px]">
+              <div className="text-center font-bold text-sm text-primary leading-tight">
                   {selectedAyahs.length}
-                  <span className="block text-[10px] text-text-secondary">آيات</span>
+                  <span className="block text-[10px] text-text-secondary font-medium">
+                      {selectedAyahs.length === 1 ? 'آية' : selectedAyahs.length === 2 ? 'آيتان' : selectedAyahs.length <= 10 ? 'آيات' : 'آية'}
+                  </span>
               </div>
+              <button
+                  type="button"
+                  disabled={totalSelectedWords === 0}
+                  onClick={() => {
+                      if (totalSelectedWords > 0) {
+                          window.location.hash = `#/search/number/${totalSelectedWords}?stat=words`;
+                      }
+                  }}
+                  className="w-full px-2 py-1 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-center transition-colors cursor-pointer disabled:opacity-50"
+                  title={`مجموع كلمات الآيات المحددة بالرسم العثماني — اضغط للبحث عن الآيات التي عدد كلماتها ${totalSelectedWords}`}
+              >
+                  <span className="block font-mono font-extrabold text-sm text-amber-700 dark:text-amber-300 leading-tight">
+                      {totalSelectedWords}
+                  </span>
+                  <span className="block text-[10px] text-amber-800/80 dark:text-amber-300/80 font-medium leading-tight">
+                      {totalSelectedWords === 1 ? 'كلمة' : totalSelectedWords === 2 ? 'كلمتان' : totalSelectedWords <= 10 ? 'كلمات' : 'كلمة'}
+                  </span>
+              </button>
+              <button
+                  type="button"
+                  disabled={totalSelectedLetters === 0}
+                  onClick={() => {
+                      if (totalSelectedLetters > 0) {
+                          window.location.hash = `#/search/number/${totalSelectedLetters}?stat=letters&jscope=ayah`;
+                      }
+                  }}
+                  className="w-full px-2 py-1 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/25 text-center transition-colors cursor-pointer disabled:opacity-50"
+                  title={`مجموع الحروف العثمانية للآيات المحددة — اضغط للبحث عن الآيات التي عدد حروفها ${totalSelectedLetters}`}
+              >
+                  <span className="block font-mono font-extrabold text-sm text-sky-700 dark:text-sky-300 leading-tight">
+                      {totalSelectedLetters}
+                  </span>
+                  <span className="block text-[10px] text-sky-800/80 dark:text-sky-300/80 font-medium leading-tight">
+                      {totalSelectedLetters === 1 ? 'حرف' : totalSelectedLetters === 2 ? 'حرفان' : totalSelectedLetters <= 10 ? 'أحرف' : 'حرفاً'}
+                  </span>
+              </button>
               <button 
                   onClick={handleCopyMultiple} 
-                  className="p-3 sm:p-4 bg-primary text-primary-content rounded-xl hover:bg-primary-hover hover:scale-105 transition-all shadow-md flex flex-col items-center gap-1"
+                  className="w-full p-2.5 sm:p-3 bg-primary text-primary-content rounded-xl hover:bg-primary-hover hover:scale-105 transition-all shadow-md flex flex-col items-center gap-1 cursor-pointer"
                   title="نسخ الآيات المحددة"
               >
-                  <CopyIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                  <CopyIcon className="w-5 h-5 sm:w-5 sm:h-5" />
                   <span className="text-xs font-bold text-white">نسخ</span>
+              </button>
+              <button
+                  type="button"
+                  onClick={() => {
+                      setIsSelectionMode(false);
+                      setSelectedAyahs([]);
+                  }}
+                  className="text-[11px] font-medium text-text-muted hover:text-text-primary px-2 py-0.5 rounded-lg hover:bg-surface-hover transition-colors cursor-pointer"
+                  title="إلغاء التحديد"
+              >
+                  إلغاء
               </button>
           </div>
       )}

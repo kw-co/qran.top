@@ -11,7 +11,14 @@ import { renderWordWithNoorani } from '../utils/nooraniHighlight';
 import * as textUtils from '../utils/text';
 import { findSajdahByAyah, getHizbQuarterLabel, openQuranSymbolModal } from '../data/quranSymbolsData';
 import QuranSymbolPopover from './QuranSymbolPopover';
-import { calculateWordJummal, calculateAyahJummal } from '../utils/jummalEngine';
+import {
+    calculateWordJummal,
+    calculateAyahJummal,
+    findZaytounaPivotTokenIndex,
+    resolveJummalDirection,
+    ZAYTOUNA_PIVOT_SURAH,
+    ZAYTOUNA_PIVOT_AYAH,
+} from '../utils/jummalEngine';
 import JummalBreakdownPopover, { JummalBreakdownTarget } from './JummalBreakdownPopover';
 import { UnifiedHizbBadge } from './QuranUnifiedBadges';
 
@@ -274,7 +281,34 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                 const isHizbQuarterStart = ayah.hizbQuarter && hizbQuarterStartMap?.get(ayah.hizbQuarter) === ayah.number;
                 const hizbQuarterInfo = isHizbQuarterStart ? getHizbQuarterLabel(ayah.hizbQuarter) : null;
                 const isJummalActive = showJummal && fontStyle !== 'mushaf';
-                const ayahJummalTotal = isJummalActive ? calculateAyahJummal(cleanedTextToDisplay, jummalMethod).total : 0;
+                const isZaytounaPivotAyah =
+                    jummalMethod === 'zaytouna' &&
+                    surah.number === ZAYTOUNA_PIVOT_SURAH &&
+                    ayah.numberInSurah === ZAYTOUNA_PIVOT_AYAH;
+                const ayahJummalTotal = isJummalActive
+                    ? calculateAyahJummal(cleanedTextToDisplay, jummalMethod, {
+                          surahNumber: surah.number,
+                          ayahNumberInSurah: ayah.numberInSurah,
+                      }).total
+                    : 0;
+                const tajweedWords =
+                    enableTajweed && tajweedVerse && tajweedVerse.text_uthmani_tajweed
+                        ? splitTajweedHtmlIntoWords(
+                              cleanTajweedHtml(tajweedVerse.text_uthmani_tajweed)
+                                  .replace(/([۞۩])/g, ' $1 ')
+                                  .replace(/\s+/g, ' ')
+                                  .trim()
+                          )
+                        : null;
+                const tajweedZaytounaPivotIdx =
+                    isJummalActive && isZaytounaPivotAyah && tajweedWords
+                        ? findZaytounaPivotTokenIndex(tajweedWords)
+                        : -1;
+                const plainWords = cleanedTextToDisplay ? cleanedTextToDisplay.split(' ') : [];
+                const plainZaytounaPivotIdx =
+                    isJummalActive && isZaytounaPivotAyah
+                        ? findZaytounaPivotTokenIndex(plainWords)
+                        : -1;
 
                 return (
                     <span key={ayah.number} className="inline">
@@ -290,9 +324,9 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                             } ${isSelected ? 'bg-primary/20 dark:bg-primary/40' : ''}`}
                         >
                             {/* If Tajweed is enabled and v4 tajweed data is loaded */}
-                            {enableTajweed && tajweedVerse && tajweedVerse.text_uthmani_tajweed ? (
+                            {tajweedWords ? (
                                 <span className="quran-tajweed inline">
-                                    {splitTajweedHtmlIntoWords(cleanTajweedHtml(tajweedVerse.text_uthmani_tajweed).replace(/([۞۩])/g, ' $1 ').replace(/\s+/g, ' ').trim()).map((wordHtml, wIdx) => {
+                                    {tajweedWords.map((wordHtml, wIdx) => {
                                         const plainWord = wordHtml.replace(/<[^>]*>/g, '').trim();
                                         const wordKey = `${surah.number}:${ayah.numberInSurah}:${wIdx + 1}`;
                                         const isWordPlaying = playingWordKey === wordKey;
@@ -363,7 +397,24 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                         }
 
                                         const isLiveMatch = liveSearchQuery.length > 0 && textUtils.normalizeArabicText(plainWord).includes(textUtils.normalizeArabicText(liveSearchQuery));
-                                        const wordJummalValue = isJummalActive ? calculateWordJummal(plainWord, jummalMethod).total : 0;
+                                        const wordPosCtx = {
+                                            surahNumber: surah.number,
+                                            ayahNumberInSurah: ayah.numberInSurah,
+                                            wordIndex: wIdx,
+                                            zaytounaWordIndex: tajweedZaytounaPivotIdx,
+                                        };
+                                        const wordJummalValue = isJummalActive
+                                            ? calculateWordJummal(plainWord, jummalMethod, wordPosCtx).total
+                                            : 0;
+                                        const wordEffectiveDir = isJummalActive
+                                            ? resolveJummalDirection(jummalMethod, wordPosCtx)
+                                            : 'eastern';
+                                        const wordMethodHint =
+                                            jummalMethod === 'zaytouna'
+                                                ? `زيتونة • ${wordEffectiveDir === 'eastern' ? 'شرقي' : 'غربي'}`
+                                                : jummalMethod === 'eastern'
+                                                ? 'شرقي'
+                                                : 'غربي';
 
                                         return (
                                             <React.Fragment key={wIdx}>
@@ -389,11 +440,17 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                                                     surahNumber: surah.number,
                                                                     surahName: surah.name,
                                                                     ayahNumberInSurah: ayah.numberInSurah,
+                                                                    wordIndex: wIdx,
+                                                                    zaytounaWordIndex: tajweedZaytounaPivotIdx,
                                                                     triggerElement: e.currentTarget,
                                                                 });
                                                             }}
-                                                            className="jummal-badge-trigger mt-0.5 px-1.5 py-0 rounded bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-[11px] sm:text-xs font-mono font-bold leading-tight transition-all cursor-pointer select-none active:scale-95"
-                                                            title={`جُمَّل الكلمة (${jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}): ${wordJummalValue} — اضغط لتفكيك الحروف`}
+                                                            className={`jummal-badge-trigger mt-0.5 px-1.5 py-0 rounded border text-[11px] sm:text-xs font-mono font-bold leading-tight transition-all cursor-pointer select-none active:scale-95 ${
+                                                                jummalMethod === 'zaytouna'
+                                                                    ? 'bg-teal-500/10 hover:bg-teal-500/25 text-teal-700 dark:text-teal-300 border-teal-500/25'
+                                                                    : 'bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border-emerald-500/20'
+                                                            }`}
+                                                            title={`جُمَّل الكلمة (${wordMethodHint}): ${wordJummalValue} — اضغط لتفكيك الحروف`}
                                                         >
                                                             {wordJummalValue}
                                                         </button>
@@ -416,7 +473,7 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                     })}
                                 </span>
                             ) : (
-                                cleanedTextToDisplay.split(' ').map((word, wordIndex, arr) => {
+                                plainWords.map((word, wordIndex, arr) => {
                                     const wordKey = `${surah.number}:${ayah.numberInSurah}:${wordIndex + 1}`;
                                     const isWordPlaying = playingWordKey === wordKey;
 
@@ -488,7 +545,24 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
 
                                     const isLiveMatch = liveSearchQuery.length > 0 && 
                                         textUtils.normalizeArabicText(cleanWord).includes(textUtils.normalizeArabicText(liveSearchQuery));
-                                    const wordJummalValue = isJummalActive ? calculateWordJummal(word, jummalMethod).total : 0;
+                                    const wordPosCtx = {
+                                        surahNumber: surah.number,
+                                        ayahNumberInSurah: ayah.numberInSurah,
+                                        wordIndex,
+                                        zaytounaWordIndex: plainZaytounaPivotIdx,
+                                    };
+                                    const wordJummalValue = isJummalActive
+                                        ? calculateWordJummal(word, jummalMethod, wordPosCtx).total
+                                        : 0;
+                                    const wordEffectiveDir = isJummalActive
+                                        ? resolveJummalDirection(jummalMethod, wordPosCtx)
+                                        : 'eastern';
+                                    const wordMethodHint =
+                                        jummalMethod === 'zaytouna'
+                                            ? `زيتونة • ${wordEffectiveDir === 'eastern' ? 'شرقي' : 'غربي'}`
+                                            : jummalMethod === 'eastern'
+                                            ? 'شرقي'
+                                            : 'غربي';
 
                                     return (
                                         <React.Fragment key={wordIndex}>
@@ -517,11 +591,17 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                                                 surahNumber: surah.number,
                                                                 surahName: surah.name,
                                                                 ayahNumberInSurah: ayah.numberInSurah,
+                                                                wordIndex,
+                                                                zaytounaWordIndex: plainZaytounaPivotIdx,
                                                                 triggerElement: e.currentTarget,
                                                             });
                                                         }}
-                                                        className="jummal-badge-trigger mt-0.5 px-1.5 py-0 rounded bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-[11px] sm:text-xs font-mono font-bold leading-tight transition-all cursor-pointer select-none active:scale-95"
-                                                        title={`جُمَّل الكلمة (${jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}): ${wordJummalValue} — اضغط لتفكيك الحروف`}
+                                                        className={`jummal-badge-trigger mt-0.5 px-1.5 py-0 rounded border text-[11px] sm:text-xs font-mono font-bold leading-tight transition-all cursor-pointer select-none active:scale-95 ${
+                                                            jummalMethod === 'zaytouna'
+                                                                ? 'bg-teal-500/10 hover:bg-teal-500/25 text-teal-700 dark:text-teal-300 border-teal-500/25'
+                                                                : 'bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border-emerald-500/20'
+                                                        }`}
+                                                        title={`جُمَّل الكلمة (${wordMethodHint}): ${wordJummalValue} — اضغط لتفكيك الحروف`}
                                                     >
                                                         {wordJummalValue}
                                                     </button>
@@ -609,8 +689,12 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                             triggerElement: e.currentTarget,
                                         });
                                     }}
-                                    className="jummal-badge-trigger mt-0.5 px-2 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 border border-amber-500/35 text-[11px] sm:text-xs font-mono font-extrabold leading-tight shadow-2xs transition-all cursor-pointer select-none active:scale-95"
-                                    title={`المجموع الكامل للآية ${ayah.numberInSurah} (${jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}): ${ayahJummalTotal} — اضغط للتفاصيل والنسخ`}
+                                    className={`jummal-badge-trigger mt-0.5 px-2 py-0.5 rounded-full border text-[11px] sm:text-xs font-mono font-extrabold leading-tight shadow-2xs transition-all cursor-pointer select-none active:scale-95 ${
+                                        jummalMethod === 'zaytouna'
+                                            ? 'bg-teal-500/15 hover:bg-teal-500/30 text-teal-800 dark:text-teal-300 border-teal-500/35'
+                                            : 'bg-amber-500/15 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 border-amber-500/35'
+                                    }`}
+                                    title={`المجموع الكامل للآية ${ayah.numberInSurah} (${jummalMethod === 'zaytouna' ? (isZaytounaPivotAyah ? 'زيتونة: شرقي/غربي' : `زيتونة: ${resolveJummalDirection('zaytouna', { surahNumber: surah.number, ayahNumberInSurah: ayah.numberInSurah }) === 'eastern' ? 'شرقي' : 'غربي'}`) : jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}): ${ayahJummalTotal} — اضغط للتفاصيل والنسخ`}
                                 >
                                     {ayahJummalTotal}
                                 </button>

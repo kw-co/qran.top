@@ -186,96 +186,87 @@ export const useQuranData = () => {
         const initializeOfflineFirst = async () => {
             setIsInitialLoading(false);
 
-            // 1. Load ALL locally cached editions from IndexedDB in parallel (< 30ms)
-            const editionIds = ['quran-simple-clean', 'quran-uthmani-quran-academy', 'quran-simple'];
-            const localResults = await Promise.all(
-                editionIds.map(async (id) => {
-                    try {
-                        const fromDb = await idbGet<SurahData[]>(`edition_${id}`);
-                        if (fromDb && Array.isArray(fromDb) && fromDb.length > 0) {
-                            return { id, data: fromDb };
-                        }
-                        const fromCache = await tryReadFromCacheStorage(id);
-                        if (fromCache && fromCache.length > 0) {
-                            return { id, data: fromCache };
-                        }
-                    } catch {}
-                    return { id, data: null };
-                })
-            );
+            const loadEditionFromLocal = async (id: string): Promise<{ id: string; data: SurahData[] | null }> => {
+                try {
+                    const fromDb = await idbGet<SurahData[]>(`edition_${id}`);
+                    if (fromDb && Array.isArray(fromDb) && fromDb.length > 0) {
+                        return { id, data: fromDb };
+                    }
+                    const fromCache = await tryReadFromCacheStorage(id);
+                    if (fromCache && fromCache.length > 0) {
+                        return { id, data: fromCache };
+                    }
+                } catch {}
+                return { id, data: null };
+            };
+
+            // 1. Load primary reading & search editions FIRST in parallel for fastest interactive mount
+            const primaryIds = ['quran-simple-clean', 'quran-uthmani-quran-academy'];
+            const localPrimaryResults = await Promise.all(primaryIds.map(loadEditionFromLocal));
 
             if (!isMounted) return;
 
             const initialMap: { [key: string]: SurahData[] } = {};
-            const missingIds: string[] = [];
+            const missingPrimaryIds: string[] = [];
 
-            for (const item of localResults) {
+            for (const item of localPrimaryResults) {
                 if (item.data) {
                     initialMap[item.id] = item.data;
                 } else {
-                    missingIds.push(item.id);
+                    missingPrimaryIds.push(item.id);
                 }
             }
 
-            // If we have local data, mount it immediately with ZERO network wait!
             if (Object.keys(initialMap).length > 0) {
-                // If one of simple-clean or uthmani is present, cross-fill temporarily if the other is missing
                 if (!initialMap['quran-uthmani-quran-academy'] && initialMap['quran-simple-clean']) {
                     initialMap['quran-uthmani-quran-academy'] = initialMap['quran-simple-clean'];
                 }
                 if (!initialMap['quran-simple-clean'] && initialMap['quran-uthmani-quran-academy']) {
                     initialMap['quran-simple-clean'] = initialMap['quran-uthmani-quran-academy'];
                 }
-                setAllQuranData(initialMap);
+                setAllQuranData(prev => ({ ...(prev || {}), ...initialMap }));
             }
 
-            // 2. If offline, stop right here — 100% instant offline operation!
+            // 2. Defer secondary Imlaei-tashkeel edition ('quran-simple') slightly so primary UI paints uncontended
+            setTimeout(async () => {
+                if (!isMounted) return;
+                const simpleResult = await loadEditionFromLocal('quran-simple');
+                if (!isMounted) return;
+                if (simpleResult.data) {
+                    setAllQuranData(prev => ({ ...(prev || {}), 'quran-simple': simpleResult.data! }));
+                } else if (typeof navigator === 'undefined' || navigator.onLine) {
+                    fetchCustomEditionDataRef.current('quran-simple');
+                }
+            }, 180);
+
+            // 3. If offline, stop right here — 100% instant offline operation!
             if (typeof navigator !== 'undefined' && !navigator.onLine) {
                 setDataSourceStatus('fallback');
                 return;
             }
 
-            // 3. If all 3 editions are already stored locally, do a tiny 13-byte version check (/version.json)
-            if (missingIds.length === 0) {
+            // 4. Sync local data marker cleanly without extra redundant version.json roundtrip (updater hook handles version.json)
+            if (missingPrimaryIds.length === 0) {
                 try {
-                    const controller = new AbortController();
-                    const timeoutId = setTimeout(() => controller.abort(), 2000);
-                    const res = await fetch('./version.json', {
-                        cache: 'no-store',
-                        signal: controller.signal
-                    });
-                    clearTimeout(timeoutId);
-
-                    if (res.ok) {
-                        const versionData = await res.json();
-                        const remoteVer = versionData?.v || CURRENT_FALLBACK_VERSION;
-                        const storedVer = localStorage.getItem(DATA_VERSION_STORAGE_KEY);
-                        if (!storedVer) {
-                            localStorage.setItem(DATA_VERSION_STORAGE_KEY, remoteVer);
-                        } else if (storedVer === remoteVer) {
-                            // Version matches! Zero network downloads needed!
-                            return;
-                        } else {
-                            // Update stored version marker
-                            localStorage.setItem(DATA_VERSION_STORAGE_KEY, remoteVer);
-                        }
+                    const buildVer = (window as any).__QRN_APP_BUILD_VER__ || CURRENT_FALLBACK_VERSION;
+                    const storedVer = localStorage.getItem(DATA_VERSION_STORAGE_KEY);
+                    if (!storedVer || storedVer !== buildVer) {
+                        localStorage.setItem(DATA_VERSION_STORAGE_KEY, buildVer);
                     }
-                } catch {
-                    // Network glitch or offline — keep using local copy seamlessly
-                    return;
-                }
+                } catch {}
                 return;
             }
 
-            // 4. Only fetch missing editions in the background
+            // 5. Fetch missing primary editions in the background
             setIsBackgroundLoading(true);
             await Promise.all(
-                missingIds.map(id => fetchCustomEditionDataRef.current(id))
+                missingPrimaryIds.map(id => fetchCustomEditionDataRef.current(id))
             );
             if (isMounted) {
                 setIsBackgroundLoading(false);
                 try {
-                    localStorage.setItem(DATA_VERSION_STORAGE_KEY, CURRENT_FALLBACK_VERSION);
+                    const buildVer = (window as any).__QRN_APP_BUILD_VER__ || CURRENT_FALLBACK_VERSION;
+                    localStorage.setItem(DATA_VERSION_STORAGE_KEY, buildVer);
                 } catch {}
             }
         };

@@ -1,6 +1,11 @@
 import type { QuranEdition } from '../types';
 
+export const DEFAULT_PRIMARY_AUDIO_EDITION = 'ar.muhammadfaqih.surah';
+export const DEFAULT_SECONDARY_AUDIO_EDITION = 'ar.muhammadayyoub';
+
 export const ALL_AUDIO_EDITIONS: QuranEdition[] = [
+    { identifier: "ar.muhammadfaqih.surah", language: "ar", name: "محمد الفقيه", englishName: "Muhammad Al-Faqih (Surah)", format: "audio", type: "surah", direction: "rtl", sourceApi: "mp3quran.net", reciterIdentifier: "muhammad-faqih/r1", surahAudioBaseUrl: "https://cdn.mp3quran.net/audio/muhammad-faqih/r1/", playbackScope: "surah" },
+    { identifier: "ar.muhammadayyoub", language: "ar", name: "محمد أيوب", englishName: "Muhammad Ayyub", format: "audio", type: "versebyverse", direction: "rtl", sourceApi: "versebyversequran.com", reciterIdentifier: "Muhammad_Ayyoub_128kbps" },
     { identifier: "ar.alafasy", language: "ar", name: "مشاري راشد العفاسي", englishName: "Mishary Rashid Alafasy", format: "audio", type: "versebyverse", direction: "rtl", sourceApi: "versebyversequran.com", reciterIdentifier: "Alafasy_128kbps" },
     { identifier: "ar.abdulbasitmurattal", language: "ar", name: "عبد الباسط عبد الصمد", englishName: "Abdul Basit 'Abdus Samad", format: "audio", type: "versebyverse", direction: "rtl", sourceApi: "versebyversequran.com", reciterIdentifier: "Abdul_Basit_Murattal_192kbps" },
     { identifier: "ar.mahermuaiqly", language: "ar", name: "ماهر المعيقلي", englishName: "Maher Al Muaiqly", format: "audio", type: "versebyverse", direction: "rtl", sourceApi: "versebyversequran.com", reciterIdentifier: "Maher_AlMuaiqly_64kbps" },
@@ -14,6 +19,5 @@ export const ALL_AUDIO_EDITIONS: QuranEdition[] = [
     { identifier: "ar.jibreel", language: "ar", name: "محمد جبريل", englishName: "Mohammad Jibreel", format: "audio", type: "versebyverse", direction: "rtl", sourceApi: "versebyversequran.com", reciterIdentifier: "Muhammad_Jibreel_128kbps" },
     { identifier: "ar.dussary", language: "ar", name: "ياسر الدوسري", englishName: "Yasser Ad-Dussary", format: "audio", type: "versebyverse", direction: "rtl", sourceApi: "versebyversequran.com", reciterIdentifier: "Yasser_Ad-Dussary_128kbps" },
     { identifier: "ar.ahmedajamy", language: "ar", name: "أحمد العجمي", englishName: "Ahmed Al-Ajmi", format: "audio", type: "versebyverse", direction: "rtl", sourceApi: "versebyversequran.com", reciterIdentifier: "Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net" },
-    { identifier: "ar.muhammadayyoub", language: "ar", name: "محمد أيوب", englishName: "Muhammad Ayyub", format: "audio", type: "versebyverse", direction: "rtl", sourceApi: "versebyversequran.com", reciterIdentifier: "Muhammad_Ayyoub_128kbps" },
     { identifier: "ar.ghamdi.verse", language: "ar", name: "سعد الغامدي", englishName: "Saad Al Ghamdi", format: "audio", type: "versebyverse", direction: "rtl", sourceApi: "versebyversequran.com", reciterIdentifier: "Ghamadi_40kbps" },
 ];

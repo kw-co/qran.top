@@ -1,7 +1,17 @@
 import React, { useState, useEffect, useRef, useMemo, useDeferredValue, useCallback } from 'react';
-import type { Ayah, SurahData, SavedAyahItem, SavedSearchItem } from '../types';
+import type { Ayah, SurahData, SavedAyahItem, SavedSearchItem, JummalMethod, NumericSearchMode } from '../types';
+import type { JummalMatchedWordVariant } from '../hooks/useSearch';
 import { SearchIcon, ClearIcon, DocumentDuplicateIcon } from './icons';
 import { normalizeArabicText, formatSurahNameForDisplay, formatAyahForCopy, copyToClipboard, normalizeDigits } from '../utils/text';
+import {
+  stripForUthmaniJummal,
+  calculateWordJummal,
+  countUthmaniWordLetters,
+  resolveJummalDirection,
+  findZaytounaPivotTokenIndex,
+  ZAYTOUNA_PIVOT_SURAH,
+  ZAYTOUNA_PIVOT_AYAH
+} from '../utils/jummalEngine';
 import { useSearchLogic } from '../hooks/useSearchLogic';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { ALL_AUDIO_EDITIONS } from '../data/audioEditions';
@@ -24,6 +34,7 @@ interface SearchViewProps {
   position?: { surah: number, ayah: number, wordIndex: number };
   simpleCleanData: SurahData[];
   imlaeiSimpleData?: SurahData[];
+  uthmaniData?: SurahData[];
   onSaveAyah: (item: SavedAyahItem) => void;
   onSaveSearch: (item: SavedSearchItem) => void;
   searchType?: 'text' | 'number';
@@ -38,15 +49,29 @@ interface SearchViewProps {
   initialFilters?: { exact?: boolean; phrase?: string; diacritic?: string; };
   isDigitSum?: boolean;
   onToggleDigitSum?: (active: boolean) => void;
+  numericMode?: NumericSearchMode;
+  searchRangeMax?: number;
+  jummalMethod?: JummalMethod;
+  zaytounaWesternTarget?: number;
+  jummalScope?: 'word' | 'ayah';
+  jummalMatchedWords?: JummalMatchedWordVariant[];
+  jummalWordScopeCount?: number;
+  jummalAyahScopeCount?: number;
+  onChangeNumberMode?: (mode: NumericSearchMode) => void;
+  onChangeJummalScope?: (scope: 'word' | 'ayah') => void;
 }
 
 export const SearchView: React.FC<SearchViewProps> = ({ 
     query, results, onNewSearch, onSearchByAyahNumber, onSearchComplete, autoOpenDiscussion, 
     displayEditionData, searchEdition, position, 
-    simpleCleanData, imlaeiSimpleData, onSaveAyah, onSaveSearch, searchType = 'text',
+    simpleCleanData, imlaeiSimpleData, uthmaniData, onSaveAyah, onSaveSearch, searchType = 'text',
     currentlyPlayingAyahGlobalNumber, isPlaybackLoading, onStartPlayback,
     correctedQuery, isRootSearch = false, targetSurahNumber, queryParams,
-    isDigitSum, onToggleDigitSum
+    isDigitSum, onToggleDigitSum,
+    numericMode = 'ayah_number', searchRangeMax,
+    jummalMethod, zaytounaWesternTarget, jummalScope = 'word', jummalMatchedWords = [],
+    jummalWordScopeCount = 0, jummalAyahScopeCount = 0,
+    onChangeNumberMode, onChangeJummalScope
 }) => {
   const targetNumberVal = useMemo(() => {
     if (searchType !== 'number') return undefined;
@@ -185,6 +210,9 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
   // Live In-Results Filtering (allows filtering current results on the fly without losing context)
   const [inResultsFilter, setInResultsFilter] = useState<string>('');
+  const [activeJummalCleanWords, setActiveJummalCleanWords] = useState<string[]>([]);
+  const [jummalCapsuleSort, setJummalCapsuleSort] = useState<'freq' | 'alpha'>('freq');
+  const [showAllJummalCapsules, setShowAllJummalCapsules] = useState<boolean>(false);
 
   // Listen to live search input from the top search bar
   useEffect(() => {
@@ -200,36 +228,93 @@ export const SearchView: React.FC<SearchViewProps> = ({
     return () => window.removeEventListener('quran-live-search', handleLiveSearch);
   }, [query]);
 
-  // Reset in-results filter when base query changes
+  // Reset in-results filter and Jummal/Stat word capsules when query/mode/scope changes
   useEffect(() => {
     setInResultsFilter('');
-  }, [query]);
+    setActiveJummalCleanWords([]);
+    setShowAllJummalCapsules(false);
+  }, [query, numericMode, searchRangeMax, jummalMethod, jummalScope]);
 
   // Reset pagination whenever query, filters or sorting change
   useEffect(() => {
     setVisibleCount(INITIAL_BATCH_SIZE);
-  }, [query, correctedQuery, activePhraseFilter, activeDiacriticFilter, activeMuqattaatFilter, exactMatch, searchType, isRootSearch, inResultsFilter]);
+  }, [query, correctedQuery, activePhraseFilter, activeDiacriticFilter, activeMuqattaatFilter, exactMatch, searchType, isRootSearch, inResultsFilter, numericMode, searchRangeMax, jummalMethod, jummalScope, activeJummalCleanWords]);
 
-  // Filter current displayedResults by inResultsFilter
+  const sortedJummalWords = useMemo(() => {
+    if (!jummalMatchedWords || jummalMatchedWords.length === 0) return [];
+    const copy = [...jummalMatchedWords];
+    if (jummalCapsuleSort === 'alpha') {
+      copy.sort((a, b) => a.cleanWord.localeCompare(b.cleanWord, 'ar'));
+    } else {
+      copy.sort((a, b) => b.count - a.count || b.occurrences - a.occurrences || a.cleanWord.localeCompare(b.cleanWord, 'ar'));
+    }
+    return copy;
+  }, [jummalMatchedWords, jummalCapsuleSort]);
+
+  const uthmaniAyahLookup = useMemo(() => {
+    const map = new Map<number, string>();
+    if (uthmaniData && uthmaniData.length > 0) {
+      for (const s of uthmaniData) {
+        for (const a of s.ayahs) {
+          map.set(a.number, a.text || '');
+        }
+      }
+    }
+    return map;
+  }, [uthmaniData]);
+
+  // Filter current displayedResults by activeJummalCleanWords and inResultsFilter
   const filteredResults = useMemo(() => {
+    let list = displayedResults;
+
+    if (searchType === 'number' && (jummalMethod || numericMode === 'letter_count') && jummalScope === 'word' && activeJummalCleanWords.length > 0) {
+      const targetSet = new Set(activeJummalCleanWords);
+      list = list.filter(ayah => {
+        const uText = uthmaniAyahLookup.get(ayah.number) || ayah.text || '';
+        const tokens = uText.replace(/<[^>]*>/g, '').replace(/([۞۩])/g, ' $1 ').split(/\s+/).filter(Boolean);
+        const isPivot = jummalMethod === 'zaytouna' && ayah.surah?.number === ZAYTOUNA_PIVOT_SURAH && ayah.numberInSurah === ZAYTOUNA_PIVOT_AYAH;
+        const pivotIdx = isPivot ? findZaytounaPivotTokenIndex(tokens) : -1;
+        return tokens.some((tok, tIdx) => {
+          const cleanTok = stripForUthmaniJummal(tok);
+          if (!cleanTok || !targetSet.has(cleanTok)) return false;
+          if (numericMode === 'letter_count' && targetNumberVal) {
+            const maxVal = searchRangeMax && searchRangeMax > targetNumberVal ? searchRangeMax : targetNumberVal;
+            const lCount = countUthmaniWordLetters(cleanTok);
+            return lCount >= targetNumberVal && lCount <= maxVal;
+          }
+          if (jummalMethod === 'zaytouna' && zaytounaWesternTarget && targetNumberVal) {
+            const dir = resolveJummalDirection('zaytouna', {
+              surahNumber: ayah.surah?.number,
+              ayahNumberInSurah: ayah.numberInSurah,
+              wordIndex: tIdx,
+              zaytounaWordIndex: pivotIdx,
+            });
+            const expectedVal = dir === 'western' ? zaytounaWesternTarget : targetNumberVal;
+            return calculateWordJummal(cleanTok, dir).total === expectedVal;
+          }
+          return true;
+        });
+      });
+    }
+
     const trimmed = inResultsFilter.trim();
-    if (!trimmed) return displayedResults;
+    if (!trimmed) return list;
 
     const normFilter = normalizeArabicText(trimmed);
-    if (!normFilter) return displayedResults;
+    if (!normFilter) return list;
 
     const filterTokens = normFilter.split(/\s+/).filter(Boolean);
-    if (filterTokens.length === 0) return displayedResults;
+    if (filterTokens.length === 0) return list;
 
-    return displayedResults.filter(ayah => {
-      const uthmaniNorm = normalizeArabicText(ayah.text || '');
+    return list.filter(ayah => {
+      const uthmaniNorm = normalizeArabicText(uthmaniAyahLookup.get(ayah.number) || ayah.text || '');
       const simpleSurah = simpleCleanData?.find(s => s.number === ayah.surah?.number);
       const simpleAyah = simpleSurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);
       const simpleNorm = normalizeArabicText(simpleAyah?.text || '');
 
       return filterTokens.every(token => (uthmaniNorm.length > 0 && uthmaniNorm.includes(token)) || (simpleNorm.length > 0 && simpleNorm.includes(token)));
     });
-  }, [displayedResults, inResultsFilter, simpleCleanData]);
+  }, [displayedResults, inResultsFilter, simpleCleanData, searchType, jummalMethod, jummalScope, activeJummalCleanWords, uthmaniAyahLookup]);
 
   const paginatedResults = useMemo(() => {
     return filteredResults.slice(0, visibleCount);
@@ -341,7 +426,9 @@ export const SearchView: React.FC<SearchViewProps> = ({
   };
 
   const handleCopyAll = () => {
-    const textToCopy = formatResultsForExport(displayEditionData);
+    const useUthmaniExport = Boolean(jummalMethod || numericMode === 'word_count' || numericMode === 'letter_count');
+    const exportEdition = useUthmaniExport && uthmaniData && uthmaniData.length > 0 ? uthmaniData : displayEditionData;
+    const textToCopy = formatResultsForExport(exportEdition);
     if (textToCopy) navigator.clipboard.writeText(textToCopy).then(() => {
         setIsAllCopied(true);
         setTimeout(() => setIsAllCopied(false), 2500);
@@ -380,7 +467,9 @@ export const SearchView: React.FC<SearchViewProps> = ({
   };
 
   const handleDownloadAll = () => {
-    const textToDownload = formatResultsForExport(displayEditionData);
+    const useUthmaniExport = Boolean(jummalMethod || numericMode === 'word_count' || numericMode === 'letter_count');
+    const exportEdition = useUthmaniExport && uthmaniData && uthmaniData.length > 0 ? uthmaniData : displayEditionData;
+    const textToDownload = formatResultsForExport(exportEdition);
     if (textToDownload) {
         const blob = new Blob([textToDownload], { type: 'text/plain;charset=utf-8' });
         const link = document.createElement('a');
@@ -572,6 +661,15 @@ export const SearchView: React.FC<SearchViewProps> = ({
         onToggleRootSearch={(val) => onNewSearch(query, undefined, undefined, val)}
         isDigitSum={isDigitSum}
         onToggleDigitSum={onToggleDigitSum}
+        numericMode={numericMode}
+        searchRangeMax={searchRangeMax}
+        jummalMethod={jummalMethod}
+        zaytounaWesternTarget={zaytounaWesternTarget}
+        jummalScope={jummalScope}
+        jummalWordScopeCount={jummalWordScopeCount}
+        jummalAyahScopeCount={jummalAyahScopeCount}
+        onChangeNumberMode={onChangeNumberMode}
+        onChangeJummalScope={onChangeJummalScope}
         allMuqattaatStats={allMuqattaatStats}
         activeMuqattaatFilter={activeMuqattaatFilter}
         onSelectMuqattaatFilter={setActiveMuqattaatFilter}
@@ -589,6 +687,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
         highlightedWordsCount={phraseFilters.length}
         copyHighlightedToast={copyHighlightedToast}
         onNewSearch={(newQ) => onNewSearch(newQ)}
+        uthmaniData={uthmaniData}
+        simpleCleanData={simpleCleanData}
       />
 
       {/* 2. Fast Horizontal Filter Capsules (Diacritics / Phrases / Neighbors) */}
@@ -610,6 +710,116 @@ export const SearchView: React.FC<SearchViewProps> = ({
           onNeighborClick={(word) => onNewSearch(`${editableQuery.trim()} ${word}`)}
           isRootSearch={isRootSearch}
         />
+      )}
+
+      {/* 2b. Jummal / Letter-Count Matched Word Capsules */}
+      {searchType === 'number' && (jummalMethod || numericMode === 'letter_count') && jummalScope === 'word' && sortedJummalWords.length > 0 && (
+        <div className="mb-3 bg-surface rounded-xl border border-border-default p-2.5 sm:p-3 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-text-primary">
+                {numericMode === 'letter_count' ? (
+                  <>
+                    الكلمات ذات <span className="font-mono text-sky-600 dark:text-sky-400">{searchRangeMax ? `${query}–${searchRangeMax}` : query}</span> أحرف ({sortedJummalWords.length})
+                  </>
+                ) : (
+                  <>
+                    الكلمات التي قيمتها <span className="font-mono text-primary">{jummalMethod === 'zaytouna' && zaytounaWesternTarget ? `${query} / ${zaytounaWesternTarget}` : query}</span> ({sortedJummalWords.length})
+                  </>
+                )}
+              </span>
+              {activeJummalCleanWords.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveJummalCleanWords([])}
+                  className="text-[11px] font-bold text-red-500 hover:underline cursor-pointer"
+                >
+                  عرض الكل
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1 bg-surface-subtle p-0.5 rounded-lg border border-border-default text-[11px]">
+              <button
+                type="button"
+                onClick={() => setJummalCapsuleSort('freq')}
+                className={`px-2 py-0.5 rounded-md font-bold transition-colors cursor-pointer ${
+                  jummalCapsuleSort === 'freq' ? 'bg-primary text-white' : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                الأكثر تكراراً
+              </button>
+              <button
+                type="button"
+                onClick={() => setJummalCapsuleSort('alpha')}
+                className={`px-2 py-0.5 rounded-md font-bold transition-colors cursor-pointer ${
+                  jummalCapsuleSort === 'alpha' ? 'bg-primary text-white' : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                أبجدياً
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setActiveJummalCleanWords([])}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                activeJummalCleanWords.length === 0
+                  ? 'bg-primary text-white border-primary shadow-2xs'
+                  : 'bg-surface-subtle text-text-secondary border-border-default hover:text-text-primary'
+              }`}
+            >
+              الكل ({jummalWordScopeCount})
+            </button>
+
+            {(showAllJummalCapsules ? sortedJummalWords : sortedJummalWords.slice(0, 24)).map((variant) => {
+              const isSelected = activeJummalCleanWords.includes(variant.cleanWord);
+              return (
+                <button
+                  key={variant.cleanWord}
+                  type="button"
+                  onClick={() => {
+                    setActiveJummalCleanWords(prev =>
+                      prev.includes(variant.cleanWord)
+                        ? prev.filter(w => w !== variant.cleanWord)
+                        : [...prev, variant.cleanWord]
+                    );
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition-all cursor-pointer border ${
+                    isSelected
+                      ? (numericMode === 'letter_count'
+                          ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
+                          : jummalMethod === 'zaytouna'
+                          ? 'bg-teal-600 text-white border-teal-600 shadow-2xs'
+                          : jummalMethod === 'eastern'
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                          : 'bg-amber-600 text-white border-amber-600 shadow-2xs')
+                      : 'bg-surface-subtle hover:bg-surface-hover text-text-primary border-border-default'
+                  }`}
+                  title={`تكررت ${variant.occurrences} مرة في ${variant.count} آية (اضغط للتصفية)`}
+                >
+                  <span className="font-uthmani text-sm font-bold">{variant.word}</span>
+                  <span className={`px-1 rounded font-mono text-[10px] font-bold ${
+                    isSelected ? 'bg-white/25 text-white' : 'bg-black/5 dark:bg-white/10 text-text-muted'
+                  }`}>
+                    {variant.count}
+                  </span>
+                </button>
+              );
+            })}
+
+            {sortedJummalWords.length > 24 && (
+              <button
+                type="button"
+                onClick={() => setShowAllJummalCapsules(prev => !prev)}
+                className="px-2.5 py-1 rounded-lg text-xs font-bold text-primary hover:bg-primary/10 border border-primary/25 transition-colors cursor-pointer"
+              >
+                {showAllJummalCapsules ? 'عرض أقل' : `+${sortedJummalWords.length - 24} كلمة أخرى`}
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
       {/* 3. Main Quran Results Stream */}
@@ -651,6 +861,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       searchEdition={searchEdition}
                       imlaeiSimpleData={imlaeiSimpleData}
                       simpleCleanData={simpleCleanData}
+                      uthmaniData={uthmaniData}
                       fontSize={fontSize}
                       fontStyle={fontStyle}
                       searchType={searchType}
@@ -666,6 +877,12 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       copiedAyah={copiedAyah}
                       isDigitSum={isDigitSum}
                       targetAyahNumber={targetNumberVal}
+                      numericMode={numericMode}
+                      searchRangeMax={searchRangeMax}
+                      jummalMethod={jummalMethod}
+                      zaytounaWesternTarget={zaytounaWesternTarget}
+                      jummalScope={jummalScope}
+                      activeJummalCleanWords={activeJummalCleanWords}
                       inResultsFilter={inResultsFilter}
                       activeDiacriticFilter={activeDiacriticFilter}
                       activePhraseFilter={activePhraseFilter}

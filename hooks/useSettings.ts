@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { QuranEdition, FontSize, FontStyleType, WordClickBehavior, MushafType, CopyTextFormat, CopyCitationFormat, CopyMultiFormat, MushafFrameStyle, AyahHighlightDuration, JummalMethod } from '../types';
-import { downloadAllMushafFonts, checkMushafFontsDownloaded, startSilentTrickleDownloadMushaf, getMushafCachedPagesCount } from '../utils/mushafFonts';
+import { downloadAllMushafFonts, checkMushafFontsDownloaded, startSilentTrickleDownloadMushaf, getMushafCachedPagesCount, deleteMushafFonts } from '../utils/mushafFonts';
+import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION, DEFAULT_SECONDARY_AUDIO_EDITION } from '../data/audioEditions';
 
 const QURAN_EDITION_KEY = 'qran_app_edition';
 const FONT_SIZE_KEY = 'qran_app_font_size';
@@ -10,6 +11,7 @@ const MUSHAF_FRAME_STYLE_KEY = 'qran_app_mushaf_frame_style';
 const HIDE_MUSHAF_FRAMES_KEY = 'qran_app_hide_mushaf_frames';
 const AYAH_HIGHLIGHT_DURATION_KEY = 'qran_app_ayah_highlight_duration';
 const AUDIO_EDITION_KEY = 'qran_app_audio_edition';
+const AUDIO_EDITION_MIGRATION_V2_KEY = 'qran_app_audio_edition_v2_migrated';
 const BROWSING_MODE_KEY = 'qran_app_browsing_mode';
 const TAJWEED_MODE_KEY = 'qran_app_enable_tajweed';
 const WORD_AUDIO_KEY = 'qran_app_enable_word_audio_v2';
@@ -87,8 +89,15 @@ export const useSettings = () => {
     }, []);
 
     useEffect(() => {
-        checkShamarly();
-    }, [checkShamarly]);
+        if (mushafType === 'shamarly' || isDownloadingShamarly) {
+            checkShamarly();
+            return;
+        }
+        const timer = setTimeout(() => {
+            checkShamarly();
+        }, 2500);
+        return () => clearTimeout(timer);
+    }, [checkShamarly, mushafType, isDownloadingShamarly]);
 
     const cancelShamarlyDownload = useCallback(() => {
         if (shamarlyAbortRef.current) {
@@ -173,9 +182,20 @@ export const useSettings = () => {
 
     const activeEditions = DEFAULT_EDITIONS;
 
-    const [selectedAudioEdition, setSelectedAudioEdition] = useState<string>(
-        () => safeGetItem(AUDIO_EDITION_KEY, 'ar.muhammadayyoub')
-    );
+    const [selectedAudioEdition, setSelectedAudioEdition] = useState<string>(() => {
+        const saved = safeGetItem(AUDIO_EDITION_KEY, '');
+        const migrated = safeGetItem(AUDIO_EDITION_MIGRATION_V2_KEY, '');
+        const isKnownEdition = Boolean(saved && ALL_AUDIO_EDITIONS.some(e => e.identifier === saved));
+
+        if (!migrated) {
+            safeSetItem(AUDIO_EDITION_MIGRATION_V2_KEY, 'true');
+            if (!saved || !isKnownEdition || saved === DEFAULT_SECONDARY_AUDIO_EDITION || saved === 'ar.alafasy') {
+                return DEFAULT_PRIMARY_AUDIO_EDITION;
+            }
+        }
+
+        return isKnownEdition ? saved : DEFAULT_PRIMARY_AUDIO_EDITION;
+    });
 
     const [enableTajweed, setEnableTajweed] = useState<boolean>(
         () => safeGetItem(TAJWEED_MODE_KEY, 'false') === 'true'
@@ -232,9 +252,11 @@ export const useSettings = () => {
     const [showJummal, setShowJummal] = useState<boolean>(
         () => safeGetItem(SHOW_JUMMAL_KEY, 'false') === 'true'
     );
-    const [jummalMethod, setJummalMethod] = useState<JummalMethod>(
-        () => (safeGetItem(JUMMAL_METHOD_KEY, 'eastern') === 'western' ? 'western' : 'eastern')
-    );
+    const [jummalMethod, setJummalMethod] = useState<JummalMethod>(() => {
+        const stored = safeGetItem(JUMMAL_METHOD_KEY, 'eastern');
+        if (stored === 'western' || stored === 'zaytouna') return stored;
+        return 'eastern';
+    });
 
     // Madinah Font Download State
     const [fontDownloadProgress, setFontDownloadProgress] = useState(-1);
@@ -255,18 +277,34 @@ export const useSettings = () => {
 
     useEffect(() => {
         let isMounted = true;
-        checkFonts().then((alreadyDone) => {
-            if (!isMounted || alreadyDone) return;
-            // Automatically and silently trickle-download Madinah Mushaf pages in the background
-            startSilentTrickleDownloadMushaf((cachedCount, isComplete) => {
-                if (!isMounted) return;
-                setMushafCachedPagesCount(cachedCount);
-                if (isComplete) {
-                    setIsMushafDownloaded(true);
-                }
+        // Fast synchronous check avoids scanning 604 CacheStorage keys at boot when already completed
+        try {
+            if (localStorage.getItem('qran_mushaf_trickle_complete_v2') === 'true') {
+                setIsMushafDownloaded(true);
+                setMushafCachedPagesCount(604);
+                return () => { isMounted = false; };
+            }
+        } catch {}
+
+        const timer = setTimeout(() => {
+            if (!isMounted) return;
+            checkFonts().then((alreadyDone) => {
+                if (!isMounted || alreadyDone) return;
+                // Automatically and silently trickle-download Madinah Mushaf pages in the background
+                startSilentTrickleDownloadMushaf((cachedCount, isComplete) => {
+                    if (!isMounted) return;
+                    setMushafCachedPagesCount(cachedCount);
+                    if (isComplete) {
+                        setIsMushafDownloaded(true);
+                    }
+                });
             });
-        });
-        return () => { isMounted = false; };
+        }, 1800);
+
+        return () => {
+            isMounted = false;
+            clearTimeout(timer);
+        };
     }, [checkFonts]);
 
     const cancelFontDownload = useCallback(() => {
@@ -317,7 +355,6 @@ export const useSettings = () => {
     }, [checkFonts]);
 
     const removeMushafFonts = useCallback(async () => {
-        const { deleteMushafFonts } = await import('../utils/mushafFonts');
         await deleteMushafFonts();
         setIsMushafDownloaded(false);
         setMushafCachedPagesCount(0);

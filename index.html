@@ -22,17 +22,17 @@
         }
       })();
       
-      // Safe version check & clean URL after cache-busted update
+      // Safe version sync & clean URL after cache-busted update
       (function() {
-        const APP_BUILD_VER = '1.2.2';
+        const APP_BUILD_VER = '1.2.3';
+        window.__QRN_APP_BUILD_VER__ = APP_BUILD_VER;
         try {
           const storedVer = localStorage.getItem('qran_app_build_version');
-          if (!storedVer) {
+          // If this HTML was freshly stamped by Vite build, keep localStorage aligned so the updater does not force a duplicate reload.
+          if (!storedVer || (APP_BUILD_VER !== '1.2.3' && storedVer !== APP_BUILD_VER)) {
             localStorage.setItem('qran_app_build_version', APP_BUILD_VER);
           }
           if (window.location.search && window.location.search.indexOf('_u=') !== -1) {
-            // Also refresh the clean root pathname in the browser's HTTP cache
-            fetch(window.location.pathname, { cache: 'reload' }).catch(function() {});
             const cleanUrl = window.location.pathname + (window.location.hash || '');
             window.history.replaceState(null, '', cleanUrl);
           }
@@ -184,6 +184,9 @@
         font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
       }
       .static-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -195,7 +198,7 @@
         box-sizing: border-box;
         text-align: center;
         opacity: 1;
-        transition: opacity 0.3s ease-out;
+        transition: opacity 0.18s ease-out;
         user-select: none;
         font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
       }

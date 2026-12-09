@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import type { Ayah, SurahData, QuranEdition, FontSize, FontStyleType } from '../types';
+import React, { useMemo, useState, useEffect } from 'react';
+import type { Ayah, SurahData, QuranEdition, FontSize, FontStyleType, JummalMethod, NumericSearchMode } from '../types';
 import { SparklesIcon, BookmarkIcon, CopyIcon, CheckIcon, PlayIcon, SpinnerIcon, SpeakerWaveIcon, PaperIcon, AncientManuscriptIcon } from './icons';
 import { normalizeArabicText } from '../utils/text';
 import * as textUtils from '../utils/text';
@@ -10,6 +10,17 @@ import { renderWordWithNoorani } from '../utils/nooraniHighlight';
 import { playSmartWordAudio } from '../services/quranApiV4';
 import WordActionPopover from './WordActionPopover';
 import WordMorphologyModal from './WordMorphologyModal';
+import JummalBreakdownPopover, { type JummalBreakdownTarget } from './JummalBreakdownPopover';
+import {
+    calculateWordJummal,
+    countUthmaniWordLetters,
+    countUthmaniAyahStats,
+    stripForUthmaniJummal,
+    ZAYTOUNA_PIVOT_SURAH,
+    ZAYTOUNA_PIVOT_AYAH,
+    findZaytounaPivotTokenIndex,
+    resolveJummalDirection
+} from '../utils/jummalEngine';
 import { findSajdahByAyah, openQuranSymbolModal } from '../data/quranSymbolsData';
 import { getDigitSumBreakdown } from '../utils/digitSum';
 import { UnifiedPageBadge, UnifiedJuzBadge, UnifiedHizbBadge } from './QuranUnifiedBadges';
@@ -38,8 +49,15 @@ interface SearchResultItemProps {
   copiedAyah?: number | null;
   imlaeiSimpleData?: SurahData[];
   simpleCleanData?: SurahData[];
+  uthmaniData?: SurahData[];
     isDigitSum?: boolean;
     targetAyahNumber?: number;
+    numericMode?: NumericSearchMode;
+    searchRangeMax?: number;
+    jummalMethod?: JummalMethod;
+    zaytounaWesternTarget?: number;
+    jummalScope?: 'word' | 'ayah';
+    activeJummalCleanWords?: string[];
     inResultsFilter?: string;
     activeDiacriticFilter?: string;
     activePhraseFilter?: string;
@@ -97,7 +115,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
     ayah, queryWords, currentQuery, onNewSearch, displayEdition, displayEditionData, searchEdition,
     fontSize, fontStyle, searchType, isCurrentlyPlaying, isPlaybackLoading, itemRef, pulsingWordIndex,
     resultIndex, simpleAyahText, onUthmaniWordClick, onSaveAyah, onCopyAyah, onPlayAyah, copiedAyah,
-    imlaeiSimpleData, simpleCleanData, isDigitSum, targetAyahNumber, inResultsFilter,
+    imlaeiSimpleData, simpleCleanData, uthmaniData, isDigitSum, targetAyahNumber, numericMode, searchRangeMax, jummalMethod, zaytounaWesternTarget, jummalScope, activeJummalCleanWords, inResultsFilter,
     activeDiacriticFilter, activePhraseFilter, exactMatch, isRootSearch
 }) => {
     const { wordClickBehavior, enableWordAudio, enableMorphology, showMuqattaatInSearch, highlightHaMeem, highlightNoorani, highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta } = useSettingsContext();
@@ -118,8 +136,46 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
         ayahNumberInSurah: number;
     } | null>(null);
 
-    // Search results are ALWAYS displayed in standard Imlaei with tashkeel (الرسم الإملائي المشكل)
+    const [jummalPopoverTarget, setJummalPopoverTarget] = useState<JummalBreakdownTarget | null>(null);
+    const [popoverJummalMethod, setPopoverJummalMethod] = useState<JummalMethod>(jummalMethod || 'eastern');
+
+    useEffect(() => {
+        if (jummalMethod) {
+            setPopoverJummalMethod(jummalMethod);
+        }
+    }, [jummalMethod]);
+
+    useEffect(() => {
+        if (!jummalPopoverTarget) return;
+        const handleOutsideClick = (e: MouseEvent) => {
+            const targetEl = e.target as HTMLElement;
+            if (!targetEl.closest('[role="dialog"], .jummal-trigger')) {
+                setJummalPopoverTarget(null);
+            }
+        };
+        document.addEventListener('mousedown', handleOutsideClick);
+        return () => document.removeEventListener('mousedown', handleOutsideClick);
+    }, [jummalPopoverTarget]);
+
+    // Display Uthmani script in Uthmani Jummal / Word-count / Letter-count search modes, otherwise standard Imlaei with tashkeel
+    const isUthmaniStatMode = numericMode === 'word_count' || numericMode === 'letter_count';
     const displayAyah = useMemo(() => {
+        if (searchType === 'number' && (jummalMethod || isUthmaniStatMode) && uthmaniData && uthmaniData.length > 0 && ayah.surah) {
+            const uSurah = uthmaniData.find(s => s.number === ayah.surah!.number);
+            const uAyahData = uSurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);
+            if (uAyahData && uSurah) {
+                return {
+                    ...uAyahData,
+                    surah: {
+                        number: uSurah.number,
+                        name: uSurah.name,
+                        englishName: uSurah.englishName,
+                        englishNameTranslation: uSurah.englishNameTranslation,
+                        revelationType: uSurah.revelationType,
+                    }
+                };
+            }
+        }
         if (imlaeiSimpleData && imlaeiSimpleData.length > 0 && ayah.surah) {
             const imlaeiSurah = imlaeiSimpleData.find(s => s.number === ayah.surah!.number);
             const imlaeiAyahData = imlaeiSurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);
@@ -153,7 +209,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
             }
         }
         return ayah;
-    }, [ayah, imlaeiSimpleData, displayEditionData]);
+    }, [ayah, imlaeiSimpleData, displayEditionData, uthmaniData, searchType, jummalMethod, isUthmaniStatMode]);
 
     // Resolve Madinah Mushaf Page Number (1 to 604)
     const madinahPageNumber = useMemo(() => {
@@ -235,6 +291,11 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
             .trim();
 
         const uthmaniRawWords = textToRender.split(' ');
+        const isZaytounaPivotAyah =
+            jummalMethod === 'zaytouna' &&
+            displayAyah.surah?.number === ZAYTOUNA_PIVOT_SURAH &&
+            displayAyah.numberInSurah === ZAYTOUNA_PIVOT_AYAH;
+        const zaytounaPivotIdx = isZaytounaPivotAyah ? findZaytounaPivotTokenIndex(uthmaniRawWords) : -1;
         const alignmentInfo = textUtils.getUthmaniToImlaeiMap(uthmaniRawWords, simpleAyahText);
         const isImlaeiSearch = searchEdition === 'quran-simple-clean';
 
@@ -339,17 +400,112 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                 }
             }
 
-            if (searchType === 'number') { // Number search with live filter support
-                 return (
+            if (searchType === 'number') { // Number search with live filter & Uthmani Jummal / Letter-count word highlight support
+                let isJummalWordMatch = false;
+                let isLetterWordMatch = false;
+                let matchedWordLetterCount = 0;
+                const wordCtx = displayAyah.surah
+                    ? {
+                          surahNumber: displayAyah.surah.number,
+                          ayahNumberInSurah: displayAyah.numberInSurah,
+                          wordIndex: index,
+                          zaytounaWordIndex: zaytounaPivotIdx,
+                      }
+                    : undefined;
+                const effectiveDir = jummalMethod ? resolveJummalDirection(jummalMethod, wordCtx) : 'eastern';
+
+                if (jummalMethod && jummalScope === 'word' && targetAyahNumber) {
+                    if (!word.includes('۞') && !word.includes('۩') && word !== '*') {
+                        const cleanUWord = stripForUthmaniJummal(word);
+                        if (cleanUWord.length > 0) {
+                            const wordVal = calculateWordJummal(cleanUWord, jummalMethod, wordCtx).total;
+                            const effectiveWordTarget =
+                                jummalMethod === 'zaytouna' && effectiveDir === 'western' && zaytounaWesternTarget
+                                    ? zaytounaWesternTarget
+                                    : targetAyahNumber;
+                            if (wordVal === effectiveWordTarget) {
+                                isJummalWordMatch = !activeJummalCleanWords || activeJummalCleanWords.length === 0 || activeJummalCleanWords.includes(cleanUWord);
+                            }
+                        }
+                    }
+                } else if (numericMode === 'letter_count' && jummalScope === 'word' && targetAyahNumber) {
+                    if (!word.includes('۞') && !word.includes('۩') && word !== '*') {
+                        const cleanUWord = stripForUthmaniJummal(word);
+                        if (cleanUWord.length > 0) {
+                            const wLetters = countUthmaniWordLetters(cleanUWord);
+                            const maxLetters = searchRangeMax && searchRangeMax > targetAyahNumber ? searchRangeMax : targetAyahNumber;
+                            if (wLetters >= targetAyahNumber && wLetters <= maxLetters) {
+                                isLetterWordMatch = !activeJummalCleanWords || activeJummalCleanWords.length === 0 || activeJummalCleanWords.includes(cleanUWord);
+                                matchedWordLetterCount = wLetters;
+                            }
+                        }
+                    }
+                }
+
+                const isHighlightedStatWord = isJummalWordMatch || isLetterWordMatch;
+
+                const handleNumberWordClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+                    if (isHighlightedStatWord && displayAyah.surah) {
+                        e.stopPropagation();
+                        const triggerEl = e.currentTarget;
+                        setPopoverJummalMethod(jummalMethod || 'eastern');
+                        setJummalPopoverTarget(prev =>
+                            prev?.triggerElement === triggerEl
+                                ? null
+                                : {
+                                      mode: 'word',
+                                      word,
+                                      surahNumber: displayAyah.surah!.number,
+                                      surahName: (displayAyah.surah!.name || '').replace(/^(سُورَةُ|سورة)\s*/, ''),
+                                      ayahNumberInSurah: displayAyah.numberInSurah,
+                                      wordIndex: index,
+                                      zaytounaWordIndex: zaytounaPivotIdx,
+                                      triggerElement: triggerEl,
+                                  }
+                        );
+                        return;
+                    }
+                    handleUthmaniClick(e);
+                };
+
+                const methodTooltipLabel =
+                    jummalMethod === 'zaytouna'
+                        ? `زيتونة (${effectiveDir === 'eastern' ? 'شرقي' : 'غربي'})`
+                        : jummalMethod === 'eastern'
+                        ? 'شرقي'
+                        : 'غربي';
+
+                return (
                     <button 
                         type="button" 
                         key={index} 
-                        onClick={handleUthmaniClick} 
-                        className="word-trigger bg-transparent border-none p-0 font-inherit cursor-pointer hover:bg-primary/10 rounded-md px-1 transition-colors"
-                        aria-label={`إظهار خيارات البحث لكلمة: ${word}`}
+                        onClick={handleNumberWordClick} 
+                        className={`${isHighlightedStatWord ? 'jummal-trigger' : 'word-trigger'} bg-transparent border-none p-0 font-inherit cursor-pointer hover:bg-primary/10 rounded-md px-1 transition-colors`}
+                        aria-label={isHighlightedStatWord ? `عرض تفكيك الكلمة: ${word}` : `إظهار خيارات البحث لكلمة: ${word}`}
+                        title={
+                            isJummalWordMatch
+                                ? `قيمتها (${methodTooltipLabel}): ${targetAyahNumber} — اضغط للتفصيل`
+                                : isLetterWordMatch
+                                ? `عدد حروفها (عثماني): ${matchedWordLetterCount} — اضغط لعرض الحروف`
+                                : undefined
+                        }
                     >
                         {isInResultsFilterMatch ? (
                             <mark className={`bg-emerald-400/40 dark:bg-emerald-400/30 text-emerald-950 dark:text-emerald-50 font-bold px-1.5 py-0.5 rounded-md ring-2 ring-emerald-500 shadow-xs inline-block ${isPulsing ? 'animate-highlight-pulse' : ''}`} title={`مطابقة التصفية: ${inResultsFilter}`}>
+                                {word}
+                            </mark>
+                        ) : isJummalWordMatch ? (
+                            <mark className={`${
+                                jummalMethod === 'zaytouna'
+                                    ? 'bg-teal-500/25 dark:bg-teal-500/30 ring-teal-500/50'
+                                    : jummalMethod === 'eastern'
+                                    ? 'bg-emerald-500/25 dark:bg-emerald-500/30 ring-emerald-500/50'
+                                    : 'bg-amber-500/25 dark:bg-amber-500/30 ring-amber-500/50'
+                            } text-text-primary font-bold px-1.5 py-0.5 rounded-md ring-1 shadow-2xs ${isPulsing ? 'animate-highlight-pulse' : ''}`}>
+                                {word}
+                            </mark>
+                        ) : isLetterWordMatch ? (
+                            <mark className={`bg-sky-500/25 dark:bg-sky-500/30 ring-sky-500/50 text-text-primary font-bold px-1.5 py-0.5 rounded-md ring-1 shadow-2xs ${isPulsing ? 'animate-highlight-pulse' : ''}`}>
                                 {word}
                             </mark>
                         ) : (
@@ -520,6 +676,118 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                                     <span className="font-sans text-[11px] opacity-75">مجموع الخانات:</span>
                                     <span>{breakdown.formula}</span>
                                 </span>
+                            );
+                        })()}
+
+                        {searchType === 'number' && (numericMode === 'word_count' || numericMode === 'letter_count') && displayAyah.surah && (() => {
+                            const stats = countUthmaniAyahStats(displayAyah.text || '');
+                            const isWordCountMode = numericMode === 'word_count';
+                            return (
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        const triggerEl = e.currentTarget;
+                                        setPopoverJummalMethod('eastern');
+                                        setJummalPopoverTarget(prev =>
+                                            prev?.triggerElement === triggerEl
+                                                ? null
+                                                : {
+                                                      mode: 'ayah',
+                                                      ayahText: displayAyah.text || '',
+                                                      surahNumber: displayAyah.surah!.number,
+                                                      surahName: (displayAyah.surah!.name || '').replace(/^(سُورَةُ|سورة)\s*/, ''),
+                                                      ayahNumberInSurah: displayAyah.numberInSurah,
+                                                      triggerElement: triggerEl,
+                                                  }
+                                        );
+                                    }}
+                                    className={`jummal-trigger inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 ${
+                                        isWordCountMode
+                                            ? 'bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 border-indigo-500/30 hover:bg-indigo-500/25'
+                                            : 'bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/30 hover:bg-sky-500/25'
+                                    }`}
+                                    title="اضغط لعرض تفصيل الكلمات والحروف والجُمَّل بالرسم العثماني"
+                                >
+                                    <span>{isWordCountMode ? '📝' : '🔤'}</span>
+                                    {isWordCountMode ? (
+                                        <span>
+                                            <strong className="font-mono">{stats.wordCount}</strong> كلمة
+                                            <span className="opacity-75 font-mono mr-1">• {stats.letterCount} ح</span>
+                                        </span>
+                                    ) : (
+                                        <span>
+                                            <strong className="font-mono">{stats.letterCount}</strong> حرفاً
+                                            <span className="opacity-75 font-mono mr-1">• {stats.wordCount} ك</span>
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })()}
+
+                        {searchType === 'number' && jummalMethod && targetAyahNumber && displayAyah.surah && (() => {
+                            const isPivotAyah =
+                                jummalMethod === 'zaytouna' &&
+                                displayAyah.surah!.number === ZAYTOUNA_PIVOT_SURAH &&
+                                displayAyah.numberInSurah === ZAYTOUNA_PIVOT_AYAH;
+                            const ayahDirectionLabel =
+                                jummalMethod === 'zaytouna'
+                                    ? (isPivotAyah
+                                        ? (zaytounaWesternTarget
+                                            ? `زيتونة: شرقي ${targetAyahNumber} / غربي ${zaytounaWesternTarget}`
+                                            : 'زيتونة: شرقي/غربي')
+                                        : (() => {
+                                            const dir = resolveJummalDirection('zaytouna', {
+                                                surahNumber: displayAyah.surah!.number,
+                                                ayahNumberInSurah: displayAyah.numberInSurah,
+                                            });
+                                            if (zaytounaWesternTarget) {
+                                                return dir === 'eastern'
+                                                    ? `زيتونة: شرقي (${targetAyahNumber})`
+                                                    : `زيتونة: غربي (${zaytounaWesternTarget})`;
+                                            }
+                                            return `زيتونة: ${dir === 'eastern' ? 'شرقي' : 'غربي'}`;
+                                        })())
+                                    : jummalMethod === 'eastern'
+                                    ? 'شرقي'
+                                    : 'غربي';
+
+                            return (
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        const triggerEl = e.currentTarget;
+                                        setPopoverJummalMethod(jummalMethod);
+                                        setJummalPopoverTarget(prev =>
+                                            prev?.triggerElement === triggerEl
+                                                ? null
+                                                : {
+                                                      mode: 'ayah',
+                                                      ayahText: displayAyah.text || '',
+                                                      surahNumber: displayAyah.surah!.number,
+                                                      surahName: (displayAyah.surah!.name || '').replace(/^(سُورَةُ|سورة)\s*/, ''),
+                                                      ayahNumberInSurah: displayAyah.numberInSurah,
+                                                      triggerElement: triggerEl,
+                                                  }
+                                        );
+                                    }}
+                                    className={`jummal-trigger inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border shadow-2xs transition-all cursor-pointer active:scale-95 ${
+                                        jummalMethod === 'zaytouna'
+                                            ? 'bg-teal-500/15 text-teal-800 dark:text-teal-300 border-teal-500/30 hover:bg-teal-500/25'
+                                            : jummalMethod === 'eastern'
+                                            ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
+                                            : 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/25'
+                                    }`}
+                                    title="اضغط لعرض التفكيك الكامل لحساب الجُمَّل بالرسم العثماني"
+                                >
+                                    <span>{jummalMethod === 'zaytouna' ? '🫒' : '🔢'}</span>
+                                    {jummalScope === 'ayah' ? (
+                                        <span>جُمَّل الآية ({ayahDirectionLabel}): <strong className="font-mono">{targetAyahNumber}</strong></span>
+                                    ) : (
+                                        <span>تفكيك الآية ({ayahDirectionLabel})</span>
+                                    )}
+                                </button>
                             );
                         })()}
                     </div>
@@ -693,6 +961,14 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                             });
                         }
                     }}
+                />
+            )}
+            {jummalPopoverTarget && (
+                <JummalBreakdownPopover
+                    target={jummalPopoverTarget}
+                    jummalMethod={popoverJummalMethod}
+                    onChangeMethod={setPopoverJummalMethod}
+                    onClose={() => setJummalPopoverTarget(null)}
                 />
             )}
         </li>

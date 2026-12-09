@@ -17,6 +17,7 @@ import { NooraniAyahCard } from './noorani/NooraniAyahCard';
 import { NooraniLetterMatrix } from './noorani/NooraniLetterMatrix';
 import { NooraniSequencesTab } from './noorani/NooraniSequencesTab';
 import { QURAN_INDEX } from '../quranIndex';
+import { useSettingsContext } from '../contexts/SettingsContext';
 import { 
     SparklesIcon, 
     BookOpenIcon, 
@@ -45,6 +46,7 @@ const NooraniAyahsView: React.FC<NooraniAyahsViewProps> = ({
     onStartPlayback,
     currentlyPlayingAyahGlobalNumber = null
 }) => {
+    const { selectedAudioEdition } = useSettingsContext();
     // Top-level View / Mode Tab
     const [activeTab, setActiveTab] = useState<'ayahs' | 'sequences' | 'matrix' | 'about'>('ayahs');
 
@@ -693,7 +695,12 @@ const NooraniAyahsView: React.FC<NooraniAyahsViewProps> = ({
                                     key={`${item.surahNumber}:${item.ayahNumberInSurah}`}
                                     item={item}
                                     onSaveAyah={onSaveAyah}
-                                    onPlayAyah={onStartPlayback ? () => onStartPlayback([item as any], 'ar.alafasy') : undefined}
+                                    onPlayAyah={onStartPlayback ? () => onStartPlayback([{
+                                        number: item.ayahNumberGlobal,
+                                        numberInSurah: item.ayahNumberInSurah,
+                                        text: item.textOriginal,
+                                        surah: { number: item.surahNumber, name: item.surahName, englishName: item.surahEnglishName || '', englishNameTranslation: '', revelationType: item.isMeccan ? 'Meccan' : 'Medinan' },
+                                    }], selectedAudioEdition) : undefined}
                                     isPlaying={currentlyPlayingAyahGlobalNumber === item.ayahNumberGlobal}
                                     displayMode={displayWordMode}
                                 />
@@ -892,7 +899,12 @@ const NooraniAyahsView: React.FC<NooraniAyahsViewProps> = ({
                                         key={`${item.surahNumber}:${item.ayahNumberInSurah}`}
                                         item={item}
                                         onSaveAyah={onSaveAyah}
-                                        onPlayAyah={onStartPlayback ? () => onStartPlayback([item as any], 'ar.alafasy') : undefined}
+                                        onPlayAyah={onStartPlayback ? () => onStartPlayback([{
+                                            number: item.ayahNumberGlobal,
+                                            numberInSurah: item.ayahNumberInSurah,
+                                            text: item.textOriginal,
+                                            surah: { number: item.surahNumber, name: item.surahName, englishName: item.surahEnglishName || '', englishNameTranslation: '', revelationType: item.isMeccan ? 'Meccan' : 'Medinan' },
+                                        }], selectedAudioEdition) : undefined}
                                         isPlaying={currentlyPlayingAyahGlobalNumber === item.ayahNumberGlobal}
                                         displayMode={matrixDisplayMode}
                                     />

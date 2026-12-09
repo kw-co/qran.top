@@ -1,5 +1,5 @@
-import { useMemo, useCallback } from 'react';
-import type { Ayah, SurahData } from '../types';
+import { useMemo, useCallback, useRef, useEffect } from 'react';
+import type { Ayah, SurahData, JummalMethod } from '../types';
 import { QURAN_INDEX } from '../quranIndex';
 const SURAH_MUQATTAAT_MAP: Record<number, string> = {
     2: "الم", 3: "الم", 7: "المص", 10: "الر", 11: "الر", 12: "الر", 13: "المر", 14: "الر", 15: "الر",
@@ -11,6 +11,35 @@ import { normalizeArabicText, normalizeDigits, cleanAyahSearchQuery } from '../u
 import { levenshtein } from '../utils/levenshtein';
 import { findWordsByRoot } from '../utils/roots';
 import { matchesDigitSum } from '../utils/digitSum';
+import {
+    calculateWordJummal,
+    countUthmaniWordLetters,
+    stripForUthmaniJummal,
+    ZAYTOUNA_PIVOT_SURAH,
+    ZAYTOUNA_PIVOT_AYAH,
+    findZaytounaPivotTokenIndex,
+    resolveJummalDirection,
+    registerUthmaniWordLookup
+} from '../utils/jummalEngine';
+
+export interface JummalMatchedWordVariant {
+    word: string;       // Most frequent vocalized Uthmani form for display
+    cleanWord: string;  // Unvoweled clean Uthmani letters (matching key)
+    count: number;      // Number of matching ayahs containing this word
+    occurrences: number;
+}
+
+export interface JummalSearchResponse {
+    wordResults: Ayah[];
+    ayahResults: Ayah[];
+    matchedWordVariants: JummalMatchedWordVariant[];
+}
+
+export interface UthmaniStatSearchResponse {
+    wordResults: Ayah[];
+    ayahResults: Ayah[];
+    matchedWordVariants: JummalMatchedWordVariant[];
+}
 
 // Universal helper to get pre-normalized or lazily cached normalized text
 const getNormalizedText = (ayah: any): string => {
@@ -24,6 +53,28 @@ const getNormalizedText = (ayah: any): string => {
 export const HAWAMEEM_SURAH_NUMBERS = [40, 41, 42, 43, 44, 45, 46];
 
 export const useSearch = (allQuranData: { [key: string]: SurahData[] } | null) => {
+    const uthmaniAcademyData = allQuranData?.['quran-uthmani-quran-academy'];
+    const simpleCleanEditionData = allQuranData?.['quran-simple-clean'];
+
+    useEffect(() => {
+        if (!uthmaniAcademyData || uthmaniAcademyData.length === 0) return;
+        let idleId: any = null;
+        let timerId: any = null;
+        const runLookup = () => {
+            registerUthmaniWordLookup(uthmaniAcademyData, simpleCleanEditionData);
+        };
+        if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+            idleId = (window as any).requestIdleCallback(runLookup, { timeout: 2500 });
+        } else {
+            timerId = setTimeout(runLookup, 1500);
+        }
+        return () => {
+            if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+                (window as any).cancelIdleCallback(idleId);
+            }
+            if (timerId !== null) clearTimeout(timerId);
+        };
+    }, [uthmaniAcademyData, simpleCleanEditionData]);
     
     const surahNameMap = useMemo(() => {
         const map = new Map<string, number>();
@@ -40,7 +91,6 @@ export const useSearch = (allQuranData: { [key: string]: SurahData[] } | null) =
         return simpleData.flatMap(surah =>
             surah.ayahs.map(ayah => ({
                 ...ayah,
-                normalizedText: normalizeArabicText(ayah.text),
                 surah: {
                     number: surah.number, name: surah.name, englishName: surah.englishName,
                     englishNameTranslation: surah.englishNameTranslation, revelationType: surah.revelationType,
@@ -49,17 +99,25 @@ export const useSearch = (allQuranData: { [key: string]: SurahData[] } | null) =
         );
     }, [allQuranData?.['quran-simple-clean']]);
 
-    const quranicWordList = useMemo(() => {
-        if (!simpleSearchableAyahs || simpleSearchableAyahs.length === 0) return new Set<string>();
+    const wordListCacheRef = useRef<{ source: Ayah[] | null; words: Set<string> }>({
+        source: null,
+        words: new Set<string>(),
+    });
+
+    const getQuranicWordList = useCallback(() => {
+        if (wordListCacheRef.current.source === simpleSearchableAyahs) {
+            return wordListCacheRef.current.words;
+        }
         const words = new Set<string>();
         for (let i = 0; i < simpleSearchableAyahs.length; i++) {
-            const text = simpleSearchableAyahs[i].normalizedText;
+            const text = getNormalizedText(simpleSearchableAyahs[i]);
             const parts = text.split(' ');
             for (let j = 0; j < parts.length; j++) {
                 const w = parts[j];
                 if (w) words.add(w);
             }
         }
+        wordListCacheRef.current = { source: simpleSearchableAyahs, words };
         return words;
     }, [simpleSearchableAyahs]);
 
@@ -114,6 +172,7 @@ export const useSearch = (allQuranData: { [key: string]: SurahData[] } | null) =
         }
 
         if (isRootSearch) {
+            const quranicWordList = getQuranicWordList();
             let matchingWords = findWordsByRoot(finalQuery, quranicWordList);
             let correctedFromTypo: string | undefined = undefined;
             if (matchingWords.length === 0 && quranicWordList.size > 0) {
@@ -193,7 +252,7 @@ export const useSearch = (allQuranData: { [key: string]: SurahData[] } | null) =
                     const length = simpleSearchableAyahs.length;
                     for (let i = 0; i < length; i++) {
                         const ayah = simpleSearchableAyahs[i];
-                        const ayahText = ayah.normalizedText;
+                        const ayahText = getNormalizedText(ayah);
                         if (isExactPhrase) {
                             if (ayahText.includes(searchPhrase)) {
                                 matchingAyahNumbers.push(ayah.number);
@@ -271,17 +330,20 @@ export const useSearch = (allQuranData: { [key: string]: SurahData[] } | null) =
             resultObj = executeSearch(finalQuery);
             const normalizedQuery = normalizeArabicText(finalQuery);
             const queryLen = normalizedQuery.length;
-            if (resultObj.results.length === 0 && !finalQuery.includes(' ') && !finalQuery.startsWith('"') && quranicWordList.size > 0 && queryLen >= 3) {
-                let minDistance = 3; let bestMatch = '';
-                for (const dictWord of quranicWordList) {
-                    if (Math.abs(dictWord.length - queryLen) >= minDistance) continue;
-                    const distance = levenshtein(normalizedQuery, dictWord);
-                    if (distance < minDistance) { minDistance = distance; bestMatch = dictWord; }
-                    if (minDistance === 1) break;
-                }
-                if (bestMatch) {
-                    const correctedResult = executeSearch(bestMatch);
-                    if (correctedResult.results.length > 0) resultObj = { ...correctedResult, correctedQuery: bestMatch };
+            if (resultObj.results.length === 0 && !finalQuery.includes(' ') && !finalQuery.startsWith('"') && queryLen >= 3) {
+                const quranicWordList = getQuranicWordList();
+                if (quranicWordList.size > 0) {
+                    let minDistance = 3; let bestMatch = '';
+                    for (const dictWord of quranicWordList) {
+                        if (Math.abs(dictWord.length - queryLen) >= minDistance) continue;
+                        const distance = levenshtein(normalizedQuery, dictWord);
+                        if (distance < minDistance) { minDistance = distance; bestMatch = dictWord; }
+                        if (minDistance === 1) break;
+                    }
+                    if (bestMatch) {
+                        const correctedResult = executeSearch(bestMatch);
+                        if (correctedResult.results.length > 0) resultObj = { ...correctedResult, correctedQuery: bestMatch };
+                    }
                 }
             }
         }
@@ -297,7 +359,32 @@ export const useSearch = (allQuranData: { [key: string]: SurahData[] } | null) =
         }
 
         return { ...resultObj, targetSurahNumber: undefined, targetMuqattaat: undefined, parsedQuery: finalQuery };
-    }, [allQuranData, simpleSearchableAyahs, quranicWordList]);
+    }, [allQuranData, simpleSearchableAyahs, getQuranicWordList]);
+
+    const simpleAyahByNumber = useMemo(() => {
+        const map = new Map<number, Ayah>();
+        for (let i = 0; i < simpleSearchableAyahs.length; i++) {
+            const a = simpleSearchableAyahs[i];
+            map.set(a.number, a);
+        }
+        return map;
+    }, [simpleSearchableAyahs]);
+
+    const jummalSearchCacheRef = useRef<{
+        sourceRef: SurahData[] | null;
+        results: Map<string, JummalSearchResponse>;
+        wordValueCache: {
+            eastern: Map<string, number>;
+            western: Map<string, number>;
+        };
+    }>({
+        sourceRef: null,
+        results: new Map(),
+        wordValueCache: {
+            eastern: new Map(),
+            western: new Map(),
+        },
+    });
 
     const performSearchByAyahNumber = useCallback((ayahNumber: number | string, hawameemOnly?: boolean, includeDigitSum?: boolean): Ayah[] => {
         if (!simpleSearchableAyahs) return [];
@@ -315,10 +402,365 @@ export const useSearch = (allQuranData: { [key: string]: SurahData[] } | null) =
         });
     }, [simpleSearchableAyahs]);
 
+    const performSearchByJummal = useCallback((
+        targetNumber: number | string,
+        method: JummalMethod = 'eastern',
+        hawameemOnly?: boolean,
+        westernTargetNumber?: number | string
+    ): JummalSearchResponse => {
+        const empty: JummalSearchResponse = { wordResults: [], ayahResults: [], matchedWordVariants: [] };
+        const num = typeof targetNumber === 'number' ? targetNumber : parseInt(normalizeDigits(String(targetNumber)), 10);
+        if (isNaN(num) || num <= 0) return empty;
+
+        const easternTarget = num;
+        const rawWestern = westernTargetNumber !== undefined
+            ? (typeof westernTargetNumber === 'number'
+                ? westernTargetNumber
+                : parseInt(normalizeDigits(String(westernTargetNumber)), 10))
+            : NaN;
+        const westernTarget = method === 'zaytouna' && !isNaN(rawWestern) && rawWestern > 0
+            ? rawWestern
+            : easternTarget;
+
+        const uthmaniSurahs =
+            allQuranData?.['quran-uthmani-quran-academy'] ||
+            allQuranData?.['quran-uthmani'] ||
+            allQuranData?.['quran-simple-clean'] ||
+            null;
+
+        if (!uthmaniSurahs || uthmaniSurahs.length === 0) return empty;
+
+        if (jummalSearchCacheRef.current.sourceRef !== uthmaniSurahs) {
+            jummalSearchCacheRef.current = {
+                sourceRef: uthmaniSurahs,
+                results: new Map(),
+                wordValueCache: {
+                    eastern: new Map(),
+                    western: new Map(),
+                },
+            };
+        }
+
+        const cacheKey = `${method}:${easternTarget}:${westernTarget}:${hawameemOnly ? 'hm' : 'all'}`;
+        const cached = jummalSearchCacheRef.current.results.get(cacheKey);
+        if (cached) return cached;
+
+        const easternCache = jummalSearchCacheRef.current.wordValueCache.eastern;
+        const westernCache = jummalSearchCacheRef.current.wordValueCache.western;
+        const wordResults: Ayah[] = [];
+        const ayahResults: Ayah[] = [];
+
+        const variantMap = new Map<string, {
+            cleanWord: string;
+            ayahCount: number;
+            occurrences: number;
+            displayForms: Map<string, number>;
+        }>();
+
+        for (let sIdx = 0; sIdx < uthmaniSurahs.length; sIdx++) {
+            const surah = uthmaniSurahs[sIdx];
+            if (hawameemOnly && !HAWAMEEM_SURAH_NUMBERS.includes(surah.number)) {
+                continue;
+            }
+
+            const ayahs = surah.ayahs;
+            for (let aIdx = 0; aIdx < ayahs.length; aIdx++) {
+                const uAyah = ayahs[aIdx];
+                const rawTokens = String(uAyah.text || '')
+                    .replace(/<[^>]*>/g, '')
+                    .replace(/([۞۩])/g, ' $1 ')
+                    .split(/\s+/)
+                    .filter(Boolean);
+
+                const isZaytounaPivotAyah =
+                    method === 'zaytouna' &&
+                    surah.number === ZAYTOUNA_PIVOT_SURAH &&
+                    uAyah.numberInSurah === ZAYTOUNA_PIVOT_AYAH;
+                const zaytounaPivotIdx = isZaytounaPivotAyah ? findZaytounaPivotTokenIndex(rawTokens) : -1;
+
+                let ayahTotal = 0;
+                let hasWordMatch = false;
+                const matchedCleanInAyah = new Set<string>();
+
+                for (let tIdx = 0; tIdx < rawTokens.length; tIdx++) {
+                    const token = rawTokens[tIdx];
+                    if (token.includes('۞') || token.includes('۩') || token === '*') {
+                        continue;
+                    }
+                    const cleanWord = stripForUthmaniJummal(token);
+                    if (!cleanWord) continue;
+
+                    const effectiveDir = resolveJummalDirection(method, {
+                        surahNumber: surah.number,
+                        ayahNumberInSurah: uAyah.numberInSurah,
+                        wordIndex: tIdx,
+                        zaytounaWordIndex: zaytounaPivotIdx,
+                    });
+                    const targetWordCache = effectiveDir === 'western' ? westernCache : easternCache;
+
+                    let val = targetWordCache.get(cleanWord);
+                    if (val === undefined) {
+                        const analysis = calculateWordJummal(cleanWord, effectiveDir);
+                        val = analysis.letterCount > 0 ? analysis.total : 0;
+                        targetWordCache.set(cleanWord, val);
+                    }
+
+                    if (val <= 0) continue;
+                    ayahTotal += val;
+
+                    const effectiveTarget = effectiveDir === 'western' ? westernTarget : easternTarget;
+
+                    if (val === effectiveTarget) {
+                        hasWordMatch = true;
+                        const cleanVocalized = token
+                            .replace(/[\u0610-\u061A\u06D6-\u06ED۝۞۩*٭★☆✪✦✧𖣔܍֍«»﴿﴾\(\)\[\]"'ـ]/g, '')
+                            .trim() || cleanWord;
+
+                        let entry = variantMap.get(cleanWord);
+                        if (!entry) {
+                            entry = {
+                                cleanWord,
+                                ayahCount: 0,
+                                occurrences: 0,
+                                displayForms: new Map(),
+                            };
+                            variantMap.set(cleanWord, entry);
+                        }
+                        entry.occurrences += 1;
+                        entry.displayForms.set(cleanVocalized, (entry.displayForms.get(cleanVocalized) || 0) + 1);
+                        if (!matchedCleanInAyah.has(cleanWord)) {
+                            matchedCleanInAyah.add(cleanWord);
+                            entry.ayahCount += 1;
+                        }
+                    }
+                }
+
+                const baseAyah = simpleAyahByNumber.get(uAyah.number) || {
+                    ...uAyah,
+                    surah: {
+                        number: surah.number,
+                        name: surah.name,
+                        englishName: surah.englishName,
+                        englishNameTranslation: surah.englishNameTranslation,
+                        revelationType: surah.revelationType,
+                    },
+                };
+
+                if (hasWordMatch) {
+                    wordResults.push(baseAyah);
+                }
+
+                const isAyahMatch =
+                    method === 'zaytouna'
+                        ? (surah.number < ZAYTOUNA_PIVOT_SURAH ||
+                          (surah.number === ZAYTOUNA_PIVOT_SURAH && uAyah.numberInSurah < ZAYTOUNA_PIVOT_AYAH)
+                              ? ayahTotal === easternTarget
+                              : surah.number > ZAYTOUNA_PIVOT_SURAH ||
+                                (surah.number === ZAYTOUNA_PIVOT_SURAH && uAyah.numberInSurah > ZAYTOUNA_PIVOT_AYAH)
+                              ? ayahTotal === westernTarget
+                              : ayahTotal === easternTarget || ayahTotal === westernTarget)
+                        : ayahTotal === easternTarget;
+
+                if (isAyahMatch) {
+                    ayahResults.push(baseAyah);
+                }
+            }
+        }
+
+        const matchedWordVariants: JummalMatchedWordVariant[] = Array.from(variantMap.values())
+            .map((entry) => {
+                let bestDisplay = entry.cleanWord;
+                let bestFreq = -1;
+                entry.displayForms.forEach((freq, form) => {
+                    if (freq > bestFreq) {
+                        bestFreq = freq;
+                        bestDisplay = form;
+                    }
+                });
+                return {
+                    word: bestDisplay,
+                    cleanWord: entry.cleanWord,
+                    count: entry.ayahCount,
+                    occurrences: entry.occurrences,
+                };
+            })
+            .sort((a, b) => b.count - a.count || b.occurrences - a.occurrences || a.cleanWord.localeCompare(b.cleanWord, 'ar'));
+
+        const response: JummalSearchResponse = {
+            wordResults,
+            ayahResults,
+            matchedWordVariants,
+        };
+        jummalSearchCacheRef.current.results.set(cacheKey, response);
+        return response;
+    }, [allQuranData, simpleAyahByNumber]);
+
+    const statSearchCacheRef = useRef<{
+        sourceRef: SurahData[] | null;
+        results: Map<string, UthmaniStatSearchResponse>;
+    }>({
+        sourceRef: null,
+        results: new Map(),
+    });
+
+    const performSearchByUthmaniStat = useCallback((
+        stat: 'words' | 'letters',
+        targetMin: number | string,
+        targetMax?: number | string,
+        hawameemOnly?: boolean
+    ): UthmaniStatSearchResponse => {
+        const empty: UthmaniStatSearchResponse = { wordResults: [], ayahResults: [], matchedWordVariants: [] };
+        const minRaw = typeof targetMin === 'number' ? targetMin : parseInt(normalizeDigits(String(targetMin)), 10);
+        if (isNaN(minRaw) || minRaw <= 0) return empty;
+        const maxRaw = targetMax !== undefined
+            ? (typeof targetMax === 'number' ? targetMax : parseInt(normalizeDigits(String(targetMax)), 10))
+            : minRaw;
+        const minVal = !isNaN(maxRaw) && maxRaw > 0 ? Math.min(minRaw, maxRaw) : minRaw;
+        const maxVal = !isNaN(maxRaw) && maxRaw > 0 ? Math.max(minRaw, maxRaw) : minRaw;
+
+        const uthmaniSurahs =
+            allQuranData?.['quran-uthmani-quran-academy'] ||
+            allQuranData?.['quran-uthmani'] ||
+            allQuranData?.['quran-simple-clean'] ||
+            null;
+
+        if (!uthmaniSurahs || uthmaniSurahs.length === 0) return empty;
+
+        if (statSearchCacheRef.current.sourceRef !== uthmaniSurahs) {
+            statSearchCacheRef.current = {
+                sourceRef: uthmaniSurahs,
+                results: new Map(),
+            };
+        }
+
+        const cacheKey = `${stat}:${minVal}:${maxVal}:${hawameemOnly ? 'hm' : 'all'}`;
+        const cached = statSearchCacheRef.current.results.get(cacheKey);
+        if (cached) return cached;
+
+        const wordResults: Ayah[] = [];
+        const ayahResults: Ayah[] = [];
+        const variantMap = new Map<string, {
+            cleanWord: string;
+            ayahCount: number;
+            occurrences: number;
+            displayForms: Map<string, number>;
+        }>();
+
+        for (let sIdx = 0; sIdx < uthmaniSurahs.length; sIdx++) {
+            const surah = uthmaniSurahs[sIdx];
+            if (hawameemOnly && !HAWAMEEM_SURAH_NUMBERS.includes(surah.number)) {
+                continue;
+            }
+
+            const ayahs = surah.ayahs;
+            for (let aIdx = 0; aIdx < ayahs.length; aIdx++) {
+                const uAyah = ayahs[aIdx];
+                const rawTokens = String(uAyah.text || '')
+                    .replace(/<[^>]*>/g, '')
+                    .replace(/[\s\u0660-\u0669\u06F0-\u06F9\u06DD\uFD3E\uFD3F]+$/, '')
+                    .replace(/([۞۩])/g, ' $1 ')
+                    .split(/\s+/)
+                    .filter(Boolean);
+
+                let ayahWordCount = 0;
+                let ayahLetterCount = 0;
+                let hasWordMatch = false;
+                const matchedCleanInAyah = new Set<string>();
+
+                for (let tIdx = 0; tIdx < rawTokens.length; tIdx++) {
+                    const token = rawTokens[tIdx];
+                    if (token.includes('۞') || token.includes('۩') || token === '*') {
+                        continue;
+                    }
+                    const cleanWord = stripForUthmaniJummal(token);
+                    if (!cleanWord) continue;
+                    const wLetters = countUthmaniWordLetters(cleanWord);
+                    if (wLetters <= 0) continue;
+
+                    ayahWordCount += 1;
+                    ayahLetterCount += wLetters;
+
+                    if (stat === 'letters' && wLetters >= minVal && wLetters <= maxVal) {
+                        hasWordMatch = true;
+                        const cleanVocalized = token
+                            .replace(/[\u0610-\u061A\u06D6-\u06ED۝۞۩*٭★☆✪✦✧𖣔܍֍«»﴿﴾\(\)\[\]"'ـ]/g, '')
+                            .trim() || cleanWord;
+
+                        let entry = variantMap.get(cleanWord);
+                        if (!entry) {
+                            entry = {
+                                cleanWord,
+                                ayahCount: 0,
+                                occurrences: 0,
+                                displayForms: new Map(),
+                            };
+                            variantMap.set(cleanWord, entry);
+                        }
+                        entry.occurrences += 1;
+                        entry.displayForms.set(cleanVocalized, (entry.displayForms.get(cleanVocalized) || 0) + 1);
+                        if (!matchedCleanInAyah.has(cleanWord)) {
+                            matchedCleanInAyah.add(cleanWord);
+                            entry.ayahCount += 1;
+                        }
+                    }
+                }
+
+                const baseAyah = simpleAyahByNumber.get(uAyah.number) || {
+                    ...uAyah,
+                    surah: {
+                        number: surah.number,
+                        name: surah.name,
+                        englishName: surah.englishName,
+                        englishNameTranslation: surah.englishNameTranslation,
+                        revelationType: surah.revelationType,
+                    },
+                };
+
+                if (stat === 'letters' && hasWordMatch) {
+                    wordResults.push(baseAyah);
+                }
+
+                const metricVal = stat === 'words' ? ayahWordCount : ayahLetterCount;
+                if (metricVal >= minVal && metricVal <= maxVal) {
+                    ayahResults.push(baseAyah);
+                }
+            }
+        }
+
+        const matchedWordVariants: JummalMatchedWordVariant[] = Array.from(variantMap.values())
+            .map((entry) => {
+                let bestDisplay = entry.cleanWord;
+                let bestFreq = -1;
+                entry.displayForms.forEach((freq, form) => {
+                    if (freq > bestFreq) {
+                        bestFreq = freq;
+                        bestDisplay = form;
+                    }
+                });
+                return {
+                    word: bestDisplay,
+                    cleanWord: entry.cleanWord,
+                    count: entry.ayahCount,
+                    occurrences: entry.occurrences,
+                };
+            })
+            .sort((a, b) => b.count - a.count || b.occurrences - a.occurrences || a.cleanWord.localeCompare(b.cleanWord, 'ar'));
+
+        const response: UthmaniStatSearchResponse = {
+            wordResults,
+            ayahResults,
+            matchedWordVariants,
+        };
+        statSearchCacheRef.current.results.set(cacheKey, response);
+        return response;
+    }, [allQuranData, simpleAyahByNumber]);
+
     return {
         simpleSearchableAyahs,
         tryParseAyahReference,
         performSearch,
         performSearchByAyahNumber,
+        performSearchByJummal,
+        performSearchByUthmaniStat,
     };
 };

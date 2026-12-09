@@ -14,6 +14,8 @@ export interface Ayah {
   text?: string; // Made optional to support audio-only editions
   audio?: string; // Added for audio editions
   audioSecondary?: string[]; // Added for audio editions
+  startMs?: number; // Segment start timestamp in ms for single-file surah audio
+  endMs?: number; // Segment end timestamp in ms for single-file surah audio
   numberInSurah: number;
   juz?: number;
   manzil?: number;
@@ -38,8 +40,10 @@ export interface QuranEdition {
     format: string;
     type: string;
     direction: string;
-    sourceApi?: 'alquran.cloud' | 'fawazahmed0' | 'manual' | 'versebyversequran.com' | 'islamic-network';
-    reciterIdentifier?: string; // For APIs like everyayah.com that use a specific folder name for the reciter
+    sourceApi?: 'alquran.cloud' | 'fawazahmed0' | 'manual' | 'versebyversequran.com' | 'islamic-network' | 'mp3quran.net';
+    reciterIdentifier?: string; // For APIs like everyayah.com or mp3quran.net
+    playbackScope?: 'ayah' | 'surah';
+    surahAudioBaseUrl?: string;
 }
 
 export interface QuranFont {
@@ -118,7 +122,15 @@ export type WordClickBehavior = 'auto' | 'direct_search' | 'show_menu';
 export type CopyTextFormat = 'clean' | 'tashkeel' | 'imlaei' | 'current_view';
 export type CopyCitationFormat = 'none' | 'short' | 'number_only' | 'long' | 'quran_brackets' | 'quran_brackets_with_ref';
 export type CopyMultiFormat = 'numbers_as_separators' | 'consecutive_with_surah' | 'separated' | 'plain_continuous' | 'consecutive';
-export type JummalMethod = 'eastern' | 'western';
+export type JummalMethod = 'eastern' | 'western' | 'zaytouna';
+export type NumericSearchMode =
+  | 'ayah_number'
+  | 'digit_sum'
+  | 'jummal_eastern'
+  | 'jummal_western'
+  | 'jummal_zaytouna'
+  | 'word_count'
+  | 'letter_count';
 
 // --- Types for Group Khatmah (الختمة الجماعية) ---
 export interface KhatmahPart {

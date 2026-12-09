@@ -79,7 +79,9 @@ export const useServiceWorkerUpdater = () => {
                 const remoteVer = data?.v;
                 if (!remoteVer) return;
 
-                const localVer = localStorage.getItem(BUILD_VER_STORAGE_KEY);
+                const runningVer = (window as any).__QRN_APP_BUILD_VER__;
+                const isStampedRunningVer = typeof runningVer === 'string' && runningVer !== '1.2.3';
+                const localVer = isStampedRunningVer ? runningVer : localStorage.getItem(BUILD_VER_STORAGE_KEY);
                 if (!localVer) {
                     localStorage.setItem(BUILD_VER_STORAGE_KEY, remoteVer);
                     return;

@@ -27,6 +27,7 @@ import {
     XIcon
 } from './icons';
 import { QURAN_INDEX } from '../quranIndex';
+import { useSettingsContext } from '../contexts/SettingsContext';
 
 interface UniversalAlphabetMatrixViewProps {
     simpleCleanData: SurahData[];
@@ -43,6 +44,7 @@ export const UniversalAlphabetMatrixView: React.FC<UniversalAlphabetMatrixViewPr
     onStartPlayback,
     currentlyPlayingAyahGlobalNumber
 }) => {
+    const { selectedAudioEdition } = useSettingsContext();
     // 0. Database Indexing State
     const [isIndexReady, setIsIndexReady] = useState<boolean>(() => isAyahIndexReady());
     const [indexProgress, setIndexProgress] = useState<IndexProgressState>({
@@ -950,7 +952,23 @@ export const UniversalAlphabetMatrixView: React.FC<UniversalAlphabetMatrixViewPr
                                             <div className="flex items-center gap-2">
                                                 {onStartPlayback && (
                                                     <button
-                                                        onClick={() => onStartPlayback([{ number: item.ayahNumberGlobal, numberInSurah: item.ayahNumberInSurah, text: item.textOriginal, audio: '', audioSecondary: [] } as any], 'ar.alafasy')}
+                                                        onClick={() => {
+                                                            const sMeta = QURAN_INDEX.find(s => s.number === item.surahNumber);
+                                                            onStartPlayback([{
+                                                                number: item.ayahNumberGlobal,
+                                                                numberInSurah: item.ayahNumberInSurah,
+                                                                text: item.textOriginal,
+                                                                surah: {
+                                                                    number: item.surahNumber,
+                                                                    name: item.surahName,
+                                                                    englishName: sMeta?.englishName || '',
+                                                                    englishNameTranslation: sMeta?.englishNameTranslation || '',
+                                                                    revelationType: sMeta?.revelationType || 'Meccan',
+                                                                },
+                                                                audio: '',
+                                                                audioSecondary: []
+                                                            } as any], selectedAudioEdition);
+                                                        }}
                                                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                                                             isPlaying
                                                                 ? 'bg-primary text-white border-primary'

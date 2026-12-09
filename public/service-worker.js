@@ -27,12 +27,18 @@ const STATIC_FILES_TO_CACHE = [
   './apple-touch-icon.png'
 ];
 
-async function cacheUrlsResiliently(cacheName, urls) {
+async function cacheUrlsResiliently(cacheName, urls, skipIfCached = false) {
   const cache = await caches.open(cacheName);
   const results = await Promise.allSettled(
     urls.map(async (url) => {
       try {
-        const req = new Request(url, { cache: 'reload' });
+        if (skipIfCached) {
+          const existing = await cache.match(url);
+          if (existing && existing.status === 200) {
+            return url;
+          }
+        }
+        const req = new Request(url, { cache: skipIfCached ? 'default' : 'reload' });
         const res = await fetch(req);
         if (res && res.status === 200) {
           await cache.put(req, res);
@@ -48,7 +54,7 @@ async function cacheUrlsResiliently(cacheName, urls) {
 }
 
 // Install event: activate IMMEDIATELY so Chrome fires beforeinstallprompt in < 50ms,
-// while warming the static and data caches asynchronously in the background!
+// while warming only missing static/data caches asynchronously in the background!
 self.addEventListener('install', event => {
   if (IS_PREVIEW_HOST) {
     event.waitUntil(self.skipWaiting());
@@ -56,8 +62,8 @@ self.addEventListener('install', event => {
   }
   // Background warm-up (does not block SW activation or beforeinstallprompt)
   Promise.allSettled([
-    cacheUrlsResiliently(STATIC_CACHE_NAME, STATIC_FILES_TO_CACHE),
-    cacheUrlsResiliently(DATA_CACHE_NAME, CORE_DATA_URLS)
+    cacheUrlsResiliently(STATIC_CACHE_NAME, STATIC_FILES_TO_CACHE, false),
+    cacheUrlsResiliently(DATA_CACHE_NAME, CORE_DATA_URLS, true)
   ]).catch(() => {});
 
   event.waitUntil(self.skipWaiting());
@@ -163,22 +169,47 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Strategy 2 (Network First with Offline Fallback): App Shell, UI Components, and Tools (.html, .js, .css)
-  const isAppShellFile =
+  // Strategy 2 (Instant Cache First for Vite Immutable Hashed Assets /assets/*.js, .css, etc.)
+  const isSameOrigin = url.origin === self.location.origin;
+  const isHashedAsset =
+    isSameOrigin &&
+    url.pathname.includes('/assets/') &&
+    (url.pathname.endsWith('.js') || url.pathname.endsWith('.css'));
+
+  if (isHashedAsset) {
+    event.respondWith(
+      caches.open(STATIC_CACHE_NAME).then(cache => {
+        return cache.match(request).then(cachedResponse => {
+          if (cachedResponse) {
+            return cachedResponse;
+          }
+          return fetch(request).then(networkResponse => {
+            if (networkResponse && networkResponse.status === 200) {
+              cache.put(request, networkResponse.clone());
+            }
+            return networkResponse;
+          });
+        });
+      })
+    );
+    return;
+  }
+
+  // Strategy 3 (Fast Network First with Offline/Timeout Fallback): HTML documents & manifest
+  const isHtmlOrManifest =
     request.mode === 'navigate' ||
+    request.destination === 'document' ||
     url.pathname.endsWith('/') ||
     url.pathname.endsWith('.html') ||
-    url.pathname.endsWith('.tsx') ||
-    url.pathname.endsWith('.ts') ||
-    url.pathname.endsWith('.jsx') ||
-    url.pathname.endsWith('.js') ||
-    url.pathname.endsWith('.css') ||
     url.pathname.endsWith('manifest.json');
 
-  if (isAppShellFile) {
+  if (isHtmlOrManifest) {
     event.respondWith(
-      fetch(request, { cache: 'no-cache' })
-        .then(networkResponse => {
+      caches.open(STATIC_CACHE_NAME).then(async cache => {
+        const cached = await cache.match(request, { ignoreSearch: true })
+          || (request.mode === 'navigate' ? (await cache.match('./index.html') || await cache.match('./')) : undefined);
+
+        const networkFetch = fetch(request, { cache: 'no-cache' }).then(networkResponse => {
           if (
             networkResponse &&
             (networkResponse.type === 'opaqueredirect' ||
@@ -188,29 +219,30 @@ self.addEventListener('fetch', event => {
             return networkResponse;
           }
           if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(STATIC_CACHE_NAME).then(cache => {
-              cache.put(request, responseClone);
-            });
+            cache.put(request, networkResponse.clone());
             return networkResponse;
           }
-          return caches.match(request).then(cached => cached || networkResponse);
-        })
-        .catch(() => {
-          // Offline fallback: serve cached UI shell immediately
-          return caches.match(request, { ignoreSearch: true }).then(cached => {
-            if (cached) return cached;
-            if (request.mode === 'navigate' || request.destination === 'document') {
-              return caches.match('./index.html').then(htmlCached => htmlCached || caches.match('./'));
-            }
-            return new Response('', { status: 503, statusText: 'Offline' });
-          });
-        })
+          return cached || networkResponse;
+        });
+
+        // If offline or slow connection and we already have a cached shell, don't hang past 2.5s
+        if (cached) {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            return cached;
+          }
+          return Promise.race([
+            networkFetch.catch(() => cached),
+            new Promise(resolve => setTimeout(() => resolve(cached), 2500))
+          ]);
+        }
+
+        return networkFetch.catch(() => new Response('', { status: 503, statusText: 'Offline' }));
+      })
     );
     return;
   }
 
-  // Strategy 3: Other static assets (icons, images)
+  // Strategy 4: Other static assets (icons, svg, png, non-hashed scripts)
   event.respondWith(
     caches.match(request).then(cachedResponse => {
       return (

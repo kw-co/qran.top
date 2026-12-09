@@ -1,5 +1,6 @@
 import React from 'react';
-import type { Ayah, SurahData, Collections, SavedItem } from '../types';
+import type { Ayah, SurahData, Collections, SavedItem, JummalMethod, NumericSearchMode } from '../types';
+import type { JummalSearchResponse, UthmaniStatSearchResponse } from '../hooks/useSearch';
 
 import HomeView from './HomeView';
 import { lazyRetry } from '../utils/lazyRetry';
@@ -60,6 +61,8 @@ interface AppRouterProps {
     hizbQuarterStartMap: Map<number, number>;
     setIsSearching: (isSearching: boolean) => void;
     performSearchByAyahNumber: (num: number, hawameemOnly?: boolean, includeDigitSum?: boolean) => Ayah[];
+    performSearchByJummal: (targetNumber: number | string, method?: JummalMethod, hawameemOnly?: boolean, westernTargetNumber?: number | string) => JummalSearchResponse;
+    performSearchByUthmaniStat: (stat: 'words' | 'letters', targetMin: number | string, targetMax?: number | string, hawameemOnly?: boolean) => UthmaniStatSearchResponse;
     performSearch: (query: string, isRootSearch?: boolean, overrideTargetSurah?: number, targetMuqattaat?: string, hawameemOnly?: boolean) => { results: Ayah[], finalSearchEdition: string, correctedQuery?: string, targetSurahNumber?: number, parsedQuery?: string };
     setIsSidePanelOpen?: (open: boolean) => void;
 }
@@ -73,7 +76,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         handleExportNotebook,
         handleImportNotebook, handleSearch, handleSaveItem,
         handleSearchByAyahNumber, currentlyPlayingAyahGlobalNumber, playbackInfo, handleStartPlayback,
-        hizbQuarterStartMap, setIsSearching, performSearchByAyahNumber, performSearch,
+        hizbQuarterStartMap, setIsSearching, performSearchByAyahNumber, performSearchByJummal, performSearchByUthmaniStat, performSearch,
         setIsSidePanelOpen
     } = props;
 
@@ -150,12 +153,80 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
     const isRootSearchVal = isSearchPage && !isSearchNumber && queryParams.get('mode') === 'root';
     const targetSurahNumberVal = isSearchPage && queryParams.has('ts') ? parseInt(normalizeDigits(queryParams.get('ts')!), 10) : undefined;
 
-    const isDigitSumRoute = queryParams.get('digitsum') === '1' || queryParams.get('sum') === '1';
+    const statParamRaw = queryParams.get('stat');
+    const uthmaniStatType: 'words' | 'letters' | undefined =
+        statParamRaw === 'words' || statParamRaw === 'letters' ? statParamRaw : undefined;
+    const maxParamRaw = queryParams.get('max');
+    const parsedMax = maxParamRaw ? parseInt(normalizeDigits(maxParamRaw), 10) : NaN;
+    const searchRangeMax = !isNaN(parsedMax) && parsedMax > searchNumberVal ? parsedMax : undefined;
+
+    const isDigitSumRoute = !uthmaniStatType && (queryParams.get('digitsum') === '1' || queryParams.get('sum') === '1');
+    const jummalParamRaw = queryParams.get('jummal');
+    const jummalMethod: JummalMethod | undefined =
+        !uthmaniStatType && (jummalParamRaw === 'eastern' || jummalParamRaw === 'western' || jummalParamRaw === 'zaytouna')
+            ? jummalParamRaw
+            : undefined;
+    const jscopeParamRaw = queryParams.get('jscope');
+    const explicitJummalScope: 'word' | 'ayah' | null =
+        jscopeParamRaw === 'word' || jscopeParamRaw === 'ayah' ? jscopeParamRaw : null;
+    const zwParamRaw = queryParams.get('zw');
+    const parsedZw = jummalMethod === 'zaytouna' && zwParamRaw ? parseInt(normalizeDigits(zwParamRaw), 10) : NaN;
+    const zaytounaWesternVal = !isNaN(parsedZw) && parsedZw > 0 && parsedZw !== searchNumberVal ? parsedZw : undefined;
+
+    const jummalSearchResult = React.useMemo(() => {
+        if (!isSearchNumber || !searchNumberVal || !jummalMethod) return null;
+        return performSearchByJummal(searchNumberVal, jummalMethod, false, zaytounaWesternVal);
+    }, [performSearchByJummal, isSearchNumber, searchNumberVal, jummalMethod, zaytounaWesternVal]);
+
+    const statSearchResult = React.useMemo(() => {
+        if (!isSearchNumber || !searchNumberVal || !uthmaniStatType) return null;
+        return performSearchByUthmaniStat(uthmaniStatType, searchNumberVal, searchRangeMax, false);
+    }, [performSearchByUthmaniStat, isSearchNumber, searchNumberVal, uthmaniStatType, searchRangeMax]);
+
+    const effectiveJummalScope: 'word' | 'ayah' = React.useMemo(() => {
+        if (uthmaniStatType === 'words') return 'ayah';
+        if (uthmaniStatType === 'letters') {
+            if (explicitJummalScope) return explicitJummalScope;
+            if (statSearchResult && statSearchResult.wordResults.length === 0 && statSearchResult.ayahResults.length > 0) {
+                return 'ayah';
+            }
+            return 'word';
+        }
+        if (explicitJummalScope) return explicitJummalScope;
+        if (jummalSearchResult && jummalSearchResult.wordResults.length === 0 && jummalSearchResult.ayahResults.length > 0) {
+            return 'ayah';
+        }
+        return 'word';
+    }, [uthmaniStatType, explicitJummalScope, jummalSearchResult, statSearchResult]);
+
+    const activeNumericMode: NumericSearchMode = uthmaniStatType === 'words'
+        ? 'word_count'
+        : uthmaniStatType === 'letters'
+        ? 'letter_count'
+        : jummalMethod === 'eastern'
+        ? 'jummal_eastern'
+        : jummalMethod === 'western'
+        ? 'jummal_western'
+        : jummalMethod === 'zaytouna'
+        ? 'jummal_zaytouna'
+        : isDigitSumRoute
+        ? 'digit_sum'
+        : 'ayah_number';
 
     const searchNumberResults = React.useMemo(() => {
         if (!isSearchNumber || !searchNumberVal) return [] as Ayah[];
+        if (uthmaniStatType && statSearchResult) {
+            return effectiveJummalScope === 'ayah' || uthmaniStatType === 'words'
+                ? statSearchResult.ayahResults
+                : statSearchResult.wordResults;
+        }
+        if (jummalMethod && jummalSearchResult) {
+            return effectiveJummalScope === 'ayah'
+                ? jummalSearchResult.ayahResults
+                : jummalSearchResult.wordResults;
+        }
         return performSearchByAyahNumber(searchNumberVal, false, isDigitSumRoute);
-    }, [performSearchByAyahNumber, isSearchNumber, searchNumberVal, isDigitSumRoute]);
+    }, [performSearchByAyahNumber, isSearchNumber, searchNumberVal, isDigitSumRoute, jummalMethod, jummalSearchResult, uthmaniStatType, statSearchResult, effectiveJummalScope]);
 
     const searchTextResult = React.useMemo(() => {
         if (!isSearchPage || isSearchNumber) return { results: [] as Ayah[], finalSearchEdition: '', correctedQuery: undefined, targetSurahNumber: undefined as number | undefined, parsedQuery: undefined as string | undefined };
@@ -204,7 +275,24 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         } else if (route === 'page' && pathParts[1]) {
             title = `📖 صفحة ${pathParts[1]}`;
         } else if (route === 'search') {
-            title = searchQueryVal.trim() ? `🔍 ${searchQueryVal}` : '🔍 البحث';
+            if (isSearchNumber) {
+                const rangeLabel = searchRangeMax ? `${searchNumberVal}–${searchRangeMax}` : `${searchNumberVal}`;
+                if (uthmaniStatType === 'words') {
+                    title = `📝 آيات من ${rangeLabel} كلمات`;
+                } else if (uthmaniStatType === 'letters') {
+                    title = `🔤 ${effectiveJummalScope === 'ayah' ? 'آيات' : 'كلمات'} من ${rangeLabel} أحرف`;
+                } else {
+                    title = jummalMethod
+                        ? (jummalMethod === 'zaytouna'
+                            ? (zaytounaWesternVal
+                                ? `🫒 زيتونة: ${searchNumberVal} / ${zaytounaWesternVal}`
+                                : `🫒 زيتونة: ${searchNumberVal}`)
+                            : `🔢 جُمَّل ${jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}: ${searchNumberVal}`)
+                        : `🔍 رقم ${searchNumberVal}`;
+                }
+            } else {
+                title = searchQueryVal.trim() ? `🔍 ${searchQueryVal}` : '🔍 البحث';
+            }
         } else if (route === 'hm' || route === 'hawameem') {
             const query = isHmNumber ? hmNumberVal.toString() : hmQueryVal;
             title = query.trim() ? `حم: ${query}` : 'حم البحث';
@@ -452,6 +540,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                     onStartPlayback={handleStartPlayback as (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number) => void}
                     selectedAudioEdition={selectedAudioEdition}
                     simpleCleanData={allQuranData?.['quran-simple-clean'] || []}
+                    uthmaniData={allQuranData?.['quran-uthmani-quran-academy'] || []}
                     hizbQuarterStartMap={hizbQuarterStartMap}
                     forcedPageNumber={pageNumber}
                     continuousPlaylist={simpleSearchableAyahs}
@@ -489,6 +578,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                     onStartPlayback={handleStartPlayback as (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number) => void}
                     selectedAudioEdition={selectedAudioEdition}
                     simpleCleanData={allQuranData?.['quran-simple-clean'] || []}
+                    uthmaniData={allQuranData?.['quran-uthmani-quran-academy'] || []}
                     hizbQuarterStartMap={hizbQuarterStartMap}
                     continuousPlaylist={simpleSearchableAyahs}
                 />;
@@ -567,12 +657,30 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                 displayEditionData: quranData || [], 
                 simpleCleanData: allQuranData?.['quran-simple-clean'] || [],
                 imlaeiSimpleData: allQuranData?.['quran-simple'] || [],
+                uthmaniData: allQuranData?.['quran-uthmani-quran-academy'] || [],
                 onSaveAyah: handleSaveItem, onSaveSearch: handleSaveItem,
                 currentlyPlayingAyahGlobalNumber: currentlyPlayingAyahGlobalNumber, isPlaybackLoading: !!playbackInfo?.trigger,
                 onStartPlayback: handleStartPlayback,
                 queryParams: queryParams,
             };
             if (isSearchNumber) {
+                const activeScopeForSearch = (jummalMethod || uthmaniStatType) ? effectiveJummalScope : undefined;
+                const activeMatchedWords = jummalMethod
+                    ? jummalSearchResult?.matchedWordVariants
+                    : uthmaniStatType === 'letters'
+                    ? statSearchResult?.matchedWordVariants
+                    : undefined;
+                const activeWordScopeCount = jummalMethod
+                    ? (jummalSearchResult?.wordResults.length || 0)
+                    : uthmaniStatType === 'letters'
+                    ? (statSearchResult?.wordResults.length || 0)
+                    : 0;
+                const activeAyahScopeCount = jummalMethod
+                    ? (jummalSearchResult?.ayahResults.length || 0)
+                    : uthmaniStatType
+                    ? (statSearchResult?.ayahResults.length || 0)
+                    : 0;
+
                 return (
                     <SearchView 
                         {...commonProps} 
@@ -581,10 +689,66 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                         searchEdition={'quran-simple-clean'} 
                         searchType="number" 
                         isDigitSum={isDigitSumRoute}
+                        numericMode={activeNumericMode}
+                        searchRangeMax={searchRangeMax}
+                        jummalMethod={jummalMethod}
+                        zaytounaWesternTarget={zaytounaWesternVal}
+                        jummalScope={activeScopeForSearch}
+                        jummalMatchedWords={activeMatchedWords}
+                        jummalWordScopeCount={activeWordScopeCount}
+                        jummalAyahScopeCount={activeAyahScopeCount}
+                        onChangeNumberMode={(mode) => {
+                            const params = new URLSearchParams();
+                            let targetPathNum = searchNumberVal;
+                            if (mode === 'digit_sum') {
+                                params.set('digitsum', '1');
+                            } else if (mode === 'word_count') {
+                                params.set('stat', 'words');
+                                if (searchRangeMax) params.set('max', String(searchRangeMax));
+                            } else if (mode === 'letter_count') {
+                                params.set('stat', 'letters');
+                                if (searchRangeMax) params.set('max', String(searchRangeMax));
+                                if (explicitJummalScope) params.set('jscope', explicitJummalScope);
+                            } else if (mode === 'jummal_eastern') {
+                                params.set('jummal', 'eastern');
+                                if (explicitJummalScope) params.set('jscope', explicitJummalScope);
+                            } else if (mode === 'jummal_western') {
+                                if (zaytounaWesternVal) targetPathNum = zaytounaWesternVal;
+                                params.set('jummal', 'western');
+                                if (explicitJummalScope) params.set('jscope', explicitJummalScope);
+                            } else if (mode === 'jummal_zaytouna') {
+                                params.set('jummal', 'zaytouna');
+                                if (zaytounaWesternVal) params.set('zw', String(zaytounaWesternVal));
+                                if (explicitJummalScope) params.set('jscope', explicitJummalScope);
+                            }
+                            const pStr = params.toString();
+                            window.location.hash = pStr ? `#/search/number/${targetPathNum}?${pStr}` : `#/search/number/${targetPathNum}`;
+                        }}
+                        onChangeJummalScope={(scope) => {
+                            const params = new URLSearchParams();
+                            if (uthmaniStatType) {
+                                params.set('stat', uthmaniStatType);
+                                if (searchRangeMax) params.set('max', String(searchRangeMax));
+                                params.set('jscope', scope);
+                            } else if (jummalMethod) {
+                                params.set('jummal', jummalMethod);
+                                if (jummalMethod === 'zaytouna' && zaytounaWesternVal) {
+                                    params.set('zw', String(zaytounaWesternVal));
+                                }
+                                params.set('jscope', scope);
+                            } else {
+                                return;
+                            }
+                            window.location.hash = `#/search/number/${searchNumberVal}?${params.toString()}`;
+                        }}
                         onToggleDigitSum={(active) => {
                             const hash = window.location.hash || '';
                             const [path, queryString] = hash.split('?');
                             const params = new URLSearchParams(queryString || '');
+                            params.delete('jummal');
+                            params.delete('stat');
+                            params.delete('max');
+                            params.delete('jscope');
                             if (active) {
                                 params.set('digitsum', '1');
                             } else {
