@@ -155,7 +155,6 @@ const PrivacyPolicyView: React.FC = () => {
                                 <li><strong>تفضيلات القراءة والمظهر:</strong> تشمل اختيار نوع الخط وحجمه، المظهر (فاتح / داكن / وضع القراءة)، القارئ الصوتي المفضل، والتفاسير والترجمات المحددة.</li>
                                 <li><strong>الدفتر والملاحظات والتعديلات الذكية:</strong> الآيات المحفوظة، الاقتطاعات المخصصة، الفوائد، والملاحظات الشخصية تحفظ محلياً على جهازك فقط ولا تُرسل إلى أي خادم خارجي إطلاقاً.</li>
                                 <li><strong>تصدير الملفات (Word & Print):</strong> عمليات إنشاء ملفات Word (.doc) وتجهيز صفحات الطباعة تتم بالكامل داخل متصفحك (Client-side Blob) دون رفع أي نص إلى أي خادم خارجي.</li>
-                                <li><strong>مفتاح الذكاء الاصطناعي (Gemini API Key):</strong> إذا قمت بإدخال مفتاح API الخاص بك لتفعيل الميزات المتقدمة، يُحفظ مشفراً في متصفحك ولا نطلع عليه مطلقاً.</li>
                                 <li><strong>خطوط مصحف المدينة والتخزين المؤقت:</strong> يتم تنزيل خطوط المصحف والملفات الأساسية في الذاكرة المحلية المؤقتة لجهازك لتمكين القراءة بدون اتصال بالإنترنت.</li>
                             </ul>
                         </section>
@@ -200,7 +199,6 @@ const PrivacyPolicyView: React.FC = () => {
                                 <li><strong>Reading Preferences:</strong> Theme choice (light/dark), font style and sizing, preferred audio reciters, and active tafsirs or translations.</li>
                                 <li><strong>Notebook & Custom Notes:</strong> Saved verses, custom snipped quotes, benefits, and personal reflections are stored exclusively on your device.</li>
                                 <li><strong>Word Document Export & Printing:</strong> Word (.doc) generation and print formatting are performed 100% locally in your browser (Client-side Blob) without sending your text to any external server.</li>
-                                <li><strong>Gemini API Key:</strong> If provided for AI analysis, your API key is encrypted and stored locally only. We never access or transmit it to third parties.</li>
                                 <li><strong>Offline Mushaf Fonts & Caches:</strong> Madinah Mushaf font files and offline assets are stored on your device to support offline browsing.</li>
                             </ul>
                         </section>

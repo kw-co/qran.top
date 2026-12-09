@@ -26,6 +26,8 @@ export const useAiAnalysis = (word: string) => {
                 const errData = await response.json().catch(() => ({}));
                 if (errData.error && errData.error.includes('GEMINI_API_KEY')) {
                     setAiResult("لم يتم تكوين مفتاح GEMINI_API_KEY على الخادم.");
+                } else if (typeof errData.error === 'string' && errData.error.trim().length > 0) {
+                    setAiResult(errData.error);
                 } else {
                     setAiResult("حدث خطأ أثناء الاتصال بالذكاء الاصطناعي.");
                 }

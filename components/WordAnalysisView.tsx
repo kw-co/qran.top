@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { SurahData } from '../types';
 import { normalizeArabicText } from '../utils/text';
-import { ChartBarIcon, CheckIcon, CopyIcon, SpinnerIcon, SparklesIcon, ComputerDesktopIcon, QueueListIcon, ClearIcon, ArrowUpTrayIcon, RefreshIcon, PlusIcon } from './icons';
+import { ChartBarIcon, CheckIcon, CopyIcon, SpinnerIcon, SparklesIcon, ComputerDesktopIcon, QueueListIcon, ClearIcon, ArrowUpTrayIcon, RefreshIcon, PlusIcon, ShareIcon } from './icons';
 import { useAiAnalysis } from '../hooks/useAiAnalysis';
 import PromptViewerModal from './analysis/PromptViewerModal';
 
@@ -72,6 +72,10 @@ const WordAnalysisView: React.FC<WordAnalysisViewProps> = ({ simpleCleanData, in
     // UI state
     const [customPrompt, setCustomPrompt] = useState(DEFAULT_AI_INSTRUCTIONS);
     const [aiCopySuccess, setAiCopySuccess] = useState(false);
+    const [promptCopySuccess, setPromptCopySuccess] = useState(false);
+    const [isShareAiModalOpen, setIsShareAiModalOpen] = useState(false);
+    const [shareNotice, setShareNotice] = useState<string | null>(null);
+    const [validationError, setValidationError] = useState<string | null>(null);
     const [parsedAiMeanings, setParsedAiMeanings] = useState<Map<string, ParsedMeaning>>(new Map());
     const [aiSummary, setAiSummary] = useState('');
     const [promptInView, setPromptInView] = useState<string | null>(null);
@@ -92,6 +96,7 @@ const WordAnalysisView: React.FC<WordAnalysisViewProps> = ({ simpleCleanData, in
     const handleAnalyze = useCallback(async () => {
         if (!input.trim()) return;
 
+        setValidationError(null);
         setIsAnalyzing(true);
         setResults([]);
         setProgress(0);
@@ -103,7 +108,7 @@ const WordAnalysisView: React.FC<WordAnalysisViewProps> = ({ simpleCleanData, in
         const total = bigrams.length;
         
         if (total === 0) {
-            alert("الرجاء إدخال كلمة مكونة من حرفين على الأقل.");
+            setValidationError("الرجاء إدخال كلمة مكونة من حرفين على الأقل.");
             setIsAnalyzing(false);
             return;
         }
@@ -221,22 +226,94 @@ const WordAnalysisView: React.FC<WordAnalysisViewProps> = ({ simpleCleanData, in
         }
     }, [aiResult, parseAiResult]);
 
-    const handleAiAnalysis = () => {
-        if (!input || results.length === 0) return;
-        
+    const buildAiDataString = useCallback(() => {
         let dataString = "";
         results.forEach(r => {
             const topExamples = r.examples.slice(0, 30).map(e => e.word).join("، ");
-            dataString += `- الثنائية (${r.bigram}): وردت في كلمات مثل: [${topExamples}]\n`;
+            dataString += `- الثنائية (${r.bigram}): وردت (${r.occurrences} مرة) في كلمات مثل: [${topExamples}]\n`;
         });
-        
-        triggerAnalysis(customPrompt, dataString);
+        return dataString;
+    }, [results]);
+
+    const buildFullAiPrompt = useCallback(() => {
+        const dataString = buildAiDataString();
+        return `الكلمة المراد تحليلها: "${input.trim()}"
+
+تعليمات التحليل:
+${customPrompt.trim()}
+
+البيانات الإحصائية المستخرجة من القرآن (المثاني):
+${dataString}`.trim();
+    }, [buildAiDataString, customPrompt, input]);
+
+    const copyTextSafe = async (text: string): Promise<boolean> => {
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+                return true;
+            }
+        } catch {
+            // Fallback below
+        }
+        try {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.opacity = '0';
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(textArea);
+            return ok;
+        } catch {
+            return false;
+        }
+    };
+
+    const handleAiAnalysis = () => {
+        if (!input || results.length === 0) return;
+        triggerAnalysis(customPrompt, buildAiDataString());
+    };
+
+    const handleCopyFullPrompt = async () => {
+        if (!input || results.length === 0) return;
+        const ok = await copyTextSafe(buildFullAiPrompt());
+        if (ok) {
+            setPromptCopySuccess(true);
+            setTimeout(() => setPromptCopySuccess(false), 2500);
+        }
+    };
+
+    const handleShareToAi = async () => {
+        if (!input || results.length === 0) return;
+        const fullPrompt = buildFullAiPrompt();
+
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            try {
+                await navigator.share({
+                    title: `تحليل مفردة: ${input.trim()}`,
+                    text: fullPrompt,
+                });
+                return;
+            } catch (err: any) {
+                if (err?.name === 'AbortError') {
+                    return;
+                }
+            }
+        }
+
+        await copyTextSafe(fullPrompt);
+        setShareNotice('تم نسخ البرومبت والنتائج للحافظة تلقائياً. اختر منصة الذكاء الاصطناعي لفتحها ولصق النص مباشرة.');
+        setIsShareAiModalOpen(true);
     };
 
     const handleAiCopy = () => {
-        navigator.clipboard.writeText(aiResult).then(() => {
-            setAiCopySuccess(true);
-            setTimeout(() => setAiCopySuccess(false), 2000);
+        copyTextSafe(aiResult).then((ok) => {
+            if (ok) {
+                setAiCopySuccess(true);
+                setTimeout(() => setAiCopySuccess(false), 2000);
+            }
         });
     };
     
@@ -244,11 +321,21 @@ const WordAnalysisView: React.FC<WordAnalysisViewProps> = ({ simpleCleanData, in
         return (
             <div>
                 <div className="mb-4">
-                    <div className="flex justify-between items-end mb-2">
+                    <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
                         <label className="block text-sm font-semibold text-text-muted">تعليمات التحليل (Prompt):</label>
-                        <span className="text-xs text-text-subtle bg-surface-subtle px-2 py-1 rounded">
-                            البيانات الإحصائية والكلمة تضاف تلقائياً عند التحليل.
-                        </span>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setPromptInView(buildFullAiPrompt())}
+                                className="text-xs text-primary hover:underline font-medium flex items-center gap-1 cursor-pointer"
+                            >
+                                <QueueListIcon className="w-3.5 h-3.5" />
+                                <span>معاينة البرومبت والنتائج</span>
+                            </button>
+                            <span className="text-xs text-text-subtle bg-surface-subtle px-2 py-1 rounded">
+                                البيانات الإحصائية والكلمة تضاف تلقائياً.
+                            </span>
+                        </div>
                     </div>
                     <textarea 
                         id="custom-prompt-textarea"
@@ -260,14 +347,46 @@ const WordAnalysisView: React.FC<WordAnalysisViewProps> = ({ simpleCleanData, in
                         placeholder="اكتب التعليمات للذكاء الاصطناعي هنا..."
                     />
                 </div>
-                <button
-                    onClick={handleAiAnalysis}
-                    disabled={isAiProcessing}
-                    className="w-full py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 disabled:opacity-70 transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 mb-6"
-                >
-                    {isAiProcessing ? <SpinnerIcon className="w-6 h-6" /> : <SparklesIcon className="w-6 h-6" />}
-                    <span>{isAiProcessing ? 'جاري التحليل والاستنباط...' : 'تطبيق معنى المثاني'}</span>
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                    <button
+                        type="button"
+                        onClick={handleAiAnalysis}
+                        disabled={isAiProcessing}
+                        className="w-full py-3 px-4 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 disabled:opacity-70 transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        {isAiProcessing ? <SpinnerIcon className="w-5 h-5" /> : <SparklesIcon className="w-5 h-5" />}
+                        <span>{isAiProcessing ? 'جاري التحليل والاستنباط...' : 'تطبيق معنى المثاني'}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleShareToAi}
+                        className="w-full py-3 px-4 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-700 transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <ShareIcon className="w-5 h-5" />
+                        <span>مشاركة للذكاء الاصطناعي</span>
+                    </button>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-6 text-xs">
+                    <button
+                        type="button"
+                        onClick={handleCopyFullPrompt}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border-default bg-surface-subtle hover:bg-surface-hover text-text-secondary font-medium transition-colors cursor-pointer"
+                    >
+                        {promptCopySuccess ? <CheckIcon className="w-3.5 h-3.5 text-emerald-500" /> : <CopyIcon className="w-3.5 h-3.5" />}
+                        <span>{promptCopySuccess ? 'تم نسخ البرومبت مع النتائج!' : 'نسخ البرومبت مع النتائج كاملة'}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            copyTextSafe(buildFullAiPrompt());
+                            setShareNotice('تم نسخ البرومبت والنتائج للحافظة. اختر أي منصة أدناه لإرسالها وتحليلها مباشرة.');
+                            setIsShareAiModalOpen(true);
+                        }}
+                        className="text-primary hover:underline font-medium cursor-pointer"
+                    >
+                        فتح في ChatGPT / Gemini / Claude
+                    </button>
+                </div>
                 {(isAiProcessing || aiResult) && renderParsedAiResult()}
             </div>
         );
@@ -319,9 +438,94 @@ const WordAnalysisView: React.FC<WordAnalysisViewProps> = ({ simpleCleanData, in
         </div>
     );
 
+    const fullPromptText = results.length > 0 ? buildFullAiPrompt() : '';
+    const chatGptHref = fullPromptText.length > 0 && fullPromptText.length <= 3500
+        ? `https://chatgpt.com/?q=${encodeURIComponent(fullPromptText)}`
+        : 'https://chatgpt.com/';
+
     return (
         <div className="animate-fade-in w-full max-w-4xl mx-auto px-4 py-8">
             {promptInView && <PromptViewerModal prompt={promptInView} onClose={() => setPromptInView(null)} />}
+            {isShareAiModalOpen && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center animate-fade-in p-4" dir="rtl" onClick={() => setIsShareAiModalOpen(false)}>
+                    <div className="bg-surface rounded-2xl shadow-xl border border-border-default w-full max-w-md mx-auto overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="p-4 border-b border-border-default flex justify-between items-center bg-surface-subtle">
+                            <h2 className="text-lg font-bold text-text-primary flex items-center gap-2">
+                                <ShareIcon className="w-5 h-5 text-emerald-600" />
+                                <span>إرسال البرومبت والنتائج للذكاء الاصطناعي</span>
+                            </h2>
+                            <button type="button" onClick={() => setIsShareAiModalOpen(false)} className="p-1.5 rounded-full hover:bg-surface-hover text-text-muted cursor-pointer">
+                                <ClearIcon className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="p-5 space-y-4">
+                            {shareNotice && (
+                                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs sm:text-sm text-emerald-700 dark:text-emerald-300 leading-relaxed">
+                                    {shareNotice}
+                                </div>
+                            )}
+
+                            <div className="space-y-2.5">
+                                <a
+                                    href={chatGptHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => copyTextSafe(fullPromptText)}
+                                    className="w-full py-2.5 px-4 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-default flex items-center justify-between text-sm font-bold text-text-primary transition-colors"
+                                >
+                                    <span>إرسال إلى ChatGPT</span>
+                                    <span className="text-xs font-normal text-text-muted">
+                                        {fullPromptText.length <= 3500 ? 'تعبئة تلقائية + نسخ' : 'نسخ تلقائي للصق'}
+                                    </span>
+                                </a>
+
+                                <a
+                                    href="https://gemini.google.com/app"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => copyTextSafe(fullPromptText)}
+                                    className="w-full py-2.5 px-4 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-default flex items-center justify-between text-sm font-bold text-text-primary transition-colors"
+                                >
+                                    <span>إرسال إلى Google Gemini</span>
+                                    <span className="text-xs font-normal text-text-muted">نسخ تلقائي للصق</span>
+                                </a>
+
+                                <a
+                                    href="https://claude.ai/new"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => copyTextSafe(fullPromptText)}
+                                    className="w-full py-2.5 px-4 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-default flex items-center justify-between text-sm font-bold text-text-primary transition-colors"
+                                >
+                                    <span>إرسال إلى Claude</span>
+                                    <span className="text-xs font-normal text-text-muted">نسخ تلقائي للصق</span>
+                                </a>
+                            </div>
+
+                            <div className="pt-2 border-t border-border-subtle flex gap-2">
+                                <button
+                                    type="button"
+                                    onClick={handleCopyFullPrompt}
+                                    className="flex-1 py-2.5 px-4 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary-hover transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                                >
+                                    {promptCopySuccess ? <CheckIcon className="w-4 h-4" /> : <CopyIcon className="w-4 h-4" />}
+                                    <span>{promptCopySuccess ? 'تم النسخ!' : 'نسخ النص كاملاً'}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsShareAiModalOpen(false);
+                                        setPromptInView(fullPromptText);
+                                    }}
+                                    className="py-2.5 px-4 rounded-xl bg-surface-subtle border border-border-default text-text-secondary hover:bg-surface-hover text-sm font-semibold transition-colors cursor-pointer"
+                                >
+                                    معاينة
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
             <header className="mb-8 text-center">
                 <h1 className="text-3xl font-bold text-primary-text-strong flex items-center justify-center gap-3">
                     <ChartBarIcon className="w-10 h-10" />
@@ -341,11 +545,19 @@ const WordAnalysisView: React.FC<WordAnalysisViewProps> = ({ simpleCleanData, in
                             aria-label="اكتب كلمة للتحليل"
                             type="text"
                             value={input}
-                            onChange={(e) => setInput(e.target.value)}
+                            onChange={(e) => {
+                                setInput(e.target.value);
+                                if (validationError) setValidationError(null);
+                            }}
                             placeholder="اكتب كلمة هنا (مثل إبراهيم)، أو ابحث في القرآن واستخدم زر التحليل من النتائج"
                             className="w-full p-3 text-lg border border-border-default rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
                             disabled={isAnalyzing}
                         />
+                        {validationError && (
+                            <p className="text-sm text-red-600 dark:text-red-400 font-medium text-center">
+                                {validationError}
+                            </p>
+                        )}
                         <button
                             type="submit"
                             disabled={isAnalyzing || !input.trim()}

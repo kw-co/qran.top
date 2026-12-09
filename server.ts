@@ -57,43 +57,95 @@ async function startServer() {
 
   app.post('/api/ai/analyze', async (req, res) => {
     try {
-      const { word, customPrompt, dataString } = req.body;
+      const { word, customPrompt, dataString } = req.body ?? {};
+      if (!word && !customPrompt) {
+        return res.status(400).json({ error: 'يرجى تحديد الكلمة أو نص التحليل المطلوب.' });
+      }
+
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey) {
         return res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
       }
-      
-      const ai = new GoogleGenAI({ apiKey });
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
       const fullContent = `
-الكلمة المراد تحليلها: "${word}"
+الكلمة المراد تحليلها: "${word ?? ''}"
 
 تعليمات التحليل:
-${customPrompt}
+${customPrompt ?? ''}
 
 البيانات الإحصائية المستخرجة من القرآن (المثاني):
-${dataString}
+${dataString ?? ''}
       `;
+
+      const maxAttempts = 3;
+      let stream: AsyncIterable<any> | null = null;
+      let lastError: any = null;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          stream = await ai.models.generateContentStream({
+            model: 'gemini-4-hydrogen',
+            contents: fullContent,
+          });
+          break;
+        } catch (err: any) {
+          lastError = err;
+          const errMsg = String(err?.message || '');
+          const status = Number(err?.status || err?.code || 0);
+          const isZeroQuota = errMsg.includes('limit: 0');
+          const isRetryable = (status === 429 && !isZeroQuota) || status === 503 || status === 500;
+          if (!isRetryable || attempt === maxAttempts) {
+            throw err;
+          }
+          await new Promise(resolve => setTimeout(resolve, 600 * Math.pow(2, attempt - 1)));
+        }
+      }
+
+      if (!stream) {
+        throw lastError || new Error('Failed to start AI stream');
+      }
 
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       res.setHeader('Transfer-Encoding', 'chunked');
 
-      const response = await ai.models.generateContentStream({
-          model: 'gemini-3.1-pro-preview',
-          contents: fullContent,
-      });
-
-      for await (const chunk of response) {
-          if (chunk.text) {
-              res.write(chunk.text);
-          }
+      for await (const chunk of stream) {
+        if (chunk.text) {
+          res.write(chunk.text);
+        }
       }
       res.end();
     } catch (err: any) {
-      console.error("AI Error:", err);
+      console.error('AI Error:', err);
+      const errMsg = String(err?.message || '');
+      const rawStatus = Number(err?.status || err?.code || 0);
+
+      let httpStatus = 500;
+      let clientMessage = 'حدث خطأ أثناء الاتصال بالذكاء الاصطناعي.';
+
+      if (rawStatus === 429 || errMsg.includes('RESOURCE_EXHAUSTED')) {
+        httpStatus = 429;
+        clientMessage = 'خدمة التحليل المباشر مزدحمة مؤقتاً. يرجى المحاولة بعد قليل، أو استخدام زر "مشاركة للذكاء الاصطناعي" لإرسال البرومبت مع النتائج وتحليله مباشرة.';
+      } else if (rawStatus === 403 || rawStatus === 400 || errMsg.includes('PERMISSION_DENIED') || errMsg.includes('API_KEY_INVALID')) {
+        httpStatus = rawStatus === 403 ? 403 : 400;
+        clientMessage = 'تعذر إتمام التحليل المباشر عبر الخادم حالياً. يمكنك استخدام زر "مشاركة للذكاء الاصطناعي" لإرسال البرومبت مع النتائج وتحليله مباشرة.';
+      } else if (rawStatus === 404 || errMsg.includes('NOT_FOUND')) {
+        httpStatus = 404;
+        clientMessage = 'خدمة التحليل المباشر غير متاحة حالياً. يمكنك استخدام زر "مشاركة للذكاء الاصطناعي" لتحليل النتائج مباشرة.';
+      }
+
       if (!res.headersSent) {
-        res.status(500).json({ error: 'حدث خطأ أثناء الاتصال بالذكاء الاصطناعي.' });
+        res.status(httpStatus).json({ error: clientMessage });
       } else {
-        res.write('\n\n[Error occurred during streaming]');
+        res.write(`\n\n[${clientMessage}]`);
         res.end();
       }
     }

@@ -137,28 +137,23 @@ const AboutView: React.FC = () => {
                         <FeatureItem icon={<SpeakerWaveIcon className="w-6 h-6"/>} title="استماع صوتي متكامل" description="مشغل صوتي للاستماع لتلاوات خاشعة من نخبة من كبار القراء، مع التحكم بالتشغيل والتكرار والانتقال بين الآيات." />
                         <FeatureItem icon={<SearchIcon className="w-6 h-6"/>} title="محيط البحث والتحليل اللغوي" description="محرك بحث ذكي وسريع بالكلمات أو بالصوت، مع استكشاف جذور المفردات، وبصمة الفواتح المقطعة، ورحلة الرقم عبر المصحف." />
                         <FeatureItem icon={<BookmarkIcon className="w-6 h-6"/>} title="الدفتر والطباعة والتصدير لـ Word" description="احفظ الآيات، اقتطع النصوص بذكاء، دوّن الفوائد، وصدّر إلى مستندات وورد Word (.doc) أو اطبع بجداول منسقة موفرة للحبر." />
-                        <FeatureItem icon={<SparklesIcon className="w-6 h-6"/>} title="الذكاء الاصطناعي والتحليل المعجمي" description="استكشف الروابط اللغوية والتفسيرية العميقة بين الآيات المتشابهة بدعم مفتاح الذكاء الاصطناعي (Gemini API)." />
+                        <FeatureItem icon={<SparklesIcon className="w-6 h-6"/>} title="الذكاء الاصطناعي والتحليل المعجمي" description="استكشف الروابط اللغوية والتفسيرية العميقة مع إمكانية التحليل المباشر أو مشاركة البرومبت والنتائج مع منصات الذكاء الاصطناعي." />
                         <FeatureItem icon={<UsersIcon className="w-6 h-6"/>} title="الختمات الجماعية التفاعلية" description="أنشئ وشارك ختمات قرآنية مع الأهل والمجموعات عبر واتساب وتيليجرام مع حجز الأجزاء ومتابعة الإنجاز." />
                         <FeatureItem icon={<CogIcon className="w-6 h-6"/>} title="تخصيص كامل للواجهة والقراءة" description="اختر من بين خطوط قرآنية متعددة، وتحكم في الحجم والمظهر (فاتح/داكن) والتفاسير المعتمدة." />
                         <FeatureItem icon={<ShieldCheckIcon className="w-6 h-6"/>} title="الخصوصية والعمل بدون إنترنت (PWA)" description="تطبيق ويب تقدمي خفيف وسريع، يعمل دون جمع أي بيانات شخصية، ويدعم القراءة بدون اتصال بالإنترنت." />
                     </ul>
                 </section>
 
-                <section id="ai-api-key">
-                    <h2 className="text-2xl font-bold mb-4 text-text-primary border-r-4 border-primary pr-3">مفتاح الذكاء الاصطناعي (Gemini API)</h2>
+                <section id="ai-sharing">
+                    <h2 className="text-2xl font-bold mb-4 text-text-primary border-r-4 border-primary pr-3">التحليل ومشاركة البرومبت مع الذكاء الاصطناعي</h2>
                     <div className="bg-surface p-6 sm:p-8 rounded-3xl border border-border-default shadow-xs space-y-4">
                         <p className="text-text-secondary leading-relaxed">
-                            لتفعيل الميزات المتقدمة القائمة على الذكاء الاصطناعي مثل تحليل المعاني العميقة والربط بين الآيات المتشابهة، يمكنك استخدام مفتاح API مجاني خاص بك من Google AI Studio.
+                            يعمل التطبيق بشكل مجاني بالكامل دون أي اشتراكات أو خطط مدفوعة، ويتيح لك طريقتين للاستفادة من الذكاء الاصطناعي في تحليل المفردات والروابط القرآنية:
                         </p>
-                        <h3 className="text-lg font-bold text-text-primary pt-2">خطوات الحصول على المفتاح:</h3>
                         <ol className="list-decimal pr-6 text-text-secondary space-y-2 leading-relaxed">
-                            <li>افتح موقع <a href="https://aistudio.google.com/app/apikey" onClick={(e) => openExternalLink(e, "https://aistudio.google.com/app/apikey")} target="_blank" rel="noopener noreferrer" className="text-primary font-semibold hover:underline">Google AI Studio</a>.</li>
-                            <li>سجل دخولك بحساب Google وانقر على <strong>Create API key</strong>.</li>
-                            <li>انسخ المفتاح الظاهر والصقه داخل التطبيق في قسم <strong>الإعدادات &larr; الذكاء الاصطناعي</strong>.</li>
+                            <li><strong>التحليل المباشر داخل التطبيق:</strong> عبر زر <strong>تطبيق معنى المثاني</strong> في صفحة تحليل المفردة، أو زر التحليل المخصص داخل أدوات البحث.</li>
+                            <li><strong>المشاركة المباشرة لمنصات الذكاء الاصطناعي:</strong> عبر زر <strong>مشاركة للذكاء الاصطناعي</strong> لإرسال التعليمات (البرومبت) مع النتائج الإحصائية مباشرة إلى ChatGPT أو Gemini أو Claude أو تطبيقات جهازك.</li>
                         </ol>
-                        <div className="mt-4 p-4 bg-amber-500/10 border-r-4 border-amber-500 text-sm text-text-primary rounded-r-xl">
-                           <strong>تنويه للأمان والخصوصية:</strong> يتم حفظ المفتاح في التخزين المحلي لمتصفحك فقط ولا يتم إرساله أو مشاركته مع أي خادم خارجي.
-                        </div>
                     </div>
                 </section>
 

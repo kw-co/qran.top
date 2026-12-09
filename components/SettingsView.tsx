@@ -26,11 +26,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             const tabParam = params.get('tab');
             if (tabParam === 'reading' || tabParam === 'appearance' || tabParam === 'audio') {
                 setActiveTab(tabParam);
-            } else if (tabParam === 'tadabbur' || tabParam === 'export_format' || tabParam === 'storage' || tabParam === 'api_key') {
+            } else if (tabParam === 'tadabbur' || tabParam === 'export_format' || tabParam === 'storage') {
                 setActiveTab('data');
-                if (tabParam === 'tadabbur' || tabParam === 'export_format' || tabParam === 'storage') {
-                    setInitialDataSection(tabParam);
-                }
+                setInitialDataSection(tabParam);
             }
         }
     }, [window.location.hash]);
