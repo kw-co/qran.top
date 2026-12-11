@@ -2,6 +2,7 @@ import React, { useRef, useLayoutEffect, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ClearIcon } from './icons';
 import { getHizbQuarterLabel, findSajdahByAyah } from '../data/quranSymbolsData';
+import { UnifiedHizbIcon, UnifiedJuzIcon } from './QuranUnifiedBadges';
 
 export interface QuranSymbolPopoverProps {
     type: 'hizb' | 'sajdah';
@@ -109,7 +110,7 @@ export const QuranSymbolPopover: React.FC<QuranSymbolPopoverProps> = ({
                             ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' 
                             : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
                     }`}>
-                        {isHizb ? '۞' : '۩'}
+                        {isHizb ? <UnifiedHizbIcon className="w-4.5 h-4.5" /> : '۩'}
                     </span>
                     <div>
                         <h4 className="font-bold text-sm text-text-primary">
@@ -135,14 +136,20 @@ export const QuranSymbolPopover: React.FC<QuranSymbolPopoverProps> = ({
                     {/* Location badges */}
                     <div className="grid grid-cols-2 gap-1.5 text-center">
                         <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                            <span className="text-[10px] text-emerald-700 dark:text-emerald-300 block font-medium">الحزب القرآني</span>
-                            <span className="font-bold text-sm text-emerald-800 dark:text-emerald-200">
+                            <span className="text-[10px] text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center gap-1 font-medium">
+                                <UnifiedHizbIcon className="w-3 h-3" />
+                                <span>الحزب القرآني</span>
+                            </span>
+                            <span className="font-bold text-sm text-emerald-800 dark:text-emerald-200 block">
                                 {hizbNum ? `الحزب ${hizbNum}` : 'تقسيم الحزب'}
                             </span>
                         </div>
-                        <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
-                            <span className="text-[10px] text-text-muted block font-medium">الجزء</span>
-                            <span className="font-bold text-sm text-primary">
+                        <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                            <span className="text-[10px] text-amber-700 dark:text-amber-300 inline-flex items-center justify-center gap-1 font-medium">
+                                <UnifiedJuzIcon className="w-3 h-3" />
+                                <span>الجزء</span>
+                            </span>
+                            <span className="font-bold text-sm text-amber-800 dark:text-amber-200 block">
                                 {juzNumber ? `الجزء ${juzNumber}` : 'المصحف'}
                             </span>
                         </div>

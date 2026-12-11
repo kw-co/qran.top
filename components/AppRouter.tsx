@@ -14,6 +14,7 @@ const SavedView = lazyRetry(() => import('./SavedView'));
 const WordAnalysisView = lazyRetry(() => import('./WordAnalysisView'));
 const PrivacyPolicyView = lazyRetry(() => import('./PrivacyPolicyView'));
 const AboutView = lazyRetry(() => import('./AboutView'));
+const ManualView = lazyRetry(() => import('./ManualView'));
 const GroupKhatmahView = lazyRetry(() => import('./khatmiyah/GroupKhatmahView'));
 const ResearchView = lazyRetry(() => import('./ResearchView'));
 const QuranStructureView = lazyRetry(() => import('./QuranStructureView'));
@@ -317,6 +318,10 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
             title = '📚 الكتب الإلهية';
         } else if (route === 'settings') {
             title = '⚙️ الإعدادات';
+        } else if (route === 'manual') {
+            title = '📘 دليل الاستخدام والمزايا الخفية';
+        } else if (route === 'about') {
+            title = 'ℹ️ عن التطبيق';
         } else if (route === 'history') {
             title = '🕒 السجل';
         } else if (route === 'syllable-cluster' || route === 'affix-letters' || route === 'attached-letters') {
@@ -419,6 +424,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
             />;
         }
         if (pathParts[0] === 'about') return <AboutView />;
+        if (pathParts[0] === 'manual') return <ManualView />;
         if (pathParts[0] === 'alm') {
             const initialTab = queryParams.get('tab') as 'intersection' | 'lexicon' | 'pairing' | null;
             const surahParam = queryParams.get('surah');

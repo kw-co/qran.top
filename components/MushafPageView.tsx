@@ -8,8 +8,9 @@ import { injectMushafFontFaces, ensurePageFontLoaded, preloadAdjacentPageFonts }
 import { openQuranSymbolModal } from '../data/quranSymbolsData';
 import { CopyPageModal, PageAyahForCopy } from './CopyPageModal';
 import { CopyIcon } from './icons';
-import { normalizeArabicText } from '../utils/text';
-import { UnifiedJuzBadge, UnifiedPageBadge } from './QuranUnifiedBadges';
+import { normalizeArabicText, formatSurahNameForDisplay } from '../utils/text';
+import { UnifiedJuzBadge, UnifiedPageBadge, UnifiedAyahBadge, UnifiedSurahBadge } from './QuranUnifiedBadges';
+import { SurahHeaderBanner } from './SurahHeaderBanner';
 
 interface MushafPageViewProps {
   pageNumber: number;
@@ -179,6 +180,11 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
 
   const mainRef = useRef<HTMLElement>(null);
 
+  const hasCodeV1Glyphs = useMemo(
+    () => verses.some(v => v.words?.some(w => Boolean(w.code_v1))),
+    [verses]
+  );
+
   // Auto-fit all 15 lines edge-to-edge inside the Mushaf frame to maximize font size on mobile while preventing any overflow at 120% browser zoom
   const fitLinesToFrame = useCallback(() => {
     const mainEl = mainRef.current;
@@ -187,7 +193,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
     const availableWidth = mainEl.clientWidth - 2;
     if (availableWidth <= 0) return;
 
-    const useMadinahGlyphFont = fontStyle === 'mushaf' && isFontReady;
+    const useMadinahGlyphFont = fontStyle === 'mushaf' && isFontReady && hasCodeV1Glyphs;
     const basePx = useMadinahGlyphFont
       ? Math.min(38, Math.max(14, availableWidth * 0.056))
       : Math.min(30, Math.max(12, availableWidth * 0.044));
@@ -229,7 +235,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
         el.style.transform = `scaleX(${lineScale})`;
       }
     }
-  }, [fontStyle, isFontReady]);
+  }, [fontStyle, isFontReady, hasCodeV1Glyphs]);
 
   useLayoutEffect(() => {
     if (loading) return;
@@ -318,11 +324,15 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
   const firstVerse = verses[0];
   let surahName = '';
   let surahId = 1;
+  let surahAyahsCount = 0;
   let juzNumber = 1;
   if (firstVerse) {
     surahId = parseInt(firstVerse.verse_key.split(':')[0], 10) || 1;
     const surahInfo = QURAN_INDEX.find(s => s.number === surahId);
-    if (surahInfo) surahName = String(surahInfo.name).replace(/^(سُورَةُ|سورة|سوره)\s*/i, '').trim();
+    if (surahInfo) {
+      surahName = formatSurahNameForDisplay(surahInfo.name);
+      surahAyahsCount = surahInfo.numberOfAyahs;
+    }
     if (firstVerse.juz_number) juzNumber = firstVerse.juz_number;
   }
 
@@ -349,15 +359,38 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
 
   const renderSurahNameWithNumber = () =>
     showSurahName && surahName ? (
-      <span className="inline-flex items-center gap-1 font-bold text-text-primary">
-        <span>{surahName}</span>
-        <span className="text-xs font-mono font-bold text-text-secondary/90 tracking-tighter" title={`رقم السورة في المصحف: ${surahId}`}>
-          [{surahId}]
+      <span
+        className="inline-flex items-center flex-wrap gap-1.5 sm:gap-2.5 font-bold text-text-primary"
+        title={`سورة ${surahName} • ترتيبها: ${surahId} • آياتها: ${surahAyahsCount}`}
+      >
+        <span>سورة {surahName}</span>
+        <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-text-secondary">
+          <span className="text-text-muted">ترتيبها</span>
+          <UnifiedSurahBadge surahNumber={surahId} asSpan size="sm" />
+        </span>
+        <span
+          className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-text-secondary"
+          title={`عدد آيات السورة: ${surahAyahsCount} آية`}
+        >
+          <UnifiedAyahBadge ayahNumber={surahAyahsCount} asSpan size="sm" />
+          <span className="text-text-muted">آياتها</span>
         </span>
       </span>
     ) : (
       <span />
     );
+
+  const renderInlineChapterHeader = (sNum: number, keyVal: string | number) => {
+    const info = QURAN_INDEX.find(s => s.number === sNum);
+    return (
+      <SurahHeaderBanner
+        key={keyVal}
+        surahNumber={sNum}
+        surahName={info?.name}
+        compact
+      />
+    );
+  };
 
   return (
     <div
@@ -396,15 +429,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                const missingInfo = getMissingLineInfo(lineNum);
                if (missingInfo) {
                    if (missingInfo.type === 'chapter_header') {
-                       const sName = (QURAN_INDEX.find(s => s.number === missingInfo.surahNumber)?.name || '').replace(/^(سُورَةُ|سورة|سوره)\s*/i, '').trim();
-                       return (
-                           <div key={`missing-${lineNum}`} className="w-full text-center py-1.5 my-0.5">
-                               <h2 className="inline-flex items-center gap-1 font-quran-title text-xl sm:text-2xl text-primary font-bold">
-                                   <span>{sName}</span>
-                                   <span className="text-xs sm:text-sm font-mono font-bold text-text-secondary/90">[{missingInfo.surahNumber}]</span>
-                               </h2>
-                           </div>
-                       );
+                       return renderInlineChapterHeader(missingInfo.surahNumber, `missing-${lineNum}`);
                    }
                    if (missingInfo.type === 'bismillah') {
                        return (
@@ -424,15 +449,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                const type = lineItems[0].word.char_type_name;
                if (type === 'chapter_header') {
                   const sNum = parseInt(lineItems[0].verse.verse_key.split(':')[0], 10);
-                  const sName = (QURAN_INDEX.find(s => s.number === sNum)?.name || '').replace(/^(سُورَةُ|سورة|سوره)\s*/i, '').trim();
-                  return (
-                      <div key={lineNum} className="w-full text-center py-1.5 my-0.5">
-                          <h2 className="inline-flex items-center gap-1 font-quran-title text-xl sm:text-2xl text-primary font-bold">
-                              <span>{sName}</span>
-                              <span className="text-xs sm:text-sm font-mono font-bold text-text-secondary/90">[{sNum}]</span>
-                          </h2>
-                      </div>
-                  );
+                  return renderInlineChapterHeader(sNum, lineNum);
                }
                if (type === 'bismillah') {
                   return (
@@ -463,7 +480,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                }
             });
 
-            const useMadinahGlyphFont = fontStyle === 'mushaf' && isFontReady;
+            const useMadinahGlyphFont = fontStyle === 'mushaf' && isFontReady && hasCodeV1Glyphs;
             const lineFontClass = useMadinahGlyphFont ? '' : 'uthmani-font';
 
             return (
@@ -541,8 +558,8 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                       }}
                     >
                       {isEnd ? (
-                          useMadinahGlyphFont ? (
-                              <span className={wordFontClass}>{word.code_v1 || word.text_uthmani}</span>
+                          useMadinahGlyphFont && word.code_v1 ? (
+                              <span className={wordFontClass}>{word.code_v1}</span>
                           ) : (
                               <span className="mx-1 text-amber-600 text-[1.1em]">{`\u06DD${word.text_uthmani || verse.verse_number.toLocaleString('ar-EG')}`}</span>
                           )

@@ -113,7 +113,7 @@ export type Collections = Record<string, Collection>;
 
 // --- Type for new settings ---
 export type FontSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
-export type MushafType = 'madinah' | 'shamarly';
+export type MushafType = 'madinah';
 export type FontStyleType = 'imlai_1' | 'uthmani' | 'mushaf';
 export type MushafFrameStyle = 'classic' | 'minimal' | 'borderless' | 'ornate' | 'none';
 export type AyahHighlightDuration = '3s' | '5s' | 'permanent';

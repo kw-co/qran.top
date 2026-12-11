@@ -1,4 +1,5 @@
 import { prefetchPageVersesV4Silent } from '../services/quranApiV4';
+import { reportNetworkDegraded } from '../hooks/useNetworkStatus';
 
 export const MUSHAF_FONTS_VERSION = 'v1';
 export const TOTAL_PAGES = 604;
@@ -17,19 +18,31 @@ export const getFallbackFontUrls = (pageNum: number) => [
 
 export const getFontUrl = (pageNum: number) => getPrimaryFontUrl(pageNum);
 
-let isStyleInjected = false;
+const injectedStylePages = new Set<number>();
 const loadedFontFaces = new Set<number>();
 const inFlightFontPromises = new Map<number, Promise<boolean>>();
 
-export function injectMushafFontFaces() {
-    if (isStyleInjected) return;
+function getOrCreateMushafStyleEl(): HTMLStyleElement {
     const styleId = 'mushaf-fonts-style';
-    if (document.getElementById(styleId)) {
-        isStyleInjected = true;
-        return;
+    let style = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!style) {
+        style = document.createElement('style');
+        style.id = styleId;
+        document.head.appendChild(style);
     }
+    return style;
+}
+
+export function injectMushafFontFaces(targetPage?: number) {
+    if (typeof document === 'undefined') return;
+    const pagesToInject = targetPage
+        ? [targetPage - 1, targetPage, targetPage + 1].filter(p => p >= 1 && p <= TOTAL_PAGES)
+        : [1, 2];
+
     let css = '';
-    for (let i = 1; i <= TOTAL_PAGES; i++) {
+    for (const i of pagesToInject) {
+        if (injectedStylePages.has(i)) continue;
+        injectedStylePages.add(i);
         css += `
 @font-face {
   font-family: 'p${i}';
@@ -40,11 +53,10 @@ export function injectMushafFontFaces() {
 .font-p${i} { font-family: 'p${i}', 'QCF_P${String(i).padStart(3, '0')}', 'Amiri Quran', 'UthmanicHafs', serif; }
 `;
     }
-    const style = document.createElement('style');
-    style.id = styleId;
-    style.innerHTML = css;
-    document.head.appendChild(style);
-    isStyleInjected = true;
+
+    if (!css) return;
+    const style = getOrCreateMushafStyleEl();
+    style.appendChild(document.createTextNode(css));
 }
 
 /**
@@ -105,6 +117,7 @@ export async function cacheSingleMushafPageFont(pageNum: number, registerInDocum
                                 if (cache) {
                                     await cache.put(urls[0], res.clone());
                                 }
+                                reportNetworkDegraded(false);
                                 fontResponse = res;
                                 break;
                             }
@@ -113,11 +126,15 @@ export async function cacheSingleMushafPageFont(pageNum: number, registerInDocum
                         // Try next fallback mirror
                     }
                 }
+                if (!fontResponse && typeof navigator !== 'undefined' && navigator.onLine) {
+                    reportNetworkDegraded(true);
+                }
             }
 
             if (!fontResponse) return false;
 
             if (registerInDocument && typeof FontFace !== 'undefined' && 'fonts' in document) {
+                injectMushafFontFaces(pageNum);
                 const buffer = await fontResponse.clone().arrayBuffer();
                 if (buffer.byteLength > 100) {
                     const fontFace = new FontFace(`p${pageNum}`, buffer);
@@ -145,12 +162,14 @@ export async function cacheSingleMushafPageFont(pageNum: number, registerInDocum
  * Ensures a specific page font is loaded into browser memory from CacheStorage or network before rendering.
  */
 export async function ensurePageFontLoaded(pageNum: number): Promise<boolean> {
-    injectMushafFontFaces();
+    injectMushafFontFaces(pageNum);
     if (loadedFontFaces.has(pageNum)) return true;
 
     const loadedFromCacheOrNet = await cacheSingleMushafPageFont(pageNum, true);
     if (loadedFromCacheOrNet) return true;
 
+    // If CacheStorage + direct fetch failed, don't hang on CSS font loading
+    if (typeof caches !== 'undefined') return false;
     if (!('fonts' in document)) return false;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
 
@@ -212,6 +231,13 @@ export function startSilentTrickleDownloadMushaf(
     const runStep = async () => {
         if (cancelled) return;
 
+        // Respect Data Saver mode on mobile networks
+        const netConn = typeof navigator !== 'undefined' ? (navigator as any).connection : null;
+        if (netConn?.saveData) {
+            isTrickleRunning = false;
+            return;
+        }
+
         // If already marked complete, verify quickly and exit
         try {
             if (localStorage.getItem(TRICKLE_COMPLETE_KEY) === 'true') {
@@ -230,6 +256,20 @@ export function startSilentTrickleDownloadMushaf(
             return;
         }
 
+        // Guard low-storage devices via StorageManager API before background caching
+        try {
+            if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+                const { quota, usage } = await navigator.storage.estimate();
+                if (typeof quota === 'number' && typeof usage === 'number' && quota > 0) {
+                    const remainingBytes = quota - usage;
+                    if (remainingBytes < 35 * 1024 * 1024 || usage / quota > 0.9) {
+                        isTrickleRunning = false;
+                        return;
+                    }
+                }
+            }
+        } catch {}
+
         let cursor = 1;
         try {
             const savedCursor = parseInt(localStorage.getItem(TRICKLE_CURSOR_KEY) || '1', 10);
@@ -244,14 +284,30 @@ export function startSilentTrickleDownloadMushaf(
             batchPages.push(cursor + i);
         }
 
-        await Promise.allSettled(
+        const results = await Promise.all(
             batchPages.map(async (p) => {
-                await cacheSingleMushafPageFont(p, false);
-                await prefetchPageVersesV4Silent(p);
+                const fontOk = await cacheSingleMushafPageFont(p, false);
+                const v4Ok = await prefetchPageVersesV4Silent(p);
+                return fontOk && v4Ok;
             })
         );
 
-        const nextCursor = cursor + BATCH_SIZE;
+        let advancedCount = 0;
+        for (const ok of results) {
+            if (ok) {
+                advancedCount++;
+            } else {
+                break;
+            }
+        }
+
+        if (advancedCount === 0) {
+            // Connection dropped or unstable; pause quietly without skipping pages
+            scheduleIdle(runStep, 12000);
+            return;
+        }
+
+        const nextCursor = cursor + advancedCount;
         if (nextCursor > TOTAL_PAGES) {
             try {
                 localStorage.setItem(TRICKLE_CURSOR_KEY, '1');

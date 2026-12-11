@@ -3,6 +3,7 @@ import { MenuIcon, LogoIcon } from './icons';
 import SearchForm from './SearchForm';
 import ThemeToggleButton from './ThemeToggleButton';
 import { useSettingsContext } from '../contexts/SettingsContext';
+import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import type { Ayah, SurahData } from '../types';
 
 interface HeaderProps {
@@ -21,6 +22,7 @@ interface HeaderProps {
 const Logo: React.FC = () => {
     const [adminClickCount, setAdminClickCount] = useState(0);
     const lastTapRef = React.useRef<number>(0);
+    const { isOnline, isOfflineOrWeak } = useNetworkStatus();
 
     const triggerForceReload = () => {
         const win = window as any;
@@ -61,15 +63,37 @@ const Logo: React.FC = () => {
         triggerForceReload();
     };
 
+    const logoTitle = !isOnline
+        ? 'لا يوجد اتصال بالإنترنت — انقر للرئيسية أو مرتين للتحديث'
+        : isOfflineOrWeak
+            ? 'اتصال الإنترنت ضعيف — انقر للرئيسية أو مرتين للتحديث'
+            : 'انقر للرئيسية - انقر مرتين لتحديث التطبيق لأحدث إصدار';
+
     return (
         <div 
             onClick={handleLogoClick} 
             onDoubleClick={handleDoubleClick}
             dir="ltr" 
             className="flex items-center gap-1.5 sm:gap-2 cursor-pointer select-none pl-0.5 sm:pl-1 active:scale-95 transition-transform" 
-            title="انقر للرئيسية - انقر مرتين لتحديث التطبيق لأحدث إصدار"
+            title={logoTitle}
         >
-            <LogoIcon className="w-7 h-7 text-primary flex-shrink-0" />
+            <span className="relative inline-flex items-center justify-center flex-shrink-0">
+                <LogoIcon
+                    className={`w-7 h-7 flex-shrink-0 transition-colors duration-300 ${
+                        isOfflineOrWeak ? 'text-red-600 dark:text-red-500' : 'text-primary'
+                    }`}
+                />
+                {isOfflineOrWeak && (
+                    <span
+                        className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-red-600 text-white border-[1.5px] border-surface flex items-center justify-center shadow-xs pointer-events-none"
+                        aria-label={!isOnline ? 'غير متصل بالإنترنت' : 'اتصال إنترنت ضعيف'}
+                    >
+                        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="w-2 h-2">
+                            <path d="M3 3l6 6M9 3l-6 6" />
+                        </svg>
+                    </span>
+                )}
+            </span>
             <span className="hidden md:inline text-lg sm:text-xl font-bold text-text-primary tracking-tighter whitespace-nowrap">
                 الباحث
             </span>

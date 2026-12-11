@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import type { Ayah, SurahData, QuranEdition, FontSize, FontStyleType, JummalMethod, NumericSearchMode } from '../types';
-import { SparklesIcon, BookmarkIcon, CopyIcon, CheckIcon, PlayIcon, SpinnerIcon, SpeakerWaveIcon, PaperIcon, AncientManuscriptIcon } from './icons';
+import { SparklesIcon, BookmarkIcon, CopyIcon, CheckIcon, PlayIcon, SpinnerIcon, SpeakerWaveIcon, AncientManuscriptIcon } from './icons';
 import { normalizeArabicText } from '../utils/text';
 import * as textUtils from '../utils/text';
 import { getQuranTextStyle } from '../utils/font';
@@ -23,7 +23,7 @@ import {
 } from '../utils/jummalEngine';
 import { findSajdahByAyah, openQuranSymbolModal } from '../data/quranSymbolsData';
 import { getDigitSumBreakdown } from '../utils/digitSum';
-import { UnifiedPageBadge, UnifiedJuzBadge, UnifiedHizbBadge } from './QuranUnifiedBadges';
+import { UnifiedPageBadge, UnifiedJuzBadge, UnifiedHizbBadge, UnifiedAyahBadge } from './QuranUnifiedBadges';
 
 interface SearchResultItemProps {
   ayah: Ayah;
@@ -575,7 +575,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
         <li
             ref={itemRef}
             id={`search-result-ayah-${displayAyah.number}`}
-            className={`p-3 sm:p-4 rounded-xl shadow-sm transition-all duration-300 hover:shadow-lg w-full max-w-full overflow-hidden break-words ${
+            className={`cv-auto-item p-3 sm:p-4 rounded-xl shadow-sm transition-all duration-300 hover:shadow-lg w-full max-w-full overflow-hidden break-words ${
                 isCurrentlyPlaying 
                     ? 'bg-amber-100/90 dark:bg-amber-950/40 ring-2 ring-primary dark:ring-primary shadow-md scale-[1.008]' 
                     : 'bg-surface-subtle'
@@ -585,40 +585,20 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                 {/* Right Side: Surah Name + Ayah Number Medallion (and optional Muqattaat/Sajdah/DigitSum below) */}
                 <div className="flex flex-col items-start gap-1.5 min-w-0">
                     {(() => {
-                        const cleanSurahName = (displayAyah.surah?.name || '').replace(/^(سُورَةُ|سورة)\s*/, '');
+                        const cleanSurahName = textUtils.formatSurahNameForDisplay(displayAyah.surah?.name || '');
                         return (
                             <a
                                 href={`#/surah/${displayAyah.surah?.number}?ayah=${displayAyah.numberInSurah}`}
-                                className="inline-flex items-center gap-1.5 text-primary-text font-bold cursor-pointer rounded-md p-1 -m-1 hover:bg-surface-hover transition-colors group"
-                                aria-label={`الانتقال إلى ${cleanSurahName} الآية ${displayAyah.numberInSurah}`}
+                                className="inline-flex items-center gap-2 text-primary-text font-bold cursor-pointer rounded-md p-1 -m-1 hover:bg-surface-hover transition-colors group"
+                                aria-label={`الانتقال إلى سورة ${cleanSurahName} الآية ${displayAyah.numberInSurah}`}
                             >
-                                <span className="font-quran-title text-base sm:text-lg whitespace-nowrap">{cleanSurahName}</span>
-                                <span 
-                                    className="inline-flex items-center justify-center relative w-7 h-7 sm:w-7.5 sm:h-7.5 select-none text-primary align-middle group-hover:scale-110 transition-transform flex-shrink-0"
+                                <span className="font-quran-title text-base sm:text-lg whitespace-nowrap">سورة {cleanSurahName}</span>
+                                <UnifiedAyahBadge
+                                    ayahNumber={displayAyah.numberInSurah}
+                                    asSpan
+                                    size="sm"
                                     title={`الآية ${displayAyah.numberInSurah}`}
-                                >
-                                    <svg 
-                                        viewBox="0 0 40 40" 
-                                        className="absolute inset-0 w-full h-full stroke-current fill-none pointer-events-none overflow-visible"
-                                        aria-hidden="true"
-                                    >
-                                        <circle cx="20" cy="20" r="14.2" strokeWidth="1.2" />
-                                        <circle cx="20" cy="20" r="11.8" strokeWidth="0.8" strokeOpacity="0.7" />
-                                        <path d="M16.5 6 C17 3.2 18.5 1.2 20 1.2 C21.5 1.2 23 3.2 23.5 6 Z" fill="currentColor" strokeWidth="0.4" />
-                                        <circle cx="20" cy="1" r="1" fill="currentColor" />
-                                        <circle cx="16.5" cy="4.8" r="0.7" fill="currentColor" />
-                                        <circle cx="23.5" cy="4.8" r="0.7" fill="currentColor" />
-                                        <path d="M16.5 34 C17 36.8 18.5 38.8 20 38.8 C21.5 38.8 23 36.8 23.5 34 Z" fill="currentColor" strokeWidth="0.4" />
-                                        <circle cx="20" cy="39" r="1" fill="currentColor" />
-                                        <circle cx="16.5" cy="35.2" r="0.7" fill="currentColor" />
-                                        <circle cx="23.5" cy="35.2" r="0.7" fill="currentColor" />
-                                        <circle cx="4.5" cy="20" r="0.85" fill="currentColor" />
-                                        <circle cx="35.5" cy="20" r="0.85" fill="currentColor" />
-                                    </svg>
-                                    <span className={`font-bold z-10 font-mono text-text-primary ${displayAyah.numberInSurah > 99 ? 'text-[10px]' : 'text-xs'}`}>
-                                        {displayAyah.numberInSurah}
-                                    </span>
-                                </span>
+                                />
                             </a>
                         );
                     })()}

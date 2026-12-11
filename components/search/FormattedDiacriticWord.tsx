@@ -16,11 +16,8 @@ interface FormattedDiacriticWordProps {
 
 /**
  * FormattedDiacriticWord:
- * Renders an Arabic word with high typographic contrast.
- * The base letters are rendered distinctly in Amiri/Scheherazade font,
- * while harakat (fatha, damma, kasra, shadda, sukun, tanween) are colored
- * with a subtle, warm amber/emerald tint or pure high-contrast tone when selected,
- * making distinctions like (عَلِمَ / عَلَّمَ / عَلَمَ / عِلْمَ) immediately legible at a glance.
+ * Renders an Arabic word with high typographic contrast in the distinct UI font (Tajawal),
+ * keeping search tools visually distinct from the Uthmani Mushaf script.
  */
 export const FormattedDiacriticWord: React.FC<FormattedDiacriticWordProps> = ({
     word,
@@ -37,7 +34,7 @@ export const FormattedDiacriticWord: React.FC<FormattedDiacriticWordProps> = ({
                 isActive ? 'text-white' : 'text-text-primary'
             } ${className}`}
             style={{
-                fontFamily: "'Amiri', 'Scheherazade New', 'Amiri Quran', serif",
+                fontFamily: "'Tajawal', system-ui, -apple-system, sans-serif",
             }}
             dir="rtl"
         >

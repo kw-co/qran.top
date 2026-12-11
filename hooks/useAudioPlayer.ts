@@ -2,8 +2,24 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { Ayah, QuranEdition, SurahData } from '../types';
 import { getAudioUrl, getBismillahAudioUrl, getFallbackAudioUrls, getSurahAudioUrl, getGlobalAyahNumber, getSurahAndAyahFromGlobalNumber } from '../utils/audio';
 import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION, DEFAULT_SECONDARY_AUDIO_EDITION } from '../data/audioEditions';
-import { getSurahAyahTimings } from '../data/surahTimings';
 import { QURAN_INDEX } from '../quranIndex';
+
+type GetSurahAyahTimingsFn = typeof import('../data/surahTimings').getSurahAyahTimings;
+let cachedGetSurahAyahTimings: GetSurahAyahTimingsFn | null = null;
+let surahTimingsPromise: Promise<GetSurahAyahTimingsFn> | null = null;
+
+const loadSurahAyahTimings = (): Promise<GetSurahAyahTimingsFn> => {
+    if (cachedGetSurahAyahTimings) {
+        return Promise.resolve(cachedGetSurahAyahTimings);
+    }
+    if (!surahTimingsPromise) {
+        surahTimingsPromise = import('../data/surahTimings').then(mod => {
+            cachedGetSurahAyahTimings = mod.getSurahAyahTimings;
+            return mod.getSurahAyahTimings;
+        });
+    }
+    return surahTimingsPromise;
+};
 
 export interface PlaybackOptions {
     isExplicitPlaylist?: boolean;
@@ -98,134 +114,147 @@ export const useAudioPlayer = (
 
         // Full-Surah single-file mode (e.g., MP3Quran reciters like Sheikh Muhammad Al-Faqih)
         if (effectiveEdition.playbackScope === 'surah') {
-            let targetSurahNumber: number | null = null;
-            let targetAyahInSurah: number | null = null;
+            const startSurahPlaybackWithTimings = (getSurahAyahTimingsFn: GetSurahAyahTimingsFn) => {
+                let targetSurahNumber: number | null = null;
+                let targetAyahInSurah: number | null = null;
 
-            if (pathParts[0] === 'surah' && pathParts[1]) {
-                const parsed = parseInt(pathParts[1], 10);
-                if (!isNaN(parsed) && parsed >= 1 && parsed <= 114) {
-                    targetSurahNumber = parsed;
-                }
-            }
-
-            if (ayahsForPlaylist && ayahsForPlaylist.length > 0) {
-                const refAyah = ayahsForPlaylist[startIndex] || ayahsForPlaylist[0];
-                if (!targetSurahNumber) {
-                    if (refAyah?.surah?.number) {
-                        targetSurahNumber = refAyah.surah.number;
-                    } else if (refAyah?.number) {
-                        targetSurahNumber = getSurahAndAyahFromGlobalNumber(refAyah.number).surahNumber;
+                if (pathParts[0] === 'surah' && pathParts[1]) {
+                    const parsed = parseInt(pathParts[1], 10);
+                    if (!isNaN(parsed) && parsed >= 1 && parsed <= 114) {
+                        targetSurahNumber = parsed;
                     }
                 }
-                if (refAyah?.numberInSurah) {
-                    targetAyahInSurah = refAyah.numberInSurah;
-                }
-            } else if (startIndex > 0) {
-                targetAyahInSurah = startIndex + 1;
-            }
 
-            if (!targetSurahNumber && pathParts[0] === 'page' && pathParts[1]) {
-                const pageNum = parseInt(pathParts[1], 10);
-                const uthmaniData = allQuranData?.['quran-uthmani-quran-academy'] || allQuranData?.['quran-uthmani'] || allQuranData?.['quran-simple-clean'];
-                if (uthmaniData && !isNaN(pageNum)) {
-                    const allOnPage = uthmaniData.flatMap(s =>
-                        s.ayahs
-                            .filter(a => a.page === pageNum)
-                            .map(a => ({ surahNum: s.number, ayah: a }))
-                    );
-                    const picked = allOnPage[startIndex] || allOnPage[0];
-                    if (picked) {
-                        targetSurahNumber = picked.surahNum;
-                        targetAyahInSurah = picked.ayah.numberInSurah;
-                    }
-                }
-            }
-
-            if (!targetSurahNumber) {
-                targetSurahNumber = 1;
-            }
-
-            const startSurahIdx = Math.max(0, QURAN_INDEX.findIndex(s => s.number === targetSurahNumber));
-            const surahPlaylist: Ayah[] = [];
-            let initialTrackIndex = 0;
-
-            for (const s of QURAN_INDEX.slice(startSurahIdx)) {
-                const audioUrl = getSurahAudioUrl(s.number, effectiveEdition);
-                if (!audioUrl) continue;
-                const surahMeta = {
-                    number: s.number,
-                    name: s.name,
-                    englishName: s.englishName,
-                    englishNameTranslation: s.englishNameTranslation,
-                    revelationType: s.revelationType,
-                    numberOfAyahs: s.numberOfAyahs,
-                };
-                const timings = getSurahAyahTimings(effectiveEdition.identifier, s.number);
-
-                if (timings && timings.length > 0) {
-                    const qSurahData = (allQuranData?.['quran-uthmani-quran-academy'] || allQuranData?.['quran-simple-clean'])?.find(qs => qs.number === s.number);
-                    for (const seg of timings) {
-                        const globalNum = seg.ayah > 0 ? getGlobalAyahNumber(s.number, seg.ayah) : 0;
-                        const textVal = seg.ayah === 0
-                            ? 'البسملة'
-                            : (qSurahData?.ayahs.find(a => a.numberInSurah === seg.ayah)?.text || `الآية ${seg.ayah}`);
-                        if (
-                            s.number === targetSurahNumber &&
-                            targetAyahInSurah !== null &&
-                            seg.ayah === targetAyahInSurah
-                        ) {
-                            initialTrackIndex = surahPlaylist.length;
+                if (ayahsForPlaylist && ayahsForPlaylist.length > 0) {
+                    const refAyah = ayahsForPlaylist[startIndex] || ayahsForPlaylist[0];
+                    if (!targetSurahNumber) {
+                        if (refAyah?.surah?.number) {
+                            targetSurahNumber = refAyah.surah.number;
+                        } else if (refAyah?.number) {
+                            targetSurahNumber = getSurahAndAyahFromGlobalNumber(refAyah.number).surahNumber;
                         }
-                        const segmentAyah: Ayah = {
-                            number: globalNum,
-                            numberInSurah: seg.ayah,
-                            text: textVal,
-                            audio: audioUrl,
-                            startMs: seg.startMs,
-                            endMs: seg.endMs,
+                    }
+                    if (refAyah?.numberInSurah) {
+                        targetAyahInSurah = refAyah.numberInSurah;
+                    }
+                } else if (startIndex > 0) {
+                    targetAyahInSurah = startIndex + 1;
+                }
+
+                if (!targetSurahNumber && pathParts[0] === 'page' && pathParts[1]) {
+                    const pageNum = parseInt(pathParts[1], 10);
+                    const uthmaniData = allQuranData?.['quran-uthmani-quran-academy'] || allQuranData?.['quran-uthmani'] || allQuranData?.['quran-simple-clean'];
+                    if (uthmaniData && !isNaN(pageNum)) {
+                        const allOnPage = uthmaniData.flatMap(s =>
+                            s.ayahs
+                                .filter(a => a.page === pageNum)
+                                .map(a => ({ surahNum: s.number, ayah: a }))
+                        );
+                        const picked = allOnPage[startIndex] || allOnPage[0];
+                        if (picked) {
+                            targetSurahNumber = picked.surahNum;
+                            targetAyahInSurah = picked.ayah.numberInSurah;
+                        }
+                    }
+                }
+
+                if (!targetSurahNumber) {
+                    targetSurahNumber = 1;
+                }
+
+                const startSurahIdx = Math.max(0, QURAN_INDEX.findIndex(s => s.number === targetSurahNumber));
+                const surahPlaylist: Ayah[] = [];
+                let initialTrackIndex = 0;
+
+                for (const s of QURAN_INDEX.slice(startSurahIdx)) {
+                    const audioUrl = getSurahAudioUrl(s.number, effectiveEdition!);
+                    if (!audioUrl) continue;
+                    const surahMeta = {
+                        number: s.number,
+                        name: s.name,
+                        englishName: s.englishName,
+                        englishNameTranslation: s.englishNameTranslation,
+                        revelationType: s.revelationType,
+                        numberOfAyahs: s.numberOfAyahs,
+                    };
+                    const timings = getSurahAyahTimingsFn(effectiveEdition!.identifier, s.number);
+
+                    if (timings && timings.length > 0) {
+                        const qSurahData = (allQuranData?.['quran-uthmani-quran-academy'] || allQuranData?.['quran-simple-clean'])?.find(qs => qs.number === s.number);
+                        for (const seg of timings) {
+                            const globalNum = seg.ayah > 0 ? getGlobalAyahNumber(s.number, seg.ayah) : 0;
+                            const textVal = seg.ayah === 0
+                                ? 'البسملة'
+                                : (qSurahData?.ayahs.find(a => a.numberInSurah === seg.ayah)?.text || `الآية ${seg.ayah}`);
+                            if (
+                                s.number === targetSurahNumber &&
+                                targetAyahInSurah !== null &&
+                                seg.ayah === targetAyahInSurah
+                            ) {
+                                initialTrackIndex = surahPlaylist.length;
+                            }
+                            const segmentAyah: Ayah = {
+                                number: globalNum,
+                                numberInSurah: seg.ayah,
+                                text: textVal,
+                                audio: audioUrl,
+                                startMs: seg.startMs,
+                                endMs: seg.endMs,
+                                surah: surahMeta,
+                            };
+                            segmentAyah.audioSecondary = getFallbackAudioUrls(segmentAyah, effectiveEdition!, audioUrl);
+                            surahPlaylist.push(segmentAyah);
+                        }
+                    } else {
+                        const untimedFallbackRef: Ayah = {
+                            number: getGlobalAyahNumber(s.number, 1),
+                            numberInSurah: 1,
                             surah: surahMeta,
                         };
-                        segmentAyah.audioSecondary = getFallbackAudioUrls(segmentAyah, effectiveEdition, audioUrl);
-                        surahPlaylist.push(segmentAyah);
+                        surahPlaylist.push({
+                            number: 0,
+                            numberInSurah: 0,
+                            text: 'تلاوة السورة كاملة',
+                            audio: audioUrl,
+                            audioSecondary: getFallbackAudioUrls(untimedFallbackRef, effectiveEdition!, audioUrl),
+                            surah: surahMeta,
+                        });
                     }
-                } else {
-                    const untimedFallbackRef: Ayah = {
-                        number: getGlobalAyahNumber(s.number, 1),
-                        numberInSurah: 1,
-                        surah: surahMeta,
-                    };
-                    surahPlaylist.push({
-                        number: 0,
-                        numberInSurah: 0,
-                        text: 'تلاوة السورة كاملة',
-                        audio: audioUrl,
-                        audioSecondary: getFallbackAudioUrls(untimedFallbackRef, effectiveEdition, audioUrl),
-                        surah: surahMeta,
-                    });
                 }
-            }
 
-            if (surahPlaylist.length > 0) {
-                const targetSurahMeta = QURAN_INDEX.find(s => s.number === targetSurahNumber);
-                const hasTimingsForTarget = Boolean(getSurahAyahTimings(effectiveEdition.identifier, targetSurahNumber)?.length);
-                if (typeof window !== 'undefined' && !hasTimingsForTarget && startIndex > 0 && targetSurahMeta) {
-                    window.dispatchEvent(new CustomEvent('app-toast', {
-                        detail: {
-                            message: `تشغيل ${targetSurahMeta.name} كاملة بصوت ${effectiveEdition.name}`,
-                            type: 'info',
-                        }
-                    }));
+                if (surahPlaylist.length > 0) {
+                    const targetSurahMeta = QURAN_INDEX.find(s => s.number === targetSurahNumber);
+                    const hasTimingsForTarget = Boolean(getSurahAyahTimingsFn(effectiveEdition!.identifier, targetSurahNumber)?.length);
+                    if (typeof window !== 'undefined' && !hasTimingsForTarget && startIndex > 0 && targetSurahMeta) {
+                        window.dispatchEvent(new CustomEvent('app-toast', {
+                            detail: {
+                                message: `تشغيل ${targetSurahMeta.name} كاملة بصوت ${effectiveEdition!.name}`,
+                                type: 'info',
+                            }
+                        }));
+                    }
+                    setPlaybackInfo({
+                        playlist: surahPlaylist,
+                        currentIndex: initialTrackIndex,
+                        isPlaying: true,
+                        activeEditionIdentifier: effectiveEdition!.identifier,
+                        playbackScope: 'surah',
+                        isExplicitPlaylist: false,
+                    });
+                } else {
+                    setPlaybackInfo(null);
                 }
-                setPlaybackInfo({
-                    playlist: surahPlaylist,
-                    currentIndex: initialTrackIndex,
-                    isPlaying: true,
-                    activeEditionIdentifier: effectiveEdition.identifier,
-                    playbackScope: 'surah',
-                    isExplicitPlaylist: false,
-                });
+            };
+
+            if (cachedGetSurahAyahTimings) {
+                startSurahPlaybackWithTimings(cachedGetSurahAyahTimings);
             } else {
-                setPlaybackInfo(null);
+                loadSurahAyahTimings()
+                    .then(startSurahPlaybackWithTimings)
+                    .catch(err => {
+                        console.warn('[AudioPlayer] Failed to load surah timings chunk:', err);
+                        startSurahPlaybackWithTimings(() => null);
+                    });
             }
             return;
         }
@@ -491,6 +520,7 @@ export const useAudioPlayer = (
     }, [playbackInfo]);
 
     const handleFallbackToSecondaryReciter = useCallback((): boolean => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
         const current = playbackInfoRef.current;
         if (!current || current.playlist.length === 0) return false;
         if (current.activeEditionIdentifier === DEFAULT_SECONDARY_AUDIO_EDITION) return false;

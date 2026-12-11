@@ -3,9 +3,6 @@ import type { SurahReference } from '../types';
 import SurahListItem from './SurahListItem';
 import {
   BookOpenIcon,
-  QueueListIcon,
-  JuzOneIcon,
-  PaperIcon,
   ClearIcon,
   SearchIcon,
   CopyIcon,
@@ -15,7 +12,7 @@ import {
 } from './icons';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { normalizeArabicText, formatSurahNameForDisplay, normalizeDigits } from '../utils/text';
-import { ALL_604_PAGES_METADATA, PageMetadata } from '../data/madinahPagesData';
+import { ALL_604_PAGES_METADATA } from '../data/madinahPagesData';
 import { 
   ALL_15_SAJDAHS, 
   SAJDAH_DUAA, 
@@ -30,6 +27,8 @@ import {
   UnifiedPageIcon,
   UnifiedJuzIcon,
   UnifiedHizbIcon,
+  UnifiedAyahIcon,
+  UnifiedIconsLegend,
 } from './QuranUnifiedBadges';
 
 interface HomeViewProps {
@@ -278,6 +277,8 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
         </div>
       </div>
 
+      <UnifiedIconsLegend />
+
       {/* TAB 1: السور (Surahs) */}
       {activeTab === 'surahs' && (
         <div className="animate-fade-in">
@@ -446,7 +447,7 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
           <div className="grid gap-3 sm:gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
             {juzList.map(juz => {
               const nameInfo = JUZ_NAMES[juz.number] || { title: `الجزء ${juz.number}`, commonName: `الجزء ${juz.number}`, summary: '' };
-              const pageRange = JUZ_PAGE_RANGES[juz.number] || { madinahStart: 1, madinahEnd: 21, shamarlyStart: 1, shamarlyEnd: 18, surahs: [] };
+              const pageRange = JUZ_PAGE_RANGES[juz.number] || { madinahStart: 1, madinahEnd: 21, surahs: [] };
               const sajdahsInJuz = ALL_15_SAJDAHS.filter(s => s.juz === juz.number);
 
               return (
@@ -466,8 +467,10 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                             {nameInfo.commonName}
                           </span>
                         </div>
-                        <span className="text-xs text-text-muted mt-1 block">
-                          الصفحات: ص {pageRange.madinahStart} إلى ص {pageRange.madinahEnd} (مصحف المدينة)
+                        <span className="inline-flex items-center gap-1.5 text-xs text-text-muted mt-1" title={`صفحات الجزء في مصحف المدينة: ${pageRange.madinahStart} إلى ${pageRange.madinahEnd}`}>
+                          <UnifiedPageIcon className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                          <span className="font-mono font-semibold text-text-secondary">{pageRange.madinahStart}–{pageRange.madinahEnd}</span>
+                          <span>(مصحف المدينة)</span>
                         </span>
                       </div>
                       <UnifiedJuzBadge juzNumber={juz.number} asSpan size="lg" />
@@ -550,8 +553,12 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                       <span>الجزء {belongingJuz}</span>
                     </div>
 
-                    <span className="text-xs text-text-secondary font-medium block">
-                      يبدأ من سورة {formatSurahNameForDisplay(hizb.startSurahName)} (آية {hizb.startAyah})
+                    <span className="text-xs text-text-secondary font-medium flex items-center gap-1.5 flex-wrap">
+                      <span>يبدأ من سورة {formatSurahNameForDisplay(hizb.startSurahName)}</span>
+                      <span className="inline-flex items-center gap-0.5 text-text-muted font-mono" title={`الآية ${hizb.startAyah}`}>
+                        <UnifiedAyahIcon className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                        <span>{hizb.startAyah}</span>
+                      </span>
                     </span>
                   </div>
 
@@ -724,9 +731,20 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                           <span className="font-bold text-sm sm:text-base text-text-primary block">
                             سورة {sajdah.surahName}
                           </span>
-                          <span className="text-[11px] text-text-muted">
-                            الآية {sajdah.ayahNumber} • ص {sajdah.madinahPage} • جـ {sajdah.juz}
-                          </span>
+                          <div className="flex items-center gap-2.5 text-[11px] text-text-muted mt-0.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1" title={`الآية ${sajdah.ayahNumber}`}>
+                              <UnifiedAyahIcon className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                              <span className="font-mono font-semibold">{sajdah.ayahNumber}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1" title={`الصفحة ${sajdah.madinahPage}`}>
+                              <UnifiedPageIcon className="w-3.5 h-3.5 text-primary" />
+                              <span className="font-mono font-semibold">{sajdah.madinahPage}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1" title={`الجزء ${sajdah.juz}`}>
+                              <UnifiedJuzIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                              <span className="font-mono font-semibold">{sajdah.juz}</span>
+                            </span>
+                          </div>
                         </div>
                       </div>
 
@@ -768,7 +786,8 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                     }}
                     className="w-full py-2 px-3 rounded-xl bg-amber-500 text-white hover:bg-amber-600 font-bold text-xs text-center flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-98"
                   >
-                    <span>الانتقال لموضع السجدة في المصحف (ص {sajdah.madinahPage})</span>
+                    <UnifiedPageIcon className="w-3.5 h-3.5" />
+                    <span>الانتقال لموضع السجدة ({sajdah.madinahPage})</span>
                     <ArrowLeftIcon className="w-3.5 h-3.5" />
                   </a>
                 </div>

@@ -8,6 +8,7 @@ import { QURAN_INDEX } from '../../quranIndex';
 import { FULL_29_MUQATTAAT_LIST } from './SearchResultsHeader';
 import type { JummalMethod, NumericSearchMode, SurahData } from '../../types';
 import { calculateQueryUthmaniJummal } from '../../utils/jummalEngine';
+import { UnifiedAyahIcon } from '../QuranUnifiedBadges';
 
 interface MuqattaatStatItem {
   surah: number;
@@ -306,7 +307,7 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
                 }`}
                 title="البحث عن الآيات التي تحمل هذا الرقم في السور"
               >
-                <span>📖</span>
+                <UnifiedAyahIcon className="w-3.5 h-3.5" />
                 <span>رقم الآية</span>
               </button>
               <button
@@ -385,8 +386,9 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
           )}
 
           {/* Total count pill */}
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
-            {displayedResultsCount} آية
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
+            <UnifiedAyahIcon className="w-3.5 h-3.5" />
+            <span>{displayedResultsCount} آية</span>
           </span>
 
           {/* Occurrences count (if single word) */}

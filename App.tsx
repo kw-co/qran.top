@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import './index.css';
 import type { SurahData, Ayah, SavedItem, JummalMethod } from './types';
 import { useQuranData } from './hooks/useQuranData';
@@ -8,6 +8,7 @@ import { useAudioPlayer } from './hooks/useAudioPlayer';
 import { useNotebook } from './hooks/useNotebook';
 import { useSearch } from './hooks/useSearch';
 import { useServiceWorkerUpdater } from './hooks/useServiceWorkerUpdater';
+import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { SettingsProvider } from './contexts/SettingsContext';
 import { safeLocalStorage } from './utils/storage';
 import AppRouter from './components/AppRouter';
@@ -74,28 +75,48 @@ const App: React.FC = () => {
     const [showScroll, setShowScroll] = useState(false);
     const [isSidePanelOpen, setIsSidePanelOpen] = useState(false);
     const [externalLinkUrl, setExternalLinkUrl] = useState<string | null>(null);
-    const [appToast, setAppToast] = useState<{ message: string; type?: 'success' | 'info'; link?: string; linkText?: string } | null>(null);
+    const [appToast, setAppToast] = useState<{ message: string; type?: 'success' | 'info' | 'offline'; link?: string; linkText?: string } | null>(null);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const { isOnline } = useNetworkStatus();
+    const prevIsOnlineRef = useRef<boolean>(isOnline);
+    const hasShownBootOfflineFlashRef = useRef<boolean>(false);
+
+    const showAppToast = useCallback(
+        (detail: { message: string; type?: 'success' | 'info' | 'offline'; link?: string; linkText?: string; duration?: number }) => {
+            if (toastTimerRef.current) {
+                clearTimeout(toastTimerRef.current);
+            }
+            setAppToast({
+                message: detail.message,
+                type: detail.type || 'success',
+                link: detail.link,
+                linkText: detail.linkText,
+            });
+            const durationMs = typeof detail.duration === 'number' ? detail.duration : 3500;
+            toastTimerRef.current = setTimeout(() => {
+                setAppToast(null);
+                toastTimerRef.current = null;
+            }, durationMs);
+        },
+        []
+    );
 
     // Global Toast listener
     useEffect(() => {
         const handleToastEvent = (e: any) => {
             if (e.detail && e.detail.message) {
-                setAppToast({
-                    message: e.detail.message,
-                    type: e.detail.type || 'success',
-                    link: e.detail.link,
-                    linkText: e.detail.linkText,
-                });
-                const timer = setTimeout(() => {
-                    setAppToast(null);
-                }, 3500);
-                return () => clearTimeout(timer);
+                showAppToast(e.detail);
             }
         };
 
         window.addEventListener('app-toast', handleToastEvent);
-        return () => window.removeEventListener('app-toast', handleToastEvent);
-    }, []);
+        return () => {
+            window.removeEventListener('app-toast', handleToastEvent);
+            if (toastTimerRef.current) {
+                clearTimeout(toastTimerRef.current);
+            }
+        };
+    }, [showAppToast]);
 
     const [symbolModalState, setSymbolModalState] = useState<{
         isOpen: boolean;
@@ -269,6 +290,32 @@ const App: React.FC = () => {
 
     const isSearchDataReady = simpleSearchableAyahs.length > 0;
 
+    // Brief 4-second flash toast when offline (once on offline boot after data is ready, or on disconnect)
+    useEffect(() => {
+        const wasOnline = prevIsOnlineRef.current;
+        prevIsOnlineRef.current = isOnline;
+
+        if (!isOnline) {
+            if (!hasShownBootOfflineFlashRef.current && isSearchDataReady) {
+                hasShownBootOfflineFlashRef.current = true;
+                showAppToast({
+                    message: 'لا يوجد اتصال بالإنترنت — يمكنك المتابعة في القراءة والبحث دون إنترنت',
+                    type: 'offline',
+                    duration: 4000,
+                });
+            } else if (wasOnline && isSearchDataReady) {
+                showAppToast({
+                    message: 'انقطع الاتصال بالإنترنت — يمكنك المتابعة في القراءة والبحث دون إنترنت',
+                    type: 'offline',
+                    duration: 4000,
+                });
+            }
+        } else {
+            hasShownBootOfflineFlashRef.current = true;
+            setAppToast(prev => (prev?.type === 'offline' ? null : prev));
+        }
+    }, [isOnline, isSearchDataReady, showAppToast]);
+
     // --- Retry Handler ---
     const handleRetryLoading = () => {
         window.location.reload();
@@ -396,10 +443,18 @@ const App: React.FC = () => {
 
                     {/* Global Floating Toast for 1-Click Saving & Actions */}
                     {appToast && (
-                        <div className="fixed bottom-20 sm:bottom-8 right-4 sm:right-8 z-50 animate-fade-in max-w-md">
-                            <div className="flex items-center gap-3 px-4 py-3 bg-neutral-900/95 dark:bg-neutral-800/95 text-white rounded-2xl shadow-2xl border border-neutral-700/60 backdrop-blur-md">
-                                <div className="p-1.5 rounded-full bg-emerald-500/20 text-emerald-400 flex-shrink-0">
-                                    <CheckIcon className="w-4 h-4" />
+                        <div className="fixed bottom-20 sm:bottom-8 right-4 sm:right-8 z-50 animate-fade-in max-w-md pointer-events-none">
+                            <div className="pointer-events-auto flex items-center gap-3 px-4 py-3 bg-neutral-900/95 dark:bg-neutral-800/95 text-white rounded-2xl shadow-2xl border border-neutral-700/60 backdrop-blur-md">
+                                <div className={`p-1.5 rounded-full flex-shrink-0 ${
+                                    appToast.type === 'offline'
+                                        ? 'bg-red-500/20 text-red-400'
+                                        : 'bg-emerald-500/20 text-emerald-400'
+                                }`}>
+                                    {appToast.type === 'offline' ? (
+                                        <WifiOffIcon className="w-4 h-4" />
+                                    ) : (
+                                        <CheckIcon className="w-4 h-4" />
+                                    )}
                                 </div>
                                 <div className="text-xs sm:text-sm font-medium flex-grow">
                                     {appToast.message}

@@ -6,7 +6,6 @@ export interface SajdahInfo {
   juz: number;
   hizb: number;
   madinahPage: number;
-  shamarlyPage: number;
   ayahText: string;
   sajdahWord: string;
   agreementType: 'متفق عليها' | 'مختلف فيها بين المذاهب' | 'متفق عليها عند الجمهور';
@@ -26,8 +25,6 @@ export interface JuzDetail {
   endAyah: number;
   madinahStartPage: number;
   madinahEndPage: number;
-  shamarlyStartPage: number;
-  shamarlyEndPage: number;
   hizbs: [number, number];
   surahNames: string[];
   totalAyahs: number;
@@ -44,7 +41,6 @@ export interface HizbQuarterDetail {
   surahName: string;
   ayahNumber: number;
   madinahPage: number;
-  shamarlyPage: number;
   startAyahExcerpt: string;
 }
 
@@ -65,7 +61,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 9,
     hizb: 18,
     madinahPage: 176,
-    shamarlyPage: 152,
     ayahText: "إِنَّ الَّذِينَ عِندَ رَبِّكَ لَا يَسْتَكْبِرُونَ عَنْ عِبَادَتِهِ وَيُسَبِّحُونَهُ وَلَهُ يَسْجُدُونَ ۩",
     sajdahWord: "يَسْجُدُونَ",
     agreementType: "متفق عليها",
@@ -80,7 +75,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 13,
     hizb: 25,
     madinahPage: 251,
-    shamarlyPage: 216,
     ayahText: "وَلِلَّهِ يَسْجُدُ مَن فِي السَّمَاوَاتِ وَالْأَرْضِ طَوْعًا وَكَرْهًا وَظِلَالُهُم بِالْغُدُوِّ وَالْآصَالِ ۩",
     sajdahWord: "يَسْجُدُ",
     agreementType: "متفق عليها",
@@ -95,7 +89,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 14,
     hizb: 27,
     madinahPage: 272,
-    shamarlyPage: 234,
     ayahText: "يَخَافُونَ رَبَّهُم مِّن فَوْقِهِمْ وَيَفْعَلُونَ مَا يُؤْمَرُونَ ۩",
     sajdahWord: "وَلِلَّهِ يَسْجُدُ مَا فِي السَّمَاوَاتِ... (النحل: 49-50)",
     agreementType: "متفق عليها",
@@ -110,7 +103,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 15,
     hizb: 30,
     madinahPage: 293,
-    shamarlyPage: 252,
     ayahText: "وَيَخِرُّونَ لِلْأَذْقَانِ يَبْكُونَ وَيَزِيدُهُمْ خُشُوعًا ۩",
     sajdahWord: "يَخِرُّونَ",
     agreementType: "متفق عليها",
@@ -125,7 +117,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 16,
     hizb: 31,
     madinahPage: 309,
-    shamarlyPage: 266,
     ayahText: "إِذَا تُتْلَىٰ عَلَيْهِمْ آيَاتُ الرَّحْمَٰنِ خَرُّوا سُجَّدًا وَبُكِيًّا ۩",
     sajdahWord: "خَرُّوا سُجَّدًا",
     agreementType: "متفق عليها",
@@ -140,7 +131,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 17,
     hizb: 33,
     madinahPage: 334,
-    shamarlyPage: 288,
     ayahText: "أَلَمْ تَرَ أَنَّ اللَّهَ يَسْجُدُ لَهُ مَن فِي السَّمَاوَاتِ وَمَن فِي الْأَرْضِ وَالشَّمْسُ وَالْقَمَرُ وَالنُّجُومُ وَالْجِبَالُ وَالشَّجَرُ وَالدَّوَابُّ وَكَثِيرٌ مِّنَ النَّاسِ ۖ وَكَثِيرٌ حَقَّ عَلَيْهِ الْعَذَابُ ۗ وَمَن يُهِنِ اللَّهُ فَمَا لَهُ مِن مُّكْرِمٍ ۚ إِنَّ اللَّهَ يَفْعَلُ مَا يَشَاءُ ۩",
     sajdahWord: "يَسْجُدُ لَهُ",
     agreementType: "متفق عليها",
@@ -155,7 +145,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 17,
     hizb: 34,
     madinahPage: 341,
-    shamarlyPage: 294,
     ayahText: "يَا أَيُّهَا الَّذِينَ آمَنُوا ارْكَعُوا وَاسْجُدُوا وَاعْبُدُوا رَبَّكُمْ وَافْعَلُوا الْخَيْرَ لَعَلَّكُمْ تُفْلِحُونَ ۩",
     sajdahWord: "وَاسْجُدُوا",
     agreementType: "مختلف فيها بين المذاهب",
@@ -170,7 +159,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 19,
     hizb: 37,
     madinahPage: 365,
-    shamarlyPage: 315,
     ayahText: "وَإِذَا قِيلَ لَهُمُ اسْجُدُوا لِلرَّحْمَٰنِ قَالُوا وَمَا الرَّحْمَٰنُ أَنَسْجُدُ لِمَا تَأْمُرُنَا وَزَادَهُمْ نُفُورًا ۩",
     sajdahWord: "اسْجُدُوا لِلرَّحْمَٰنِ",
     agreementType: "متفق عليها",
@@ -185,7 +173,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 19,
     hizb: 38,
     madinahPage: 379,
-    shamarlyPage: 326,
     ayahText: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ رَبُّ الْعَرْشِ الْعَظِيمِ ۩",
     sajdahWord: "أَلَّا يَسْجُدُوا لِلَّهِ... اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ (النمل: 25-26)",
     agreementType: "متفق عليها",
@@ -200,7 +187,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 21,
     hizb: 42,
     madinahPage: 416,
-    shamarlyPage: 358,
     ayahText: "إِنَّمَا يُؤْمِنُ بِآيَاتِنَا الَّذِينَ إِذَا ذُكِّرُوا بِهَا خَرُّوا سُجَّدًا وَسَبَّحُوا بِحَمْدِ رَبِّهِمْ وَهُمْ لَا يَسْتَكْبِرُونَ ۩",
     sajdahWord: "خَرُّوا سُجَّدًا",
     agreementType: "متفق عليها",
@@ -215,7 +201,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 23,
     hizb: 45,
     madinahPage: 454,
-    shamarlyPage: 391,
     ayahText: "وَظَنَّ دَاوُودُ أَنَّمَا فَتَنَّاهُ فَاسْتَغْفَرَ رَبَّهُ وَخَرَّ رَاكِعًا وَأَنَابَ ۩",
     sajdahWord: "وَخَرَّ رَاكِعًا",
     agreementType: "مختلف فيها بين المذاهب",
@@ -230,7 +215,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 24,
     hizb: 48,
     madinahPage: 480,
-    shamarlyPage: 414,
     ayahText: "فَإِنِ اسْتَكْبَرُوا فَالَّذِينَ عِندَ رَبِّكَ يُسَبِّحُونَ لَهُ بِاللَّيْلِ وَالنَّهَارِ وَهُمْ لَا يَسْأَمُونَ ۩",
     sajdahWord: "لَا تَسْجُدُوا لِلشَّمْسِ وَلَا لِلْقَمَرِ وَاسْجُدُوا لِلَّهِ... (فصلت: 37-38)",
     agreementType: "متفق عليها",
@@ -245,7 +229,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 27,
     hizb: 53,
     madinahPage: 528,
-    shamarlyPage: 456,
     ayahText: "فَاسْجُدُوا لِلَّهِ وَاعْبُدُوا ۩",
     sajdahWord: "فَاسْجُدُوا",
     agreementType: "متفق عليها عند الجمهور",
@@ -260,7 +243,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 30,
     hizb: 59,
     madinahPage: 589,
-    shamarlyPage: 509,
     ayahText: "وَإِذَا قُرِئَ عَلَيْهِمُ الْقُرْآنُ لَا يَسْجُدُونَ ۩",
     sajdahWord: "لَا يَسْجُدُونَ",
     agreementType: "متفق عليها عند الجمهور",
@@ -275,7 +257,6 @@ export const ALL_15_SAJDAHS: SajdahInfo[] = [
     juz: 30,
     hizb: 60,
     madinahPage: 597,
-    shamarlyPage: 516,
     ayahText: "كَلَّا لَا تُطِعْهُ وَاسْجُدْ وَاقْتَرِب ۩",
     sajdahWord: "وَاسْجُدْ وَاقْتَرِب",
     agreementType: "متفق عليها عند الجمهور",
@@ -317,37 +298,37 @@ export const JUZ_NAMES: Record<number, { title: string; commonName: string; summ
   30: { title: "الجزء الثلاثون", commonName: "عمّ", summary: "سبع وثلاثون سورة مكية جليلة تهز الوجدان بالبعث والجزاء ومشاهد القيامة، من سورة النبأ إلى سورة الناس." }
 };
 
-export const JUZ_PAGE_RANGES: Record<number, { madinahStart: number; madinahEnd: number; shamarlyStart: number; shamarlyEnd: number; surahs: string[] }> = {
-  1: { madinahStart: 1, madinahEnd: 21, shamarlyStart: 1, shamarlyEnd: 18, surahs: ["الفاتحة", "البقرة"] },
-  2: { madinahStart: 22, madinahEnd: 41, shamarlyStart: 19, shamarlyEnd: 36, surahs: ["البقرة"] },
-  3: { madinahStart: 42, madinahEnd: 61, shamarlyStart: 37, shamarlyEnd: 53, surahs: ["البقرة", "آل عمران"] },
-  4: { madinahStart: 62, madinahEnd: 81, shamarlyStart: 54, shamarlyEnd: 70, surahs: ["آل عمران", "النساء"] },
-  5: { madinahStart: 82, madinahEnd: 101, shamarlyStart: 71, shamarlyEnd: 87, surahs: ["النساء"] },
-  6: { madinahStart: 102, madinahEnd: 121, shamarlyStart: 88, shamarlyEnd: 104, surahs: ["النساء", "المائدة"] },
-  7: { madinahStart: 122, madinahEnd: 141, shamarlyStart: 105, shamarlyEnd: 121, surahs: ["المائدة", "الأنعام"] },
-  8: { madinahStart: 142, madinahEnd: 161, shamarlyStart: 122, shamarlyEnd: 139, surahs: ["الأنعام", "الأعراف"] },
-  9: { madinahStart: 162, madinahEnd: 181, shamarlyStart: 140, shamarlyEnd: 157, surahs: ["الأعراف", "الأنفال"] },
-  10: { madinahStart: 182, madinahEnd: 201, shamarlyStart: 158, shamarlyEnd: 174, surahs: ["الأنفال", "التوبة"] },
-  11: { madinahStart: 202, madinahEnd: 221, shamarlyStart: 175, shamarlyEnd: 191, surahs: ["التوبة", "يونس", "هود"] },
-  12: { madinahStart: 222, madinahEnd: 241, shamarlyStart: 192, shamarlyEnd: 208, surahs: ["هود", "يوسف"] },
-  13: { madinahStart: 242, madinahEnd: 261, shamarlyStart: 209, shamarlyEnd: 225, surahs: ["يوسف", "الرعد", "إبراهيم"] },
-  14: { madinahStart: 262, madinahEnd: 281, shamarlyStart: 226, shamarlyEnd: 242, surahs: ["الحجر", "النحل"] },
-  15: { madinahStart: 282, madinahEnd: 301, shamarlyStart: 243, shamarlyEnd: 259, surahs: ["الإسراء", "الكهف"] },
-  16: { madinahStart: 302, madinahEnd: 321, shamarlyStart: 260, shamarlyEnd: 276, surahs: ["الكهف", "مريم", "طه"] },
-  17: { madinahStart: 322, madinahEnd: 341, shamarlyStart: 277, shamarlyEnd: 294, surahs: ["الأنبياء", "الحج"] },
-  18: { madinahStart: 342, madinahEnd: 361, shamarlyStart: 295, shamarlyEnd: 311, surahs: ["المؤمنون", "النور", "الفرقان"] },
-  19: { madinahStart: 362, madinahEnd: 381, shamarlyStart: 312, shamarlyEnd: 328, surahs: ["الفرقان", "الشعراء", "النمل"] },
-  20: { madinahStart: 382, madinahEnd: 401, shamarlyStart: 329, shamarlyEnd: 345, surahs: ["النمل", "القصص", "العنكبوت"] },
-  21: { madinahStart: 402, madinahEnd: 421, shamarlyStart: 346, shamarlyEnd: 362, surahs: ["العنكبوت", "الروم", "لقمان", "السجدة", "الأحزاب"] },
-  22: { madinahStart: 422, madinahEnd: 441, shamarlyStart: 363, shamarlyEnd: 379, surahs: ["الأحزاب", "سبأ", "فاطر", "يس"] },
-  23: { madinahStart: 442, madinahEnd: 461, shamarlyStart: 380, shamarlyEnd: 397, surahs: ["يس", "الصافات", "ص", "الزمر"] },
-  24: { madinahStart: 462, madinahEnd: 481, shamarlyStart: 398, shamarlyEnd: 415, surahs: ["الزمر", "غافر", "فصلت"] },
-  25: { madinahStart: 482, madinahEnd: 501, shamarlyStart: 416, shamarlyEnd: 432, surahs: ["فصلت", "الشورى", "الزخرف", "الدخان", "الجاثية"] },
-  26: { madinahStart: 502, madinahEnd: 521, shamarlyStart: 433, shamarlyEnd: 449, surahs: ["الأحقاف", "محمد", "الفتح", "الحجرات", "ق", "الذاريات"] },
-  27: { madinahStart: 522, madinahEnd: 541, shamarlyStart: 450, shamarlyEnd: 467, surahs: ["الذاريات", "الطور", "النجم", "القمر", "الرحمن", "الواقعة", "الحديد"] },
-  28: { madinahStart: 542, madinahEnd: 561, shamarlyStart: 468, shamarlyEnd: 485, surahs: ["المجادلة", "الحشر", "الممتحنة", "الصف", "الجمعة", "المنافقون", "التغابن", "الطلاق", "التحريم"] },
-  29: { madinahStart: 562, madinahEnd: 581, shamarlyStart: 486, shamarlyEnd: 502, surahs: ["الملك", "القلم", "الحاقة", "المعارج", "نوح", "الجن", "المزمل", "المدثر", "القيامة", "الإنسان", "المرسلات"] },
-  30: { madinahStart: 582, madinahEnd: 604, shamarlyStart: 503, shamarlyEnd: 522, surahs: ["النبأ", "النازعات", "عبس", "التكوير", "الانفطار", "المطففين", "الانشقاق", "البروج", "الطارق", "الأعلى", "الغاشية", "الفجر", "البلد", "الشمس", "الليل", "الضحى", "الشرح", "التين", "العلق", "القدر", "البينة", "الزلزلة", "العاديات", "القارعة", "التكاثر", "العصر", "الهمزة", "الفيل", "قريش", "الماعون", "الكوثر", "الكافرون", "النصر", "المسد", "الإخلاص", "الفلق", "الناس"] }
+export const JUZ_PAGE_RANGES: Record<number, { madinahStart: number; madinahEnd: number; surahs: string[] }> = {
+  1: { madinahStart: 1, madinahEnd: 21, surahs: ["الفاتحة", "البقرة"] },
+  2: { madinahStart: 22, madinahEnd: 41, surahs: ["البقرة"] },
+  3: { madinahStart: 42, madinahEnd: 61, surahs: ["البقرة", "آل عمران"] },
+  4: { madinahStart: 62, madinahEnd: 81, surahs: ["آل عمران", "النساء"] },
+  5: { madinahStart: 82, madinahEnd: 101, surahs: ["النساء"] },
+  6: { madinahStart: 102, madinahEnd: 121, surahs: ["النساء", "المائدة"] },
+  7: { madinahStart: 122, madinahEnd: 141, surahs: ["المائدة", "الأنعام"] },
+  8: { madinahStart: 142, madinahEnd: 161, surahs: ["الأنعام", "الأعراف"] },
+  9: { madinahStart: 162, madinahEnd: 181, surahs: ["الأعراف", "الأنفال"] },
+  10: { madinahStart: 182, madinahEnd: 201, surahs: ["الأنفال", "التوبة"] },
+  11: { madinahStart: 202, madinahEnd: 221, surahs: ["التوبة", "يونس", "هود"] },
+  12: { madinahStart: 222, madinahEnd: 241, surahs: ["هود", "يوسف"] },
+  13: { madinahStart: 242, madinahEnd: 261, surahs: ["يوسف", "الرعد", "إبراهيم"] },
+  14: { madinahStart: 262, madinahEnd: 281, surahs: ["الحجر", "النحل"] },
+  15: { madinahStart: 282, madinahEnd: 301, surahs: ["الإسراء", "الكهف"] },
+  16: { madinahStart: 302, madinahEnd: 321, surahs: ["الكهف", "مريم", "طه"] },
+  17: { madinahStart: 322, madinahEnd: 341, surahs: ["الأنبياء", "الحج"] },
+  18: { madinahStart: 342, madinahEnd: 361, surahs: ["المؤمنون", "النور", "الفرقان"] },
+  19: { madinahStart: 362, madinahEnd: 381, surahs: ["الفرقان", "الشعراء", "النمل"] },
+  20: { madinahStart: 382, madinahEnd: 401, surahs: ["النمل", "القصص", "العنكبوت"] },
+  21: { madinahStart: 402, madinahEnd: 421, surahs: ["العنكبوت", "الروم", "لقمان", "السجدة", "الأحزاب"] },
+  22: { madinahStart: 422, madinahEnd: 441, surahs: ["الأحزاب", "سبأ", "فاطر", "يس"] },
+  23: { madinahStart: 442, madinahEnd: 461, surahs: ["يس", "الصافات", "ص", "الزمر"] },
+  24: { madinahStart: 462, madinahEnd: 481, surahs: ["الزمر", "غافر", "فصلت"] },
+  25: { madinahStart: 482, madinahEnd: 501, surahs: ["فصلت", "الشورى", "الزخرف", "الدخان", "الجاثية"] },
+  26: { madinahStart: 502, madinahEnd: 521, surahs: ["الأحقاف", "محمد", "الفتح", "الحجرات", "ق", "الذاريات"] },
+  27: { madinahStart: 522, madinahEnd: 541, surahs: ["الذاريات", "الطور", "النجم", "القمر", "الرحمن", "الواقعة", "الحديد"] },
+  28: { madinahStart: 542, madinahEnd: 561, surahs: ["المجادلة", "الحشر", "الممتحنة", "الصف", "الجمعة", "المنافقون", "التغابن", "الطلاق", "التحريم"] },
+  29: { madinahStart: 562, madinahEnd: 581, surahs: ["الملك", "القلم", "الحاقة", "المعارج", "نوح", "الجن", "المزمل", "المدثر", "القيامة", "الإنسان", "المرسلات"] },
+  30: { madinahStart: 582, madinahEnd: 604, surahs: ["النبأ", "النازعات", "عبس", "التكوير", "الانفطار", "المطففين", "الانشقاق", "البروج", "الطارق", "الأعلى", "الغاشية", "الفجر", "البلد", "الشمس", "الليل", "الضحى", "الشرح", "التين", "العلق", "القدر", "البينة", "الزلزلة", "العاديات", "القارعة", "التكاثر", "العصر", "الهمزة", "الفيل", "قريش", "الماعون", "الكوثر", "الكافرون", "النصر", "المسد", "الإخلاص", "الفلق", "الناس"] }
 };
 
 /**
@@ -363,7 +344,7 @@ export const findSajdahByAyah = (surahNumber: number, ayahNumber: number): Sajda
 export const getJuzDetail = (juzNumber: number): JuzDetail | null => {
   if (juzNumber < 1 || juzNumber > 30) return null;
   const nameInfo = JUZ_NAMES[juzNumber] || { title: `الجزء ${juzNumber}`, commonName: `الجزء ${juzNumber}`, summary: '' };
-  const pageRange = JUZ_PAGE_RANGES[juzNumber] || { madinahStart: 1, madinahEnd: 20, shamarlyStart: 1, shamarlyEnd: 18, surahs: [] };
+  const pageRange = JUZ_PAGE_RANGES[juzNumber] || { madinahStart: 1, madinahEnd: 20, surahs: [] };
   const hizb1 = (juzNumber - 1) * 2 + 1;
   const hizb2 = hizb1 + 1;
 
@@ -379,8 +360,6 @@ export const getJuzDetail = (juzNumber: number): JuzDetail | null => {
     endAyah: 0,
     madinahStartPage: pageRange.madinahStart,
     madinahEndPage: pageRange.madinahEnd,
-    shamarlyStartPage: pageRange.shamarlyStart,
-    shamarlyEndPage: pageRange.shamarlyEnd,
     hizbs: [hizb1, hizb2],
     surahNames: pageRange.surahs,
     totalAyahs: 0,

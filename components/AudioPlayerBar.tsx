@@ -118,6 +118,18 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         clearLoadWatchdog();
         const audio = audioRef.current;
 
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            onPause();
+            window.dispatchEvent(new CustomEvent('app-toast', {
+                detail: {
+                    message: 'تشغيل التلاوة الصوتية يتطلب اتصالاً بالإنترنت',
+                    type: 'offline',
+                    duration: 4000,
+                }
+            }));
+            return;
+        }
+
         // If active track is a full-surah stream (e.g. Muhammad Al-Faqih) and fails to load,
         // switch seamlessly at the exact current ayah to the secondary default reciter (Muhammad Ayyub).
         if (audioEdition?.playbackScope === 'surah' && onFallbackToSecondaryReciter) {
@@ -192,6 +204,8 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         const isUsingFallbackSrc = fallbackSrcs.some(fallback => currentSrcAttr === fallback || currentSrcProp === fallback || currentSrcProp.endsWith(fallback));
         const isSameSrc = isSamePrimarySrc || isUsingFallbackSrc;
 
+        const isContinuousTransition = isSameSrc && skipNextAutoSeekRef.current;
+
         if (!isSameSrc) {
             setCurrentTime(0);
             setDuration(0);
@@ -207,7 +221,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             audio.load();
         } else {
             audio.playbackRate = playbackSpeed;
-            if (skipNextAutoSeekRef.current) {
+            if (isContinuousTransition) {
                 // Natural forward progression during continuous recitation:
                 // The audio is ALREADY playing continuously! Do NOT re-seek, rewind, or touch audio.currentTime.
                 skipNextAutoSeekRef.current = false;
@@ -231,12 +245,14 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             } else {
                 clearLoadWatchdog();
             }
-            audio.play().catch(e => {
-                if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
-                    console.error("Audio play failed:", e);
-                    handleAudioError();
-                }
-            });
+            if (!isContinuousTransition || audio.paused) {
+                audio.play().catch(e => {
+                    if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
+                        console.error("Audio play failed:", e);
+                        handleAudioError();
+                    }
+                });
+            }
             if ('mediaSession' in navigator) {
                 navigator.mediaSession.playbackState = 'playing';
             }
@@ -277,6 +293,91 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         }
     }, [clearLoadWatchdog, onAyahEnded, onEnded, currentAyah?.startMs]);
 
+    const checkSegmentBoundary = useCallback((curSec: number) => {
+        const audio = audioRef.current;
+        if (
+            !audio ||
+            disableSegmentTimingsRef.current ||
+            isSeeking ||
+            !isPlaying ||
+            audio.paused ||
+            currentAyah?.endMs === undefined ||
+            pendingSeekSecRef.current !== null
+        ) {
+            return;
+        }
+
+        const curMs = curSec * 1000;
+        const willRepeatSame = repeatAyahTarget === 0 || currentAyahRepeatCount < repeatAyahTarget;
+
+        if (willRepeatSame) {
+            // Dhikr / Repetition active: repeat the same ayah when reaching endMs
+            if (curMs >= currentAyah.endMs && lastSegmentEndTriggerRef.current !== currentIndex) {
+                lastSegmentEndTriggerRef.current = currentIndex;
+                if (delaySeconds > 0) {
+                    audio.pause();
+                }
+                skipNextAutoSeekRef.current = false;
+                handleAudioEnded();
+            } else if (curMs < currentAyah.endMs - 250 && lastSegmentEndTriggerRef.current === currentIndex) {
+                lastSegmentEndTriggerRef.current = -1;
+            }
+        } else {
+            // Continuous recitation mode (normal Quran listening):
+            // Audio plays smoothly and uninterruptedly! We only update the active ayah highlight.
+            if (curMs >= currentAyah.endMs) {
+                const nextItem = playlist[currentIndex + 1];
+                const isNextInSameTrack = nextItem && nextItem.audio === currentAyah.audio && nextItem.startMs !== undefined;
+
+                if (isNextInSameTrack) {
+                    // Find the exact matching ayah in playlist for current playback time
+                    const matchedIdx = playlist.findIndex(
+                        (item, idx) =>
+                            idx >= currentIndex &&
+                            item.audio === currentAyah.audio &&
+                            item.startMs !== undefined &&
+                            item.endMs !== undefined &&
+                            curMs >= item.startMs &&
+                            curMs < item.endMs
+                    );
+
+                    const targetIdx = matchedIdx !== -1 ? matchedIdx : currentIndex + 1;
+                    if (targetIdx !== currentIndex && targetIdx < playlist.length) {
+                        skipNextAutoSeekRef.current = true;
+                        lastSegmentEndTriggerRef.current = targetIdx;
+                        if (onSeekToIndex) {
+                            onSeekToIndex(targetIdx);
+                        } else {
+                            handleAudioEnded();
+                        }
+                    }
+                } else if (lastSegmentEndTriggerRef.current !== currentIndex) {
+                    // Reached the end of this surah/file! Transition to next track in playlist or end
+                    lastSegmentEndTriggerRef.current = currentIndex;
+                    skipNextAutoSeekRef.current = false;
+                    handleAudioEnded();
+                }
+            } else if (curMs < currentAyah.endMs - 250 && lastSegmentEndTriggerRef.current === currentIndex) {
+                lastSegmentEndTriggerRef.current = -1;
+            }
+        }
+    }, [currentAyah, currentIndex, currentAyahRepeatCount, delaySeconds, handleAudioEnded, isPlaying, isSeeking, onSeekToIndex, playlist, repeatAyahTarget]);
+
+    // High-precision boundary polling (~80ms) while playing timed single-file surahs
+    // so ayah highlighting reacts immediately without waiting for ~250-350ms browser timeupdate ticks.
+    useEffect(() => {
+        if (!isPlaying || currentAyah?.endMs === undefined || disableSegmentTimingsRef.current) {
+            return;
+        }
+        const timer = window.setInterval(() => {
+            const audio = audioRef.current;
+            if (audio && !audio.paused) {
+                checkSegmentBoundary(audio.currentTime);
+            }
+        }, 80);
+        return () => window.clearInterval(timer);
+    }, [isPlaying, currentAyah?.endMs, checkSegmentBoundary]);
+
     // Time update handler (also drives single-file timed ayah boundaries)
     const handleTimeUpdate = () => {
         const audio = audioRef.current;
@@ -286,70 +387,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         if (!isSeeking) {
             setCurrentTime(curSec);
         }
-
-        if (
-            !disableSegmentTimingsRef.current &&
-            !isSeeking &&
-            isPlaying &&
-            !audio.paused &&
-            currentAyah?.endMs !== undefined &&
-            pendingSeekSecRef.current === null
-        ) {
-            const curMs = curSec * 1000;
-            const willRepeatSame = repeatAyahTarget === 0 || currentAyahRepeatCount < repeatAyahTarget;
-
-            if (willRepeatSame) {
-                // Dhikr / Repetition active: repeat the same ayah when reaching endMs
-                if (curMs >= currentAyah.endMs && lastSegmentEndTriggerRef.current !== currentIndex) {
-                    lastSegmentEndTriggerRef.current = currentIndex;
-                    if (delaySeconds > 0) {
-                        audio.pause();
-                    }
-                    skipNextAutoSeekRef.current = false;
-                    handleAudioEnded();
-                } else if (curMs < currentAyah.endMs - 250 && lastSegmentEndTriggerRef.current === currentIndex) {
-                    lastSegmentEndTriggerRef.current = -1;
-                }
-            } else {
-                // Continuous recitation mode (normal Quran listening):
-                // Audio plays smoothly and uninterruptedly! We only update the active ayah highlight.
-                if (curMs >= currentAyah.endMs) {
-                    const nextItem = playlist[currentIndex + 1];
-                    const isNextInSameTrack = nextItem && nextItem.audio === currentAyah.audio && nextItem.startMs !== undefined;
-
-                    if (isNextInSameTrack) {
-                        // Find the exact matching ayah in playlist for current playback time
-                        const matchedIdx = playlist.findIndex(
-                            (item, idx) =>
-                                idx >= currentIndex &&
-                                item.audio === currentAyah.audio &&
-                                item.startMs !== undefined &&
-                                item.endMs !== undefined &&
-                                curMs >= item.startMs &&
-                                curMs < item.endMs
-                        );
-
-                        const targetIdx = matchedIdx !== -1 ? matchedIdx : currentIndex + 1;
-                        if (targetIdx !== currentIndex && targetIdx < playlist.length) {
-                            skipNextAutoSeekRef.current = true;
-                            lastSegmentEndTriggerRef.current = targetIdx;
-                            if (onSeekToIndex) {
-                                onSeekToIndex(targetIdx);
-                            } else {
-                                handleAudioEnded();
-                            }
-                        }
-                    } else if (lastSegmentEndTriggerRef.current !== currentIndex) {
-                        // Reached the end of this surah/file! Transition to next track in playlist or end
-                        lastSegmentEndTriggerRef.current = currentIndex;
-                        skipNextAutoSeekRef.current = false;
-                        handleAudioEnded();
-                    }
-                } else if (curMs < currentAyah.endMs - 250 && lastSegmentEndTriggerRef.current === currentIndex) {
-                    lastSegmentEndTriggerRef.current = -1;
-                }
-            }
-        }
+        checkSegmentBoundary(curSec);
     };
 
     const handleLoadedMetadata = () => {

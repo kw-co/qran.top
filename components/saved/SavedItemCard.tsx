@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import type { SavedItem } from '../../types';
 import { TrashIcon, SearchIcon, BookOpenIcon, PencilIcon, CheckIcon } from '../icons';
 import { timeAgo } from '../../utils/date';
+import { QURAN_INDEX } from '../../quranIndex';
+import { formatSurahNameForDisplay } from '../../utils/text';
+import { UnifiedSurahBadge, UnifiedAyahBadge } from '../QuranUnifiedBadges';
 
 interface SavedItemCardProps { 
     item: SavedItem, 
@@ -35,12 +38,20 @@ const SavedItemCard: React.FC<SavedItemCardProps> = ({ item, onDelete, onUpdateN
                     {item.type === 'ayah' ? <BookOpenIcon className="w-5 h-5"/> : <SearchIcon className="w-5 h-5"/>}
                 </div>
                 <div className="flex-grow">
-                    {item.type === 'ayah' && (
-                        <a href={`#/surah/${item.surah}?ayah=${item.ayah}`} onClick={handleClick} className="block hover:underline">
-                            <p className="font-quran text-lg text-text-primary text-justify" style={{ textAlign: 'justify', textJustify: 'inter-word' }}>{item.text}</p>
-                            <p className="text-sm font-bold text-primary-text mt-1 font-quran-title">سورة {item.surah} : الآية {item.ayah}</p>
-                        </a>
-                    )}
+                    {item.type === 'ayah' && (() => {
+                        const sInfo = QURAN_INDEX.find(s => s.number === item.surah);
+                        const sName = sInfo ? formatSurahNameForDisplay(sInfo.name) : String(item.surah);
+                        return (
+                            <a href={`#/surah/${item.surah}?ayah=${item.ayah}`} onClick={handleClick} className="block hover:underline">
+                                <p className="font-quran text-lg text-text-primary text-justify" style={{ textAlign: 'justify', textJustify: 'inter-word' }}>{item.text}</p>
+                                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                                    <UnifiedSurahBadge surahNumber={item.surah} asSpan size="sm" />
+                                    <span className="text-sm font-bold text-primary-text font-quran-title">سورة {sName}</span>
+                                    <UnifiedAyahBadge ayahNumber={item.ayah} asSpan size="sm" />
+                                </div>
+                            </a>
+                        );
+                    })()}
                     {item.type === 'search' && (
                          <a href={`#/search/${encodeURIComponent(item.query)}`} onClick={handleClick} className="block hover:underline">
                             <p className="font-semibold text-lg text-text-primary">بحث عن: "{item.query}"</p>

@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { HomeIcon, BookmarkIcon, CogIcon, ShieldCheckIcon, ChartBarIcon, InformationCircleIcon, BookOpenIcon, LightBulbIcon, CheckIcon, LogoIcon } from './icons';
+import { HomeIcon, BookmarkIcon, CogIcon, ShieldCheckIcon, ChartBarIcon, InformationCircleIcon, BookOpenIcon, LightBulbIcon, LogoIcon } from './icons';
 import ThemeToggleButton from './ThemeToggleButton';
 import { openExternalLink } from '../utils/navigation';
-import { useSettingsContext } from '../contexts/SettingsContext';
 
 interface SidePanelProps {
     isOpen: boolean;
@@ -29,7 +28,6 @@ const SidePanel: React.FC<SidePanelProps> = ({
 }) => {
     const { isInstalled, promptInstall } = usePWAInstall();
     const [isInstallingNow, setIsInstallingNow] = useState(false);
-    const { isMushafDownloaded, mushafCachedPagesCount } = useSettingsContext();
 
     const handleForceUpdate = () => {
         const win = window as any;
@@ -160,6 +158,7 @@ const SidePanel: React.FC<SidePanelProps> = ({
                             <NavLink href="#/history" icon={<BookmarkIcon className="w-5 h-5 text-primary" />} label="الدفتر وسجل القراءة" onNavigate={onNavigate} isActive={currentPath.startsWith('#/history') || currentPath.startsWith('#/saved')} />
                             <NavLink href="#/khatmah" icon={<BookOpenIcon className="w-5 h-5 text-emerald-500" />} label="الختمة الجماعية" onNavigate={onNavigate} isActive={currentPath.startsWith('#/khatmah') || currentPath.startsWith('#/khatmiyah')} />
                             <NavLink href="#/analysis" icon={<ChartBarIcon className="w-5 h-5" />} label="تحليل مفردة" onNavigate={onNavigate} isActive={currentPath.startsWith('#/analysis')} />
+                            <NavLink href="#/manual" icon={<BookOpenIcon className="w-5 h-5 text-sky-600 dark:text-sky-400" />} label="دليل الاستخدام والأسرار" onNavigate={onNavigate} isActive={currentPath.startsWith('#/manual')} />
                             <NavLink href="#/settings" icon={<CogIcon className="w-5 h-5" />} label="الإعدادات" onNavigate={onNavigate} isActive={currentPath.startsWith('#/settings')} />
 
                             {/* Direct 1-Click PWA Install Button inside the Menu */}
@@ -178,21 +177,6 @@ const SidePanel: React.FC<SidePanelProps> = ({
                                     </span>
                                 </button>
                             )}
-
-                            {/* Subtle Offline Status Indicator */}
-                            <div className="mt-3 pt-2.5 border-t border-border-subtle px-2 py-2 rounded-lg bg-surface-subtle/70 text-xs text-text-secondary flex items-center justify-between">
-                                <span className="font-medium">جاهزية العمل بدون إنترنت</span>
-                                {isMushafDownloaded || mushafCachedPagesCount >= 604 ? (
-                                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold">
-                                        <CheckIcon className="w-3.5 h-3.5" />
-                                        مكتمل
-                                    </span>
-                                ) : (
-                                    <span className="font-mono text-[11px] text-primary font-semibold" title="يتم تجهيز صفحات مصحف المدينة تلقائياً بالخلفية">
-                                        {mushafCachedPagesCount}/604
-                                    </span>
-                                )}
-                            </div>
 
                             {/* External Links */}
                             <div className="flex items-center gap-2 mt-2 pt-2 border-t border-border-subtle">
@@ -259,7 +243,7 @@ const SidePanel: React.FC<SidePanelProps> = ({
                                 className="text-xs font-mono text-text-muted hover:text-primary transition-colors cursor-pointer select-none flex items-center gap-2 focus:outline-none active:scale-95 p-1"
                                 title="انقر هنا لتحديث التطبيق ومسح الكاش القديم"
                             >
-                                <span>v1.2.3 (تحديث فوري)</span>
+                                <span>v{(typeof window !== 'undefined' && (window as any).__QRN_APP_BUILD_VER__) || '1.2.3'} (تحديث فوري)</span>
                                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                                 </svg>

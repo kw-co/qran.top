@@ -1,453 +1,475 @@
 import React from 'react';
-
-const manualStyles = `
-    .qran-top-manual-body {
-        font-family: 'Tajawal', sans-serif;
-        background-color: var(--color-background);
-        color: var(--color-text-primary);
-        line-height: 1.8;
-        margin: 0;
-        padding: 0;
-    }
-    .qran-top-manual-container {
-        max-width: 900px;
-        margin: 2rem auto;
-        padding: 2rem;
-        background-color: var(--color-surface);
-        border-radius: 16px;
-        border: 1px solid var(--color-border-default);
-        box-shadow: 0 4px 16px rgba(0,0,0,0.04);
-    }
-    .qran-top-manual-body header {
-        border-bottom: 2px solid var(--color-primary);
-        padding-bottom: 1.5rem;
-        margin-bottom: 2rem;
-        text-align: center;
-    }
-    .qran-top-manual-body h1 {
-        color: var(--color-primary-text-strong);
-        font-size: 2.3rem;
-        margin: 0;
-    }
-    .qran-top-manual-body h2 {
-        color: var(--color-primary-text);
-        font-size: 1.6rem;
-        margin-top: 2.5rem;
-        margin-bottom: 1rem;
-        border-bottom: 1px solid var(--color-border-subtle);
-        padding-bottom: 0.5rem;
-    }
-    .qran-top-manual-body h3 {
-        color: var(--color-text-primary);
-        font-size: 1.3rem;
-        margin-top: 1.2rem;
-        margin-bottom: 0.5rem;
-    }
-    .qran-top-manual-body p {
-        font-size: 1.05rem;
-        margin-bottom: 1rem;
-        color: var(--color-text-secondary);
-    }
-    .qran-top-manual-body ul {
-        list-style: none;
-        padding: 0;
-    }
-    .qran-top-manual-body li {
-        background-color: var(--color-surface-subtle);
-        border-right: 4px solid var(--color-primary);
-        padding: 1rem;
-        margin-bottom: 1rem;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-    }
-    .qran-top-manual-body .icon-svg {
-        width: 24px;
-        height: 24px;
-        flex-shrink: 0;
-        stroke: var(--color-primary-text);
-        fill: var(--color-text-muted);
-    }
-    .qran-top-manual-body .feature-icon {
-        width: 32px;
-        height: 32px;
-        flex-shrink: 0;
-        stroke: var(--color-primary-text);
-    }
-    .qran-top-manual-body strong {
-        color: var(--color-primary-text-strong);
-    }
-    .qran-top-manual-body code {
-        background-color: var(--color-surface-hover);
-        padding: 0.2rem 0.5rem;
-        border-radius: 4px;
-        font-family: monospace;
-        font-size: 1rem;
-    }
-    .qran-top-manual-body .note {
-        background-color: var(--color-surface-subtle);
-        border-right: 4px solid #f59e0b;
-        padding: 1rem;
-        margin-top: 1.5rem;
-        border-radius: 12px;
-    }
-    .qran-top-manual-body .feature-title {
-        font-size: 1.15rem;
-        font-weight: 700;
-        color: var(--color-text-primary);
-        margin-bottom: 0.25rem;
-    }
-    .qran-top-manual-body .feature-description {
-        font-size: 0.95rem;
-        color: var(--color-text-secondary);
-    }
-    .qran-top-manual-body .sign-symbol {
-        font-family: 'Uthman', 'Amiri Quran', serif;
-        font-size: 1.8rem;
-        color: var(--color-primary);
-        background-color: var(--color-surface);
-        width: 50px;
-        height: 50px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 50%;
-        border: 2px solid var(--color-border-subtle);
-        flex-shrink: 0;
-    }
-    .qran-top-manual-body footer {
-        text-align: center;
-        margin-top: 3rem;
-        padding-top: 1.5rem;
-        border-top: 1px solid var(--color-border-default);
-        color: var(--color-text-muted);
-    }
-    .qran-top-manual-body a {
-        color: var(--color-primary-text);
-        text-decoration: none;
-    }
-    .qran-top-manual-body a:hover {
-        text-decoration: underline;
-    }
-`;
+import {
+  ArrowLeftIcon,
+  BookmarkIcon,
+  ChartBarIcon,
+  CogIcon,
+  LightBulbIcon,
+  SearchIcon,
+  SparklesIcon,
+  SpeakerWaveIcon,
+  UsersIcon,
+  BookOpenIcon,
+} from './icons';
+import {
+  UnifiedAyahBadge,
+  UnifiedHizbBadge,
+  UnifiedJuzBadge,
+  UnifiedPageBadge,
+  UnifiedSurahBadge,
+} from './QuranUnifiedBadges';
 
 const ManualView: React.FC = () => {
-    return (
-        <>
-            <style>{manualStyles}</style>
-            <div className="qran-top-manual-body">
-                <div className="qran-top-manual-container">
-                    <header>
-                        <h1>دليل استخدام تطبيق الباحث في المصحف الشريف</h1>
-                        <p>شرح تفصيلي شامل لآلية عمل التطبيق، فلسفته، الختمات الجماعية، وميزاته الأساسية (تحديث 2026).</p>
-                    </header>
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
-                    <section id="general-idea">
-                        <h2>الفكرة العامة والفلسفة</h2>
-                        <p>
-                            تطبيق <strong>الباحث في المصحف الشريف</strong> هو أداة متطورة صُممت لتسهيل تلاوة القرآن الكريم والبحث الدقيق فيه وتعميق تدبر آياته ومشاركة ختماته. يعتمد التطبيق على الدمج بين الدقة التقنية العالية وسهولة الاستخدام السلسة، مستخدماً نسختين معتمدتين:
-                        </p>
-                        <ul>
-                            <li>
-                                <div>
-                                    <h3 className="feature-title">الرسم العثماني الأصيل</h3>
-                                    <p className="feature-description">مطابق لمصحف المدينة المنورة لتجربة قراءة بصرية مريحة مع كافة علامات الضبط والتجويد والوقف المعتمدة.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div>
-                                    <h3 className="feature-title">الرسم الإملائي المبسط</h3>
-                                    <p className="feature-description">محرك بحث فائق السرعة يدعم البحث بالصوت والكلمات والعبارات والجذور مع إحصائيات دقيقة فورية.</p>
-                                </div>
-                            </li>
-                        </ul>
-                    </section>
+  const navigateHash = (e: React.MouseEvent<HTMLAnchorElement>, hash: string) => {
+    e.preventDefault();
+    window.location.hash = hash;
+  };
 
-                    <section id="notebook-and-export">
-                        <h2>دليل الدفتر والطباعة والتصدير المتقدم</h2>
-                        <p>
-                            يشتمل التطبيق على نظام متكامل لحفظ الآيات وتدوين الفوائد وطباعتها وتصديرها بمرونة استثنائية:
-                        </p>
-                        <ul>
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" /></svg>
-                                <div>
-                                    <h3 className="feature-title">1. الحفظ السريع بنقرة واحدة</h3>
-                                    <p className="feature-description">عند تصفحك لأي سورة أو صفحة أو عند البحث، اضغط على زر الحفظ بجانب الآية لإضافتها فوراً إلى دفترك الخاص.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" /></svg>
-                                <div>
-                                    <h3 className="feature-title">2. الحفظ الذكي والتعديل والاقتطاع</h3>
-                                    <p className="feature-description">يمكنك اقتطاع جملة معينة من الآية أو وضع خط تحت كلمات محددة، ويتم حفظ التعديل تلقائياً في المتصفح بكفاءة تخزين عالية، مع إمكانية استعادة النص الكامل بنقرة واحدة.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
-                                <div>
-                                    <h3 className="feature-title">3. التصدير المباشر لملفات وورد Word (.doc)</h3>
-                                    <p className="feature-description">تصدير جميع الآيات المحفوظة والملاحظات إلى مستند وورد منسق ومضبوط لليمين، مع دعم جداول الأذكار والقوائم والخطوط الكبيرة بنقرة واحدة مباشرة من المتصفح.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M6.72 13.829c-.24-1.047-.72-2.016-1.44-2.829m13.44 0a8.96 8.96 0 0 0-1.44 2.829M12 21a8.966 8.966 0 0 1-5.98-2.28 9.01 9.01 0 0 1-2.9-5.72A9 9 0 1 1 12 21Z" /></svg>
-                                <div>
-                                    <h3 className="feature-title">4. محرك الطباعة الموفر للحبر والأوراق</h3>
-                                    <p className="feature-description">صفحة طباعة متخصصة تتيح تخصيص العنوان، وإخفاء/إظهار التفسير والملاحظات، ودعم النمط الأحادي (Monochrome) لتوفير الحبر وتنسيق ورقة A4 بدقة متناهية.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" /></svg>
-                                <div>
-                                    <h3 className="feature-title">5. النسخ الاحتياطي والاستيراد والتصدير</h3>
-                                    <p className="feature-description">يمكنك تصدير كامل محتويات الدفتر كملف JSON واستعادته على أي جهاز آخر في أي وقت دون الحاجة لإنشاء حساب.</p>
-                                </div>
-                            </li>
-                        </ul>
-                    </section>
+  const sections = [
+    { id: 'unified-icons', label: 'دليل الأيقونات الموحدة' },
+    { id: 'reading-secrets', label: 'أسرار القراءة والتفاعل' },
+    { id: 'search-commands', label: 'حيل وأوامر البحث' },
+    { id: 'notebook-export', label: 'الدفتر والطباعة وWord' },
+    { id: 'structure-labs', label: 'مختبرات بنية المصحف' },
+    { id: 'audio-khatmah-shortcuts', label: 'التلاوة والختمة والاختصارات' },
+  ];
 
-                    <section id="khatmat-system">
-                        <h2>دليل نظام الختمات القرآنية الجماعية</h2>
-                        <p>
-                            يوفر التطبيق منصة تفاعلية متكاملة للختمات الجماعية لمشاركة قراءة أجزاء القرآن الكريم بين العائلات والأصدقاء:
-                        </p>
-                        <ul>
-                            <li>
-                                <div>
-                                    <h3 className="feature-title">1. إنشاء الختمة وتخصيصها</h3>
-                                    <p className="feature-description">يمكن لأي قارئ إنشاء ختمة جديدة وتحديد عنوانها، والإهداء (لوجه الله، لفقيد، أو لشفاء مريض)، وتحديد موعد إنجاز الختمة.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div>
-                                    <h3 className="feature-title">2. حجز الأجزاء وقراءتها</h3>
-                                    <p className="feature-description">يظهر جدول الأجزاء الـ 30 بوضوح. ينقر القارئ على أي جزء متاح لتسجيل اسمه وحجزه، ثم يمكنه القراءة مباشرة من المصحف وتأكيد القراءة بضغطة زر واحدة.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div>
-                                    <h3 className="feature-title">3. مؤشرات الحجز والإنجاز</h3>
-                                    <p className="feature-description">بطاقات وشريط تقدم ذكي يعرض نسبة الحجز (كم جزء تم حجزه) ونسبة الإنجاز (كم جزء تم الانتهاء من قراءته فعلياً).</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div>
-                                    <h3 className="feature-title">4. المشاركة السريعة الفورية</h3>
-                                    <p className="feature-description">أزرار مباشرة تتيح نسخ الرابط، أو إرسال الختمة إلى مجموعات واتساب وتيليجرام مباشرة ليشارك الجميع فوراً.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div>
-                                    <h3 className="feature-title">5. القفل التلقائي ودعاء الختم</h3>
-                                    <p className="feature-description">عند بلوغ تاريخ الختمة تُعتبر الأجزاء المحجوزة منجزة وتُقفل التعديلات تلقائياً، ومع اكتمال الختمة تظهر بطاقة دعاء ختم القرآن الكريم المبارك.</p>
-                                </div>
-                            </li>
-                        </ul>
-                    </section>
+  return (
+    <div className="animate-fade-in w-full max-w-4xl mx-auto px-4 py-8 text-text-primary" dir="rtl">
+      {/* Header */}
+      <header className="text-center mb-8 space-y-3">
+        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-xs">
+          <BookOpenIcon className="w-8 h-8" />
+        </div>
+        <h1 className="text-2xl sm:text-4xl font-extrabold text-text-primary">
+          دليل استخدام البرنامج والمزايا الخفية
+        </h1>
+        <p className="text-sm sm:text-base text-text-secondary max-w-2xl mx-auto leading-relaxed">
+          مرجع عملي مختصر يشرح كيف تستخدم أدوات «الباحث» كافةً، ويكشف لك الاختصارات والمزايا المتقدمة داخل الآيات ومحرك البحث والدفتر.
+        </p>
 
-                    <section id="quran-signs">
-                        <h2>دليل علامات وضبط المصحف الشريف</h2>
-                        <p>يستخدم مصحف المدينة المنورة علامات دقيقة لضبط التلاوة والتجويد والوقف:</p>
-                        
-                        <h3>أولاً: علامات الوقف</h3>
-                        <ul>
-                            <li>
-                                <div className="sign-symbol">مـ</div>
-                                <div>
-                                    <h3 className="feature-title">الوقف اللازم</h3>
-                                    <p className="feature-description">يلزم الوقف هنا، لأن الوصل قد يغير المعنى ويوهم غير المراد.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div className="sign-symbol">لا</div>
-                                <div>
-                                    <h3 className="feature-title">الوقف الممنوع</h3>
-                                    <p className="feature-description">لا يجوز الوقف هنا إلا لضرورة لانقطاع النفس، ويُعاد ما قبله عند الاستئناف.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div className="sign-symbol">ج</div>
-                                <div>
-                                    <h3 className="feature-title">الوقف الجائز</h3>
-                                    <p className="feature-description">يجوز الوقف ويجوز الوصل بمستوى متساوٍ.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div className="sign-symbol">صلى</div>
-                                <div>
-                                    <h3 className="feature-title">الوصل أولى</h3>
-                                    <p className="feature-description">يجوز الوقف، ولكن الوصل أفضل لإتمام المعنى وتماسكه.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div className="sign-symbol">قلى</div>
-                                <div>
-                                    <h3 className="feature-title">الوقف أولى</h3>
-                                    <p className="feature-description">يجوز الوصل، ولكن الوقف أتم وأولى.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div className="sign-symbol" style={{fontSize: '1.2rem'}}>∴ ∴</div>
-                                <div>
-                                    <h3 className="feature-title">وقف التعانق (المراقبة)</h3>
-                                    <p className="feature-description">إذا وقفت على أحد الموضعين، فلا تقف على الموضع الآخر.</p>
-                                </div>
-                            </li>
-                        </ul>
+        {/* Quick Section Jump Bar */}
+        <nav
+          aria-label="فهرس الدليل"
+          className="pt-3 flex flex-wrap items-center justify-center gap-2"
+        >
+          {sections.map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => scrollToSection(sec.id)}
+              className="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-surface border border-border-default text-text-secondary hover:text-primary hover:border-primary/40 hover:bg-surface-hover transition-colors cursor-pointer"
+            >
+              {sec.label}
+            </button>
+          ))}
+        </nav>
+      </header>
 
-                        <h3>ثانياً: علامات ضبط التجويد</h3>
-                        <ul>
-                            <li>
-                                <div className="sign-symbol">~</div>
-                                <div>
-                                    <h3 className="feature-title">علامة المد</h3>
-                                    <p className="feature-description">توضع فوق الحرف للدلالة على مد زائد عن المد الطبيعي (أكثر من حركتين).</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div className="sign-symbol">ۢ</div>
-                                <div>
-                                    <h3 className="feature-title">الميم الصغيرة (الإقلاب)</h3>
-                                    <p className="feature-description">توضع فوق النون الساكنة لتدل على قلب النون إلى ميم مخفاة عند ملاقاتها للباء.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div className="sign-symbol">حـ</div>
-                                <div>
-                                    <h3 className="feature-title">رأس الخاء (الإظهار)</h3>
-                                    <p className="feature-description">توضع فوق الحرف الساكن لتدل على وجوب إظهاره وسكونه التام.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <div className="sign-symbol">○</div>
-                                <div>
-                                    <h3 className="feature-title">الصفر المستدير</h3>
-                                    <p className="feature-description">يدل على زيادة الحرف في الرسم وعدم نطقه لا وصلاً ولا وقفاً.</p>
-                                </div>
-                            </li>
-                        </ul>
-                    </section>
+      <main className="space-y-8">
+        {/* 1. Unified Icons Guide */}
+        <section
+          id="unified-icons"
+          className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-4 scroll-mt-20"
+        >
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
+              1. دليل الأيقونات الموحدة في كل شاشات البرنامج
+            </h2>
+            <p className="text-sm text-text-secondary mt-1 leading-relaxed">
+              تعتمد واجهة التطبيق 5 رموز ثابتة وموحدة في الفهرس، ورأس السورة، ونتائج البحث، والدفتر، والسجل؛ بحيث تعرف معنى أي رقم بمجرد النظر، ويمكنك النقر على أي رمز لتنفيذ إجراء مباشر:
+            </p>
+          </div>
 
-                    <section id="key-features">
-                        <h2>أهم ميزات التطبيق المتقدمة</h2>
-                        <ul>
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
-                                <div>
-                                    <h3 className="feature-title">فهرسة وتنقل فوري</h3>
-                                    <p className="feature-description">الوصول السريع إلى السور، الأجزاء، الأحزاب، والصفحات المصحفية مع حفظ موضع القراءة تلقائياً.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z" /></svg>
-                                <div>
-                                    <h3 className="feature-title">الاستماع الصوتي المتقن</h3>
-                                    <p className="feature-description">تلاوات خاشعة لعدد كبير من كبار القراء، مع إمكانية تكرار الآية والتشغيل المتواصل والانتقال الآلي.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
-                                <div>
-                                    <h3 className="feature-title">البحث النصي والصوتي الذكي</h3>
-                                    <p className="feature-description">محرك بحث يعالج الهمزات والتشكيل واللواحق، مع تحليل الكلمات المقترحة وجذور المفردات وإحصائيات الورود.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" /></svg>
-                                <div>
-                                    <h3 className="feature-title">الدفتر الذكي والطباعة الموفرة والتصدير لـ Word</h3>
-                                    <p className="feature-description">احفظ آياتك، اقتطع النصوص المهمة بذكاء، دوّن الفوائد، وصدّر لمستندات وورد Word (.doc) أو اطبع بجداول منسقة موفرة للحبر.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" /></svg>
-                                <div>
-                                    <h3 className="feature-title">أدوات استكشاف فريدة (رحلة الرقم والمتشابهات)</h3>
-                                    <p className="feature-description">استكشف جميع الآيات التي تحمل نفس الرقم في سور القرآن، أو قفز بين تكرارات الكلمة الواحدة في كامل المصحف.</p>
-                                </div>
-                            </li>
-                            
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5ZM13.5 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5Z" /></svg>
-                                <div>
-                                    <h3 className="feature-title">أدوات البنية القرآنية</h3>
-                                    <p className="feature-description">يشمل المصفوفة الأبجدية الشاملة لكامل القرآن مع شريط التقدم، وماسح الآيات النورانية والتحكم بحرف الواو، وماسح الحروف الأبجدية، والمصفوفة النورانية لاستخراج بصمة الكلمات في الفواتح المقطعة، وتحليل أزواج السور والفروق القرآنية.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <svg className="feature-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 0 0 6 3.75v16.5a2.25 2.25 0 0 0 2.25 2.25h7.5A2.25 2.25 0 0 0 18 20.25V3.75a2.25 2.25 0 0 0-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" /></svg>
-                                <div>
-                                    <h3 className="feature-title">تطبيق تقدمي PWA وتخزين بدون إنترنت</h3>
-                                    <p className="feature-description">يعمل على كافة الأجهزة والشاشات مع إمكانية التثبيت والتصفح دون الحاجة لاتصال مستمر بالإنترنت.</p>
-                                </div>
-                            </li>
-                        </ul>
-                    </section>
-
-                    <section id="ai-api-key">
-                        <h2>مفتاح الذكاء الاصطناعي (Gemini API)</h2>
-                        <p>
-                            يتيح التطبيق ميزة التحليل البياني والربط بين الآيات المتشابهة بدعم نماذج الذكاء الاصطناعي. يمكنك استخدام مفتاحك المجاني من Google AI Studio لتفعيل الميزة بأمان تام.
-                        </p>
-                        <ul>
-                            <li>
-                                <div>
-                                    <strong>1. فتح Google AI Studio:</strong> توجه إلى <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">https://aistudio.google.com/app/apikey</a>.
-                                </div>
-                            </li>
-                            <li>
-                                <div>
-                                    <strong>2. إنشاء المفتاح:</strong> سجّل دخولك بحساب Google واضغط على "Create API key".
-                                </div>
-                            </li>
-                            <li>
-                                <div>
-                                    <strong>3. حفظ المفتاح في التطبيق:</strong> الصق المفتاح في <strong>الإعدادات &larr; الذكاء الاصطناعي</strong>.
-                                </div>
-                            </li>
-                        </ul>
-                        <div className="note">
-                            <p>
-                                <strong>تأكيد الأمان:</strong> يتم حفظ المفتاح مشفراً ومحلياً على جهازك فقط ولا يمر عبر خوادمنا إطلاقاً.
-                            </p>
-                        </div>
-                    </section>
-
-                    <section id="disclaimer-and-sources">
-                        <h2>المصادر وإخلاء المسؤولية</h2>
-                        <p>
-                            نصوص القرآن الكريم مستمدة من واجهات موثوقة ومطابقة لطبعة مجمع الملك فهد لطباعة المصحف الشريف. التسجيلات الصوتية مستضافة عبر شبكات مفتوحة معتمدة (EveryAyah و Islamic Network).
-                        </p>
-                        <div className="note">
-                            <p>
-                                <strong>للتواصل والإبلاغ عن أي ملاحظات أو مقترحات:</strong>
-                                <br />
-                                <a href="https://t.me/aboharon_com" target="_blank" rel="noopener noreferrer">t.me/aboharon_com</a>
-                            </p>
-                        </div>
-
-                        <div className="note" style={{marginTop: '1rem', background: 'var(--color-surface-subtle)'}}>
-                            <div style={{display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem'}}>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-                                <strong>الكود المصدري (مفتوح المصدر):</strong>
-                            </div>
-                            <p style={{margin: 0}}>
-                                المشروع متوفر كبرنامج مفتوح المصدر على منصة GitHub:
-                                <br />
-                                <a href="https://github.com/kw-co/qran.top" target="_blank" rel="noopener noreferrer" style={{wordBreak: 'break-all'}}>https://github.com/kw-co/qran.top</a>
-                            </p>
-                        </div>
-                    </section>
-
-                    <footer>
-                        <p>جميع الحقوق محفوظة &copy; 2026 - <a href="https://aboharon.com" target="_blank" rel="noopener noreferrer">aboharon.com</a></p>
-                    </footer>
-                </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-surface-subtle border border-border-default">
+              <UnifiedPageBadge pageNumber={604} size="lg" asSpan />
+              <div className="space-y-1">
+                <h3 className="font-bold text-sm sm:text-base text-text-primary">رمز الصفحة (ورقة مطوية)</h3>
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  يدل دائماً على رقم الصفحة في مصحف المدينة (1–604). النقر عليه من أسفل السورة يتيح <strong>نسخ نص الصفحة كاملةً</strong> أو الانتقال إليها.
+                </p>
+              </div>
             </div>
-        </>
-    );
+
+            <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-surface-subtle border border-border-default">
+              <UnifiedJuzBadge juzNumber={30} size="lg" asSpan />
+              <div className="space-y-1">
+                <h3 className="font-bold text-sm sm:text-base text-text-primary">رمز الجزء (مصحف مفتوح)</h3>
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  يدل على رقم الجزء القرآني (1–30). النقر عليه يفتح نافذة تفصيلية تضم موضوعات الجزء وصفحاته والسور التي يضمها.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-surface-subtle border border-border-default">
+              <UnifiedHizbBadge hizbNumber={60} size="lg" asSpan />
+              <div className="space-y-1">
+                <h3 className="font-bold text-sm sm:text-base text-text-primary">رمز الحزب والربع (النجمة الثمانية)</h3>
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  يدل على رقم الحزب (1–60) أو الربع (1–240). النقر عليه يعرض أرباع الحزب الأربعة ونقاط بدايتها مع الانتقال المباشر.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-surface-subtle border border-border-default">
+              <UnifiedAyahBadge ayahNumber={255} size="lg" asSpan />
+              <div className="space-y-1">
+                <h3 className="font-bold text-sm sm:text-base text-text-primary">رمز الآية (الطوق المتوّج)</h3>
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  يدل على رقم الآية أو إجمالي <strong>عدد آيات السورة</strong>. النقر على الطوق بجانب أي آية يفتح قائمة الإجراءات الكاملة والتحديد المتعدد.
+                </p>
+              </div>
+            </div>
+
+            <div className="sm:col-span-2 flex items-start gap-3.5 p-3.5 rounded-xl bg-surface-subtle border border-border-default">
+              <UnifiedSurahBadge surahNumber={114} size="lg" asSpan />
+              <div className="space-y-1">
+                <h3 className="font-bold text-sm sm:text-base text-text-primary">رمز ترتيب السورة (الوسام السداسي)</h3>
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  يظهر بفراغ واضح بجانب اسم كل سورة (في الفهرس، ورأس صفحة القراءة، وبداية السور المتداخلة) لتمييز رقم ترتيب السورة في المصحف (1–114) عن عدد آياتها.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Reading & Hidden In-Ayah Interactions */}
+        <section
+          id="reading-secrets"
+          className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-4 scroll-mt-20"
+        >
+          <div className="flex items-center gap-2.5">
+            <SparklesIcon className="w-6 h-6 text-primary shrink-0" />
+            <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
+              2. أسرار القراءة والتفاعل المخفية داخل الآيات
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <h3 className="font-bold text-base text-text-primary">التبديل بين «عثماني» و«مصحف 604»</h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                من أعلى صفحة السورة يمكنك التبديل بين القراءة التسلسلية بالرسم العثماني (عثماني)، أو العرض البصري المطابق تماماً لصفحات مصحف المدينة الـ 604 سطراً بسطر (مصحف)، مع تشغيل التمرير السلس دون اتصال إنترنت.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <h3 className="font-bold text-base text-text-primary">النقر على أي كلمة داخل الآية</h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                لمس أي كلمة يفتح نافذة فورية تتيح: البحث عن الكلمة في كامل المصحف، عرض <strong>الإعراب والصرف والجذر</strong>، أو الاستماع لنطق الكلمة منفردة، كما يعرض شرح علامتي ۞ أو ۩ عند لمسهما.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <h3 className="font-bold text-base text-text-primary">التحديد المتعدد وحساب الكلمات والحروف</h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                اضغط على رقم الآية ← <strong>تحديد</strong> (أو اضغط <code className="px-1.5 py-0.5 rounded bg-surface border border-border-default font-mono text-xs">Ctrl / Cmd</code> + النقر على أرقام الآيات). يظهر شريط في الأسفل يحسب تلقائياً <strong>عدد الكلمات والحروف بالرسم العثماني</strong> للنص المحدد، مع إمكانية البحث بذلك العدد أو نسخ المجموعة أو حفظها دفعة واحدة.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <h3 className="font-bold text-base text-text-primary">المخطوطات التاريخية والتنويهات البحثية</h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                داخل قائمة رقم الآية تجد أيقونة المخطوط للانتقال مباشرة إلى صور المخطوطات التاريخية للآية في مشروع <strong>Corpus Coranicum</strong>، كما يظهر زر <strong>«تنويه»</strong> تلقائياً في الآيات التي تحوي أبحاثاً مسجلة.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <h3 className="font-bold text-base text-text-primary">شريط الجُمَّل المباشر أثناء القراءة</h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                عند تفعيل حساب الجُمَّل من <a href="#/settings" onClick={(e) => navigateHash(e, '#/settings')} className="text-primary font-bold hover:underline">الإعدادات</a>، يظهر شريط في صفحة القراءة والبحث للتبديل الفوري بين القيم العددية: <strong>شرقي</strong>، <strong>غربي</strong>، و<strong>زيتونة</strong> والنقر على أي كلمة لمعرفة تفصيل حروفها والبحث عن القيمة المماثلة.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <h3 className="font-bold text-base text-text-primary">نسخ صفحة كاملة وسجل الوقوف التلقائي</h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                النقر على رمز الصفحة أزرق اللون في شريط التذييل أو الترويسة ينسخ آيات الصفحة كاملةً مع مرجعها، بينما يسجل التطبيق آخر موضع قرأت منه تلقائياً داخل <a href="#/history" onClick={(e) => navigateHash(e, '#/history')} className="text-primary font-bold hover:underline">سجل القراءة</a>.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Search Engine Secrets & Quick Commands */}
+        <section
+          id="search-commands"
+          className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-4 scroll-mt-20"
+        >
+          <div className="flex items-center gap-2.5">
+            <SearchIcon className="w-6 h-6 text-primary shrink-0" />
+            <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
+              3. أسرار محرك البحث والأوامر السريعة
+            </h2>
+          </div>
+
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+                <h3 className="font-bold text-base text-text-primary">تصفية حية وتظليل فوري أثناء الكتابة</h3>
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  لا تحتاج دائماً لضغط Enter: في الصفحة الرئيسية يصفّي شريط البحث أسماء السور لحظياً، وداخل أي سورة يقوم بتظليل الكلمات المطابقة فوراً أثناء الكتابة.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+                <h3 className="font-bold text-base text-text-primary">الانتقال المباشر والبحث داخل سورة</h3>
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  اكتب مثلاً <code className="px-1.5 py-0.5 rounded bg-surface border border-border-default font-mono text-xs">2:255</code> أو <code className="px-1.5 py-0.5 rounded bg-surface border border-border-default font-mono text-xs">البقرة 255</code> للقفز المباشر للآية، أو استخدم زر <strong>البحث الصوتي</strong> (الميكروفون) لنطق العبارة.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-2.5">
+              <h3 className="font-bold text-base text-text-primary">أوضاع البحث الرقمي والإحصائي المتقدم</h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                عند كتابة رقم أو صيغة عددية، يتيح لك شريط النتائج الأعلى التبديل فوراً بين 5 أوضاع للتحليل الرقمي بالرسم العثماني:
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm">
+                <div className="p-2.5 rounded-lg bg-surface border border-border-default">
+                  <strong className="text-text-primary">رقم الآية:</strong>{' '}
+                  <span className="text-text-secondary">مثل كتابة <code className="font-mono">19</code> لجلب كل الآيات رقم 19 في جميع السور.</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-surface border border-border-default">
+                  <strong className="text-text-primary">الجُمَّل العثماني:</strong>{' '}
+                  <span className="text-text-secondary">مطابقة قيمة الكلمة أو الآية في شرقي / غربي / زيتونة.</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-surface border border-border-default">
+                  <strong className="text-text-primary">عدد الكلمات:</strong>{' '}
+                  <span className="text-text-secondary">اكتب <code className="font-mono">7 كلمات</code> أو مدى مثل <code className="font-mono">5-7 كلمات</code>.</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-surface border border-border-default">
+                  <strong className="text-text-primary">عدد الأحرف / مجموع الخانات:</strong>{' '}
+                  <span className="text-text-secondary">اكتب <code className="font-mono">5 حروف</code> أو <code className="font-mono">12 حرف آية</code> أو بدّل إلى <strong>مجموع الأرقام</strong>.</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+                <h3 className="font-bold text-base text-text-primary">الجذر والمطابقة التامة وخريطة الفواتح الـ 29</h3>
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  في نتائج البحث يمكنك تشغيل <strong>بحث بالجذر</strong> أو <strong>مطابقة تامة</strong> لحروف الكلمة دون لواحق، أو فتح درج <strong>السور الـ 29 ذات الفواتح المقطعة</strong> لتصفية النتائج فيها ومقارنة التوزيع.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+                <h3 className="font-bold text-base text-text-primary">نطاق بحث الحواميم المخصص</h3>
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  يتوفر مسار مخصص للبحث النصي والرقمي والجذري محصوراً داخل سور «حم» السبع عبر <a href="#/hm" onClick={(e) => navigateHash(e, '#/hm')} className="text-primary font-bold hover:underline">بحث الحواميم</a>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Smart Notebook, Export & Ink-Saving Print */}
+        <section
+          id="notebook-export"
+          className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-4 scroll-mt-20"
+        >
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2.5">
+              <BookmarkIcon className="w-6 h-6 text-primary shrink-0" />
+              <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
+                4. الدفتر الذكي، التصدير لـ Word، والطباعة الموفرة
+              </h2>
+            </div>
+            <a
+              href="#/saved"
+              onClick={(e) => navigateHash(e, '#/saved')}
+              className="text-xs font-bold text-primary hover:underline"
+            >
+              فتح الدفتر الآن ←
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <h3 className="font-bold text-base text-text-primary">الاقتطاع والتسطير واستعادة النص</h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                داخل أي بطاقة آية محفوظة في الدفتر يمكنك تحرير النص واقتطاع موضع الشاهد فقط أو وضع خط أسفل كلمات معينة، مع بقاء خيار <strong>«استعادة الآية كاملة»</strong> متاحاً في أي وقت.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <h3 className="font-bold text-base text-text-primary">الملاحظات والترتيب السريع</h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                أعد ترتيب الآيات لأعلى أو لأسفل لتجهيز بحث أو خطبة، واستخدم اختصار <code className="px-1.5 py-0.5 rounded bg-surface border border-border-default font-mono text-xs">Ctrl + Enter</code> لحفظ الملاحظات فوراً دون لمس الفأرة.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <h3 className="font-bold text-base text-text-primary">تصدير مباشر لملف Word (.doc)</h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                بضغطة زر يُنشئ التطبيق مستند وورد منسقاً للغة العربية (RTL) يضم الآيات المختارة والتفاسير وملاحظاتك بخطوط واضحة جاهزة للتحرير.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <h3 className="font-bold text-base text-text-primary">الطباعة A4 والنسخ الاحتياطي (JSON)</h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                تدعم صفحة الطباعة النمط الأحادي (<strong>Monochrome</strong>) الموفر للحبر وجداول مرتبة بمقاس A4. كما يمكنك تصدير نسخة JSON واستعادتها على أي جهاز آخر دون الحاجة لإنشاء حساب.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. Quran Structure & Research Labs */}
+        <section
+          id="structure-labs"
+          className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-4 scroll-mt-20"
+        >
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2.5">
+              <LightBulbIcon className="w-6 h-6 text-primary shrink-0" />
+              <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
+                5. مختبرات بنية المصحف والتحليل الرقمي
+              </h2>
+            </div>
+            <a
+              href="#/structure"
+              onClick={(e) => navigateHash(e, '#/structure')}
+              className="text-xs font-bold text-primary hover:underline"
+            >
+              دخول فهرس البنية (أيقونة 💡) ←
+            </a>
+          </div>
+
+          <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+            في أسفل القائمة الجانبية توجد أيقونة المصباح (<LightBulbIcon className="w-4 h-4 inline text-primary mx-0.5" />) التي تفتح بوابة مختبرات التحليل القرآني داخل التطبيق:
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs sm:text-sm">
+            <a href="#/hijazi" onClick={(e) => navigateHash(e, '#/hijazi')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
+              <h3 className="font-bold text-text-primary">محاكي الخط الحجازي والمخطوطات</h3>
+              <p className="text-xs text-text-secondary">استعراض الآيات بالخط الحجازي المبكر والمجرد من النقط والتشكيل.</p>
+            </a>
+            <a href="#/letter-matrix" onClick={(e) => navigateHash(e, '#/letter-matrix')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
+              <h3 className="font-bold text-text-primary">المصفوفة الأبجدية الشاملة</h3>
+              <p className="text-xs text-text-secondary">تتبع حضور الحروف الـ 28 وتوزعها عبر سور وآيات المصحف.</p>
+            </a>
+            <a href="#/alm" onClick={(e) => navigateHash(e, '#/alm')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
+              <h3 className="font-bold text-text-primary">الفواتح المقطعة وأزواج السور</h3>
+              <p className="text-xs text-text-secondary">تقاطع الحروف النورانية ومعجمها ودراسة اقتران السور وتماثلها.</p>
+            </a>
+            <a href="#/word-geometry" onClick={(e) => navigateHash(e, '#/word-geometry')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
+              <h3 className="font-bold text-text-primary">مركز ثقل المفردة وهندسة السور</h3>
+              <p className="text-xs text-text-secondary">قياس التموضع الهندسي ومراكز الثقل الرقمي للكلمات والسور.</p>
+            </a>
+            <a href="#/cipher-lab" onClick={(e) => navigateHash(e, '#/cipher-lab')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
+              <h3 className="font-bold text-text-primary">مختبر التشفير النوراني وميزان الواو</h3>
+              <p className="text-xs text-text-secondary">فحص الشيفرات النورانية العكسية وميزان حرف الواو في الجذور الثلاثية.</p>
+            </a>
+            <a href="#/fingerprint" onClick={(e) => navigateHash(e, '#/fingerprint')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
+              <h3 className="font-bold text-text-primary">البصمة الثنائية 01 وتحليل المفردة</h3>
+              <p className="text-xs text-text-secondary">تحويل حضور الحروف لبصمة 01 رقمية واستخراج بطاقات إحصاء المفردة.</p>
+            </a>
+          </div>
+        </section>
+
+        {/* 6. Audio, Group Khatmah & Power Shortcuts */}
+        <section
+          id="audio-khatmah-shortcuts"
+          className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-4 scroll-mt-20"
+        >
+          <div className="flex items-center gap-2.5">
+            <CogIcon className="w-6 h-6 text-primary shrink-0" />
+            <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
+              6. التلاوة الصوتية، الختمات الجماعية، واختصارات خفية مهمة
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <div className="flex items-center gap-2">
+                <SpeakerWaveIcon className="w-5 h-5 text-primary shrink-0" />
+                <h3 className="font-bold text-base text-text-primary">المشغل الصوتي وتقليب الصفحات الآلي</h3>
+              </div>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                عند الاستماع يقلب البرنامج الصفحات تلقائياً مع القارئ، ويتيح تحديد نطاق القراءة (ختمة كاملة، جزء واحد، أجزاء مختارة، أو سور محددة) مع ضبط التكرار وسرعة القراءة ومدة السكتة.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <div className="flex items-center gap-2">
+                <UsersIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <h3 className="font-bold text-base text-text-primary">الختمات الجماعية التفاعلية</h3>
+              </div>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                من <a href="#/khatmah" onClick={(e) => navigateHash(e, '#/khatmah')} className="text-primary font-bold hover:underline">الختمة الجماعية</a> يمكنك إنشاء ختمة، تحديد موعدها، مشاركة رابطها على واتساب وتيليجرام، وحجز الأجزاء 1–30 ومتابعة نسبة الإنجاز حتى دعاء الختم.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-primary/5 border border-primary/25 space-y-1.5">
+              <h3 className="font-bold text-base text-primary-text-strong">
+                اختصار التحديث الفوري السريع (مرتان على الشعار)
+              </h3>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                النقر السريع <strong>مرتين متتاليتين</strong> على شعار «الباحث» في الشريط العلوي يمسح الكاش القديم ويجلب أحدث نسخة من التطبيق فوراً <strong>دون أن يفقد دفترك أو إعداداتك المحفوظة</strong> (يتوفر الزر أيضاً أسفل القائمة الجانبية).
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
+              <div className="flex items-center gap-2">
+                <ChartBarIcon className="w-5 h-5 text-primary shrink-0" />
+                <h3 className="font-bold text-base text-text-primary">توفير المساحة، 4 ثيمات، وتثبيت PWA</h3>
+              </div>
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                يختفي شريط البحث وشريط الأدوات السفلي تلقائياً عند التمرير للأسفل لإعطائك أكبر مساحة للقراءة، وتستطيع التبديل بين 4 مظاهر لونية من <a href="#/settings" onClick={(e) => navigateHash(e, '#/settings')} className="text-primary font-bold hover:underline">الإعدادات</a> أو تثبيت البرنامج على هاتفك للعمل دون إنترنت.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Quick pointer for Mushaf script signs (kept outside app manual) */}
+        <aside className="p-4 rounded-2xl bg-surface-subtle border border-border-default flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h3 className="font-bold text-sm sm:text-base text-text-primary">
+              تبحث عن علامات الوقف ومواضع السجدات في المصحف؟
+            </h3>
+            <p className="text-xs sm:text-sm text-text-secondary">
+              علامات الوقف وضبط المصحف والسجدات الـ 15 مفصولة عن دليل البرنامج وتجدها مع الأمثلة القرآنية داخل الفهرس الرئيسي في تبويب «الرموز والسجدات».
+            </p>
+          </div>
+          <a
+            href="#/?tab=symbols"
+            onClick={(e) => navigateHash(e, '#/?tab=symbols')}
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs sm:text-sm font-bold hover:bg-primary-hover transition-colors"
+          >
+            <span>فتح الرموز والسجدات</span>
+            <ArrowLeftIcon className="w-4 h-4" />
+          </a>
+        </aside>
+      </main>
+
+      <footer className="mt-10 pt-6 border-t border-border-default flex flex-wrap items-center justify-center gap-4 text-sm font-bold">
+        <a
+          href="#/"
+          onClick={(e) => navigateHash(e, '#/')}
+          className="inline-flex items-center gap-2 text-primary hover:text-primary-hover transition-colors"
+        >
+          <ArrowLeftIcon className="w-4 h-4" />
+          <span>العودة إلى الفهرس الرئيسي</span>
+        </a>
+        <span className="text-border-default">•</span>
+        <a
+          href="#/about"
+          onClick={(e) => navigateHash(e, '#/about')}
+          className="text-text-secondary hover:text-primary transition-colors"
+        >
+          عن التطبيق والمصادر
+        </a>
+      </footer>
+    </div>
+  );
 };
 
 export default ManualView;

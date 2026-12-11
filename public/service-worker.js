@@ -230,6 +230,7 @@ self.addEventListener('fetch', event => {
           if (typeof navigator !== 'undefined' && navigator.onLine === false) {
             return cached;
           }
+          event.waitUntil(networkFetch.catch(() => {}));
           return Promise.race([
             networkFetch.catch(() => cached),
             new Promise(resolve => setTimeout(() => resolve(cached), 2500))

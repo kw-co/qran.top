@@ -1,6 +1,8 @@
 import React from 'react';
 import type { Ayah } from '../types';
-import { ClearIcon, DocumentDuplicateIcon } from './icons';
+import { ClearIcon } from './icons';
+import { UnifiedPageBadge, UnifiedSurahBadge, UnifiedAyahBadge } from './QuranUnifiedBadges';
+import { formatSurahNameForDisplay } from '../utils/text';
 
 interface PageCompanionsModalProps {
     data: {
@@ -34,9 +36,9 @@ const PageCompanionsModal: React.FC<PageCompanionsModalProps> = ({ data, onClose
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="p-5 border-b border-border-default flex justify-between items-center flex-shrink-0">
-                    <h2 id="page-companions-title" className="text-xl font-bold text-text-primary flex items-center gap-2">
-                        <DocumentDuplicateIcon className="w-6 h-6 text-blue-600" />
-                        رفقاء الصفحة رقم {data.page}
+                    <h2 id="page-companions-title" className="text-xl font-bold text-text-primary flex items-center gap-2.5">
+                        <UnifiedPageBadge pageNumber={data.page} size="md" asSpan />
+                        <span>رفقاء الصفحة {data.page}</span>
                     </h2>
                     <button onClick={onClose} className="p-2 rounded-full hover:bg-surface-hover" aria-label="إغلاق">
                         <ClearIcon className="w-5 h-5" />
@@ -50,14 +52,16 @@ const PageCompanionsModal: React.FC<PageCompanionsModalProps> = ({ data, onClose
                                 <a 
                                     href={`#/surah/${ayah.surah!.number}?ayah=${ayah.numberInSurah}`}
                                     onClick={handleAyahClick}
-                                    className="block p-2 rounded-md hover:bg-surface-subtle"
+                                    className="block p-2 rounded-md hover:bg-surface-subtle transition-colors"
                                 >
-                                    <p className="font-quran text-lg text-text-primary mb-1" dir="rtl">
+                                    <p className="font-quran text-lg text-text-primary mb-2" dir="rtl">
                                         {ayah.text}
                                     </p>
-                                    <p className="text-sm font-bold text-primary-text">
-                                        {ayah.surah?.name} - الآية {ayah.numberInSurah}
-                                    </p>
+                                    <div className="flex items-center gap-2 text-sm font-bold text-primary-text">
+                                        <UnifiedSurahBadge surahNumber={ayah.surah!.number} size="sm" asSpan />
+                                        <span>سورة {formatSurahNameForDisplay(ayah.surah?.name)}</span>
+                                        <UnifiedAyahBadge ayahNumber={ayah.numberInSurah} size="sm" asSpan />
+                                    </div>
                                 </a>
                             </li>
                         ))}

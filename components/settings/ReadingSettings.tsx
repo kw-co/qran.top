@@ -106,15 +106,8 @@ const ReadingSettings: React.FC = () => {
         startFontDownload,
         cancelFontDownload,
         removeMushafFonts,
-        // Shamarly
-        mushafType, setMushafType,
-        isShamarlyDownloaded,
-        isDownloadingShamarly,
-        shamarlyDownloadProgress,
-        startShamarlyDownload,
-        cancelShamarlyDownload,
-        removeShamarlyMushaf,
-        enableShamarlyInHeader, setEnableShamarlyInHeader,
+        // Madinah Mushaf Type
+        setMushafType,
         hideMushafFrames, setHideMushafFrames,
         ayahHighlightDuration, setAyahHighlightDuration,
         showJummal, setShowJummal,
@@ -136,24 +129,8 @@ const ReadingSettings: React.FC = () => {
         cancelFontDownload();
     };
 
-    const handleDownloadShamarly = async (e: React.MouseEvent) => {
-        e.stopPropagation();
-        await startShamarlyDownload();
-    };
-
-    const handleDeleteShamarly = async (e: React.MouseEvent) => {
-        e.stopPropagation();
-        await removeShamarlyMushaf();
-    };
-
-    const handleCancelShamarlyDownload = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        cancelShamarlyDownload();
-    };
-
     const isUthmaniSelected = fontStyle === 'uthmani';
-    const isMadinahSelected = fontStyle === 'mushaf' && mushafType === 'madinah';
-    const isShamarlySelected = fontStyle === 'mushaf' && mushafType === 'shamarly';
+    const isMadinahSelected = fontStyle === 'mushaf';
 
     return (
         <div className="animate-fade-in space-y-6">
@@ -163,20 +140,18 @@ const ReadingSettings: React.FC = () => {
                 <p className="text-xs text-text-muted mt-0.5">خصص طبعة المصحف، الخط، الحجم، وسلوك التفاعل مع الكلمات والآيات.</p>
             </div>
 
-            {/* 1. Primary Reading Mode & Mushaf Selection (Uthmani, Madinah, Shamarly) */}
+            {/* 1. Primary Reading Mode & Mushaf Selection (Uthmani, Madinah) */}
             <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-text-muted uppercase tracking-wider block">
                         طريقة عرض وقراءة القرآن
                     </label>
                     <span className="text-[11px] text-text-muted font-medium">
-                        {isUthmaniSelected && 'الرسم العثماني القياسي'}
-                        {isMadinahSelected && 'مصحف المدينة (٦٠٤ صفحة)'}
-                        {isShamarlySelected && 'مصحف الشمرلي (٥٢٢ صفحة)'}
+                        {isUthmaniSelected ? 'الرسم العثماني القياسي' : 'مصحف المدينة (٦٠٤ صفحة)'}
                     </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {/* Option 1: Uthmani Text */}
                     <div
                         onClick={() => {
@@ -281,120 +256,8 @@ const ReadingSettings: React.FC = () => {
                         </div>
                     </div>
 
-                    {/* Option 3: Shamarly Mushaf */}
-                    <div
-                        onClick={() => {
-                            if (isDownloadingShamarly) return;
-                            setMushafType('shamarly');
-                            setFontStyle('mushaf');
-                            setEnableShamarlyInHeader(true);
-                            setSelectedEdition('quran-uthmani-quran-academy');
-                        }}
-                        className={`p-3.5 rounded-xl border text-right transition-all select-none flex flex-col justify-between ${
-                            isDownloadingShamarly ? 'cursor-default opacity-80' : 'cursor-pointer'
-                        } ${
-                            isShamarlySelected
-                                ? 'bg-surface border-primary ring-1 ring-primary/20 shadow-xs'
-                                : 'bg-surface border-border-default hover:border-border-default/80 hover:bg-surface-hover/50'
-                        }`}
-                    >
-                        <div>
-                            <div className="flex items-center justify-between gap-2">
-                                <div className="font-bold text-sm text-text-primary flex items-center gap-1.5">
-                                    <span>مصحف الشمرلي الشهير</span>
-                                </div>
-                                {isShamarlySelected && (
-                                    <span className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center shrink-0">
-                                        <CheckIcon className="w-3 h-3" />
-                                    </span>
-                                )}
-                            </div>
-                            <span className="inline-block mt-1 text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
-                                ٥٢٢ صفحة • الطبعة المصرية الشهيرة
-                            </span>
-                            <p className="text-xs text-text-muted mt-1 leading-normal">
-                                الخط العريض الواسع، صفحات مصورة عالية الدقة مع العرض الليلي والزوم الحر.
-                            </p>
-                        </div>
-
-                        {/* Offline Controls for Shamarly Mushaf */}
-                        <div className="mt-3 pt-2.5 border-t border-border-subtle/60 flex items-center justify-between text-xs" onClick={(e) => e.stopPropagation()}>
-                            {!isShamarlyDownloaded && !isDownloadingShamarly && (
-                                <button
-                                    type="button"
-                                    onClick={handleDownloadShamarly}
-                                    className="w-full text-center py-1 px-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 font-bold text-xs transition-colors cursor-pointer"
-                                >
-                                    ⬇️ تنزيل للأوفلاين (48 ميجابايت)
-                                </button>
-                            )}
-                            {isShamarlyDownloaded && (
-                                <div className="flex items-center justify-between w-full text-xs">
-                                    <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                                        <CheckIcon className="w-3.5 h-3.5" /> مثبت أوفلاين (٤٨ م.ب)
-                                    </span>
-                                    <div className="flex items-center gap-2">
-                                        <button type="button" onClick={handleDownloadShamarly} className="text-primary hover:underline cursor-pointer">تحديث</button>
-                                        <span className="text-text-muted">•</span>
-                                        <button type="button" onClick={handleDeleteShamarly} className="text-red-500 hover:underline cursor-pointer">حذف</button>
-                                    </div>
-                                </div>
-                            )}
-                            {isDownloadingShamarly && (
-                                <div className="w-full space-y-1">
-                                    <div className="flex justify-between items-center text-xs">
-                                        <span className="text-primary font-medium">جاري التحميل... {shamarlyDownloadProgress}%</span>
-                                        <button type="button" onClick={handleCancelShamarlyDownload} className="text-red-500 hover:underline cursor-pointer">إلغاء</button>
-                                    </div>
-                                    <div className="w-full bg-border-subtle rounded-full h-1.5 overflow-hidden">
-                                        <div className="bg-primary h-1.5 transition-all duration-300" style={{ width: `${Math.max(0, shamarlyDownloadProgress)}%` }} />
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </div>
                 </div>
             </div>
-
-            {/* Dedicated Shamarly Settings Panel (When Shamarly is selected) */}
-            {isShamarlySelected && (
-                <div className="space-y-3 p-4 rounded-2xl bg-surface-subtle border border-border-default animate-fade-in">
-                    <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
-                        <label className="text-xs font-bold text-text-primary flex items-center gap-1.5">
-                            <span>خيارات مصحف الشمرلي</span>
-                        </label>
-                        <span className="text-[11px] text-text-muted font-medium">
-                            {isShamarlyDownloaded ? '✅ يعمل بدون إنترنت' : '🌐 تصفح أونلاين سريع'}
-                        </span>
-                    </div>
-
-                    {/* Automatic Theme Integration Notice */}
-                    <div className="flex items-center gap-3 py-1 bg-surface p-3 rounded-xl border border-border-default/60">
-                        <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
-                            <SparklesIcon className="w-4 h-4" />
-                        </div>
-                        <div>
-                            <span className="text-xs font-bold text-text-primary block">اندماج تلقائي كامل مع ثيم وإطار التطبيق:</span>
-                            <p className="text-[11px] text-text-muted mt-0.5 leading-relaxed">
-                                يتكيف مظهر صفحة مصحف الشمرلي وإطارها تلقائياً وبشكل انسيابي مع الثيم المختار للتطبيق (النهاري، الليلي، الضحى، العشاء) ونمط إطار المصحف المحدد أدناه بدون الحاجة لضبط يدوي.
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Header Switcher Toggle */}
-                    <div className="pt-2 border-t border-border-subtle/60">
-                        <SwitchItem
-                            id="enable-shamarly-header"
-                            checked={enableShamarlyInHeader}
-                            onChange={() => setEnableShamarlyInHeader(!enableShamarlyInHeader)}
-                            title="إظهار أيقونة مصحف الشمرلي في الشريط العلوي"
-                            subtitle="يتيح لك التبديل السريع بين الرسم العثماني ومصحف الشمرلي بنقرة واحدة من أعلى الشاشة"
-                            badge="وصول سريع"
-                            badgeColor="bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                        />
-                    </div>
-                </div>
-            )}
 
             {/* 2. Font Size & Compact Live Preview */}
             <div className="space-y-2.5">
@@ -426,7 +289,7 @@ const ReadingSettings: React.FC = () => {
 
                 {/* Compact Live Preview */}
                 <div className="p-4 bg-surface rounded-xl border border-border-default text-center shadow-inner mt-2">
-                    <p className={`text-text-primary leading-loose ${fontStyle === 'uthmani' || fontStyle === 'mushaf' ? 'font-quran-title' : 'font-quran-simple'} transition-all text-${fontSize}`}>
+                    <p className={`text-text-primary leading-loose font-quran-uthmani transition-all text-${fontSize}`}>
                         {highlightNoorani ? (
                             <>
                                 ﴿ {renderWordWithNoorani('أَلَمْ', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} {renderWordWithNoorani('نَشْرَحْ', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} {renderWordWithNoorani('لَكَ', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} {renderWordWithNoorani('صَدْرَكَ', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} ۝ {renderWordWithNoorani('وَوَضَعْنَا', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} {renderWordWithNoorani('عَنكَ', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} {renderWordWithNoorani('وِزْرَكَ', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} ﴾
@@ -440,13 +303,13 @@ const ReadingSettings: React.FC = () => {
                             <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
                                 ✨ معاينة تلوين الأحرف النورانية {highlightNooraniIncludeWaw || highlightNooraniIncludeTaaMarbuta ? `(${[highlightNooraniIncludeWaw ? '+ الواو' : '', highlightNooraniIncludeTaaMarbuta ? '+ التاء المربوطة' : ''].filter(Boolean).join('، ')})` : '(الـ 14 الأصلية)'}:
                             </span>
-                            <p className={`text-text-primary leading-loose ${fontStyle === 'uthmani' || fontStyle === 'mushaf' ? 'font-quran-title' : 'font-quran-simple'} transition-all text-${fontSize}`}>
+                            <p className={`text-text-primary leading-loose font-quran-uthmani transition-all text-${fontSize}`}>
                                 ﴿ {renderWordWithNoorani('الم', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} ۝ {renderWordWithNoorani('تِلۡكَ', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} {renderWordWithNoorani('ءَايَٰتُ', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} {renderWordWithNoorani('ٱلۡكِتَٰبِ', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} ۝ {renderWordWithNoorani('هُدًى', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} {renderWordWithNoorani('وَرَحۡمَةً', true, 'noorani-letter-highlight', highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta)} ﴾
                             </p>
                         </div>
                     )}
                     {highlightHaMeem && !highlightNoorani && (
-                        <p className={`mt-2 pt-2 border-t border-border-subtle text-text-primary leading-loose ${fontStyle === 'uthmani' || fontStyle === 'mushaf' ? 'font-quran-title' : 'font-quran-simple'} transition-all text-${fontSize}`}>
+                        <p className={`mt-2 pt-2 border-t border-border-subtle text-text-primary leading-loose font-quran-uthmani transition-all text-${fontSize}`}>
                             ﴿ <span className="text-amber-600 dark:text-amber-400 font-bold">حـٓمٓ</span> ۝ تَنزِيلُ ٱلۡكِتَٰبِ مِنَ ٱللَّهِ ٱلۡعَزِيزِ ٱلۡعَلِيمِ ﴾
                         </p>
                     )}
@@ -460,7 +323,7 @@ const ReadingSettings: React.FC = () => {
                                     const wJummal = calculateWordJummal(w, jummalMethod);
                                     return (
                                         <span key={idx} className="inline-flex flex-col items-center">
-                                            <span className="font-quran-title text-lg sm:text-xl text-text-primary leading-normal">{w}</span>
+                                            <span className="font-quran-uthmani text-lg sm:text-xl text-text-primary leading-normal">{w}</span>
                                             <span className="text-[11px] font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
                                                 {wJummal.total}
                                             </span>
@@ -468,7 +331,7 @@ const ReadingSettings: React.FC = () => {
                                     );
                                 })}
                                 <span className="inline-flex flex-col items-center">
-                                    <span className="font-quran-title text-lg sm:text-xl text-primary font-bold leading-normal">﴿١﴾</span>
+                                    <span className="font-quran-uthmani text-lg sm:text-xl text-primary font-bold leading-normal">﴿١﴾</span>
                                     <span className="text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
                                         {['بِسْمِ', 'ٱللَّهِ', 'ٱلرَّحْمَٰنِ', 'ٱلرَّحِيمِ'].reduce((acc, w) => acc + calculateWordJummal(w, jummalMethod).total, 0)}
                                     </span>

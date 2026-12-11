@@ -2,6 +2,7 @@ import React, { useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { SearchIcon, SpeakerWaveIcon, SparklesIcon, ClearIcon } from './icons';
 import { openQuranSymbolModal } from '../data/quranSymbolsData';
+import { UnifiedHizbIcon } from './QuranUnifiedBadges';
 
 interface WordActionPopoverProps {
     word: string;
@@ -108,8 +109,8 @@ const WordActionPopover: React.FC<WordActionPopoverProps> = ({
                         <div className="space-y-2.5 text-xs p-1">
                             <div className={`${isHizbSymbol ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-amber-500/10 border-amber-500/20'} border rounded-xl p-3 text-right space-y-2`}>
                                 <div className="flex items-center gap-2">
-                                    <span className={`text-xl font-serif leading-none ${isHizbSymbol ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                                        {isHizbSymbol ? '۞' : '۩'}
+                                    <span className={`text-xl font-serif leading-none inline-flex items-center justify-center ${isHizbSymbol ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                                        {isHizbSymbol ? <UnifiedHizbIcon className="w-5 h-5" /> : '۩'}
                                     </span>
                                     <span className={`font-bold text-sm ${isHizbSymbol ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'}`}>
                                         {isHizbSymbol ? 'علامة ربع الحزب (النجمة القرآنية)' : 'علامة سجدة التلاوة'}

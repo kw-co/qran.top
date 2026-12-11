@@ -29,7 +29,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
         run: npm install --legacy-peer-deps
@@ -64,6 +64,7 @@ jobs:
           print('Fonts prepared! Count:', len(os.listdir('public/fonts/mushaf')))
           "
           npm run build
+          rm -f dist/server.cjs dist/server.cjs.map
           if [ -f "public/CNAME" ]; then cp public/CNAME dist/CNAME; fi
           if [ -f "dist/index.html" ]; then cp dist/index.html dist/404.html; fi
 

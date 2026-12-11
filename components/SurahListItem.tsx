@@ -2,6 +2,7 @@ import React from 'react';
 import type { SurahReference } from '../types';
 import { formatSurahNameForDisplay } from '../utils/text';
 import { useResearchData } from '../hooks/useResearchData';
+import { UnifiedSurahBadge, UnifiedAyahIcon } from './QuranUnifiedBadges';
 
 interface SurahListItemProps {
   surah: SurahReference;
@@ -25,16 +26,20 @@ const SurahListItem: React.FC<SurahListItemProps> = ({ surah }) => {
       <a
         href={`#/surah/${surah.number}`}
         onClick={handleClick}
-        className="flex items-center gap-2 p-2.5 bg-surface rounded-md shadow-sm hover:shadow-md hover:bg-surface-hover transition-all duration-200 cursor-pointer border border-border-subtle h-full"
-        aria-label={`سورة ${formattedName}`}
+        className="flex items-center gap-2.5 p-2.5 bg-surface rounded-xl shadow-xs hover:shadow-md hover:bg-surface-hover hover:border-primary/40 transition-all duration-200 cursor-pointer border border-border-subtle h-full"
+        aria-label={`سورة ${formattedName} • ترتيبها ${surah.number} • ${surah.numberOfAyahs} آية`}
+        title={`سورة ${formattedName} • ترتيبها: ${surah.number} • آياتها: ${surah.numberOfAyahs} آية`}
       >
-        <span className="text-xs font-mono bg-surface-active text-primary-text-strong rounded-full w-7 h-7 flex items-center justify-center flex-shrink-0">
-          {surah.number}
-        </span>
+        <UnifiedSurahBadge surahNumber={surah.number} asSpan size="sm" />
         <div className="flex-grow min-w-0">
-          <span className="text-md text-text-secondary font-semibold truncate block" title={formattedName}>
+          <span className="text-sm sm:text-base text-text-primary font-bold truncate block group-hover:text-primary transition-colors" title={formattedName}>
             {formattedName}
           </span>
+          <div className="flex items-center gap-1 text-[11px] text-text-muted mt-0.5">
+            <UnifiedAyahIcon className="w-3.5 h-3.5 text-rose-600/85 dark:text-rose-400/85 flex-shrink-0" />
+            <span className="font-mono font-semibold tabular-nums">{surah.numberOfAyahs}</span>
+            <span>آية</span>
+          </div>
           {surahResearch && (
             <span className="text-[10px] text-orange-600 dark:text-orange-400 truncate block mt-0.5" title={surahResearch.bookName}>
               {surahResearch.bookName} - {surahResearch.prophet}

@@ -1,4 +1,5 @@
 import { idbGet, idbSet } from '../utils/idb';
+import { reportNetworkDegraded } from '../hooks/useNetworkStatus';
 
 export interface QuranV4Word {
     id: number;
@@ -62,12 +63,19 @@ export async function fetchChapterVersesV4(chapterNumber: number): Promise<Quran
             return dbCached;
         }
 
-        // Fallback check legacy localStorage if available
-        const localCached = localStorage.getItem(`${CACHE_KEY_PREFIX}${chapterNumber}`);
+        // Fallback check legacy localStorage if available and clean up after IDB migration
+        const legacyKey = `${CACHE_KEY_PREFIX}${chapterNumber}`;
+        const localCached = localStorage.getItem(legacyKey);
         if (localCached) {
             const parsed = JSON.parse(localCached);
             memoryCache.set(chapterNumber, parsed);
-            idbSet(`${CACHE_KEY_PREFIX}${chapterNumber}`, parsed).catch(() => {});
+            idbSet(legacyKey, parsed)
+                .then(saved => {
+                    if (saved) {
+                        try { localStorage.removeItem(legacyKey); } catch {}
+                    }
+                })
+                .catch(() => {});
             return parsed;
         }
 
@@ -107,12 +115,19 @@ export async function fetchChapterTajweedVerses(chapterNumber: number): Promise<
             return dbCached;
         }
 
-        // Fallback check legacy localStorage if available
-        const localCached = localStorage.getItem(`${TAJWEED_CACHE_PREFIX}${chapterNumber}`);
+        // Fallback check legacy localStorage if available and clean up after IDB migration
+        const legacyTajweedKey = `${TAJWEED_CACHE_PREFIX}${chapterNumber}`;
+        const localCached = localStorage.getItem(legacyTajweedKey);
         if (localCached) {
             const parsed = JSON.parse(localCached);
             tajweedMemoryCache.set(chapterNumber, parsed);
-            idbSet(`${TAJWEED_CACHE_PREFIX}${chapterNumber}`, parsed).catch(() => {});
+            idbSet(legacyTajweedKey, parsed)
+                .then(saved => {
+                    if (saved) {
+                        try { localStorage.removeItem(legacyTajweedKey); } catch {}
+                    }
+                })
+                .catch(() => {});
             return parsed;
         }
 
@@ -395,12 +410,18 @@ export async function fetchPageVersesV4(pageNumber: number): Promise<QuranV4Vers
             return normalized;
         }
 
-        // 2. Check legacy localStorage fallback
+        // 2. Check legacy localStorage fallback and clean up after IDB migration
         const localCached = localStorage.getItem(cacheKey);
         if (localCached) {
             const cachedVerses: QuranV4Verse[] = normalizeCachedPageVerses(JSON.parse(localCached));
             pageMemoryCache.set(pageNumber, cachedVerses);
-            idbSet(cacheKey, cachedVerses).catch(() => {});
+            idbSet(cacheKey, cachedVerses)
+                .then(saved => {
+                    if (saved) {
+                        try { localStorage.removeItem(cacheKey); } catch {}
+                    }
+                })
+                .catch(() => {});
             return cachedVerses;
         }
 
@@ -418,6 +439,7 @@ export async function fetchPageVersesV4(pageNumber: number): Promise<QuranV4Vers
 
             const data = await res.json();
             if (data.verses && data.verses.length > 0) {
+                reportNetworkDegraded(false);
                 const normalized = normalizeCachedPageVerses(data.verses);
                 pageMemoryCache.set(pageNumber, normalized);
                 idbSet(cacheKey, normalized).catch(() => {});
@@ -429,6 +451,9 @@ export async function fetchPageVersesV4(pageNumber: number): Promise<QuranV4Vers
 
         return await synthesizeOfflinePageVerses(pageNumber);
     } catch (error) {
+        if (typeof navigator !== 'undefined' && navigator.onLine) {
+            reportNetworkDegraded(true);
+        }
         console.warn(`[QuranApiV4] Fallback to offline page synthesis for page ${pageNumber}:`, error);
         return await synthesizeOfflinePageVerses(pageNumber);
     }

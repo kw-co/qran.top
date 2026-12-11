@@ -389,9 +389,12 @@ export const stripDiacritics = (text: string | undefined | null | number): strin
 export const formatSurahNameForDisplay = (name: string | undefined | null | number): string => {
     if (!name) return '';
     
-    // First, remove all common Arabic diacritics (tashkeel), Shadda, and Quranic annotation marks.
+    // Preserve Alif + combining Maddah (e.g. آلِ -> آل) before stripping diacritics
+    const normalizedMadda = String(name).replace(/ا\u0653/g, 'آ');
+
+    // Remove all common Arabic diacritics (tashkeel), Shadda, and Quranic annotation marks
     const diacriticsRegex = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u200A\u2060\u200B]/g;
-    let cleaned = String(name).replace(diacriticsRegex, '').replace(/ـ/g, '').trim();
+    let cleaned = normalizedMadda.replace(diacriticsRegex, '').replace(/ـ/g, '').trim();
 
     // Replace Alif Wasla (ٱ) with plain Alif (ا)
     cleaned = cleaned.replace(/ٱ/g, 'ا');

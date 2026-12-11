@@ -10,23 +10,10 @@ const DataAndStorageSettings: React.FC = () => {
         fontDownloadProgress,
         startFontDownload,
         cancelFontDownload,
-        removeMushafFonts,
-        // Shamarly Mushaf
-        isShamarlyDownloaded,
-        isDownloadingShamarly,
-        shamarlyDownloadProgress,
-        startShamarlyDownload,
-        cancelShamarlyDownload,
-        removeShamarlyMushaf,
-        enableShamarlyInHeader,
-        setEnableShamarlyInHeader,
-        mushafType,
-        setMushafType,
-        setFontStyle,
-        setSelectedEdition
+        removeMushafFonts
     } = useSettingsContext();
 
-    const [storageInfo, setStorageInfo] = useState<{ keysCount: number; estimatedKb: string }>({ keysCount: 0, estimatedKb: '0' });
+    const [storageInfo, setStorageInfo] = useState<{ keysCount: number; estimatedKb: string; totalUsageMb?: string }>({ keysCount: 0, estimatedKb: '0' });
     const [isCleared, setIsCleared] = useState(false);
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -49,7 +36,7 @@ const DataAndStorageSettings: React.FC = () => {
         }
     };
 
-    const calculateStorage = () => {
+    const calculateStorage = async () => {
         try {
             let total = 0;
             let count = localStorage.length;
@@ -61,7 +48,16 @@ const DataAndStorageSettings: React.FC = () => {
                 }
             }
             const kb = (total / 1024).toFixed(2);
-            setStorageInfo({ keysCount: count, estimatedKb: kb });
+            let totalUsageMb: string | undefined;
+            if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+                try {
+                    const est = await navigator.storage.estimate();
+                    if (typeof est.usage === 'number') {
+                        totalUsageMb = (est.usage / (1024 * 1024)).toFixed(1);
+                    }
+                } catch {}
+            }
+            setStorageInfo({ keysCount: count, estimatedKb: kb, totalUsageMb });
         } catch (e) {
             setStorageInfo({ keysCount: 0, estimatedKb: '0' });
         }
@@ -126,28 +122,6 @@ const DataAndStorageSettings: React.FC = () => {
         }
     };
 
-    const handleDownloadShamarly = async () => {
-        await startShamarlyDownload();
-    };
-
-    const handleDeleteShamarly = async () => {
-        try {
-            await removeShamarlyMushaf();
-            calculateStorage();
-            showNotification('تم حذف صفحات مصحف الشمرلي بنجاح وتفريغ مساحتها');
-        } catch (e) {
-            console.error(e);
-        }
-    };
-
-    const handleActivateShamarly = () => {
-        setMushafType('shamarly');
-        setFontStyle('mushaf');
-        setSelectedEdition('quran-uthmani-quran-academy');
-        setEnableShamarlyInHeader(true);
-        showNotification('تم تفعيل مصحف الشمرلي وإضافته للشريط العلوي للتنقل السريع');
-    };
-
     const handleClearCache = async () => {
         try {
             // Keep notebook saved items, bookmarks, user api key, theme, history
@@ -156,6 +130,7 @@ const DataAndStorageSettings: React.FC = () => {
             const userApiKey = localStorage.getItem('qran_user_api_key');
             const themeData = localStorage.getItem('theme');
             const readingHistory = localStorage.getItem('qran_app_reading_history');
+            const buildVersion = localStorage.getItem('qran_app_build_version');
 
             // Clear all caches in Cache Storage
             if ('caches' in window) {
@@ -174,8 +149,9 @@ const DataAndStorageSettings: React.FC = () => {
             if (userApiKey) localStorage.setItem('qran_user_api_key', userApiKey);
             if (themeData) localStorage.setItem('theme', themeData);
             if (readingHistory) localStorage.setItem('qran_app_reading_history', readingHistory);
+            if (buildVersion) localStorage.setItem('qran_app_build_version', buildVersion);
 
-            calculateStorage();
+            await calculateStorage();
             showNotification('تم مسح الذاكرة المؤقتة وتفريغ الكاش بالكامل بنجاح');
         } catch (e) {
             console.error(e);
@@ -221,8 +197,10 @@ const DataAndStorageSettings: React.FC = () => {
                         <div className="text-2xl font-bold text-primary mt-1">{storageInfo.keysCount} عنصر</div>
                     </div>
                     <div className="p-4 bg-surface rounded-xl border border-border-subtle">
-                        <div className="text-xs text-text-muted">حجم البيانات التقريبي</div>
-                        <div className="text-2xl font-bold text-primary mt-1" dir="ltr">{storageInfo.estimatedKb} KB</div>
+                        <div className="text-xs text-text-muted">حجم البيانات والإعدادات / الكلي</div>
+                        <div className="text-2xl font-bold text-primary mt-1" dir="ltr">
+                            {storageInfo.estimatedKb} KB{storageInfo.totalUsageMb ? ` / ${storageInfo.totalUsageMb} MB` : ''}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -343,106 +321,6 @@ const DataAndStorageSettings: React.FC = () => {
                         <div className="px-4 py-2.5 bg-emerald-500/5 text-xs text-emerald-700 dark:text-emerald-300 border-t border-emerald-500/10 flex items-center gap-2">
                             <CheckIcon className="w-4 h-4 flex-shrink-0" />
                             <span>تم تنزيل الخطوط بنجاح. نمط مصحف المدينة مفعل وجاهز.</span>
-                        </div>
-                    )}
-                </div>
-
-                {/* Shamarly Mushaf Download & Option Section */}
-                <div className="bg-surface rounded-xl border border-border-default overflow-hidden">
-                    <div className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                        <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                                <h4 className="font-bold text-text-primary text-sm">مصحف الشمرلي (الطبعة المصرية الشهيرة)</h4>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
-                                    ٥٢٢ صفحة مصورة
-                                </span>
-                            </div>
-                            <p className="text-xs text-text-muted max-w-lg leading-relaxed">
-                                طبعة الشمرلي الكلاسيكية بالخط النسخي العثماني العريض والواضح جداً المحبب لكثير من القراء. التنزيل <strong>اختياري بالكامل</strong> (~٤٨ ميغابايت) لمن يرغب بالقراءة أوفلاين بدون إنترنت، أو يمكنك تصفحه عبر الإنترنت مباشرة.
-                            </p>
-                            
-                            {/* Toggle to show/hide in top header */}
-                            <div className="pt-2 flex items-center gap-3">
-                                <label className="inline-flex items-center gap-2 text-xs font-semibold text-text-primary cursor-pointer select-none">
-                                    <input
-                                        type="checkbox"
-                                        checked={enableShamarlyInHeader || isShamarlyDownloaded}
-                                        onChange={(e) => setEnableShamarlyInHeader(e.target.checked)}
-                                        className="rounded text-primary focus:ring-primary h-4 w-4 cursor-pointer"
-                                    />
-                                    <span>إظهار أيقونة مصحف الشمرلي في الشريط العلوي للتنقل السريع</span>
-                                </label>
-                            </div>
-                        </div>
-                        
-                        <div className="flex-shrink-0 min-w-[150px] flex flex-col gap-2 w-full sm:w-auto">
-                            {isDownloadingShamarly ? (
-                                <div className="space-y-2 w-full">
-                                    <div className="flex justify-between text-xs text-text-muted">
-                                        <span>جاري تنزيل الصفحات...</span>
-                                        <span className="font-bold text-primary" dir="ltr">{shamarlyDownloadProgress}%</span>
-                                    </div>
-                                    <div className="w-full bg-border-subtle rounded-full h-2 overflow-hidden">
-                                        <div 
-                                            className="bg-primary h-2 transition-all duration-300 rounded-full" 
-                                            style={{ width: `${Math.max(0, shamarlyDownloadProgress)}%` }}
-                                        ></div>
-                                    </div>
-                                    <button 
-                                        type="button"
-                                        onClick={cancelShamarlyDownload} 
-                                        className="text-xs text-red-500 hover:text-red-700 underline block text-center w-full mt-1 cursor-pointer"
-                                    >
-                                        إلغاء التنزيل
-                                    </button>
-                                </div>
-                            ) : isShamarlyDownloaded ? (
-                                <div className="flex flex-col gap-2">
-                                    <div className="flex items-center justify-between sm:justify-start gap-2">
-                                        <span className="text-xs font-bold text-emerald-600 bg-emerald-500/10 px-3 py-1.5 rounded-full flex items-center gap-1">
-                                            <CheckIcon className="w-3.5 h-3.5" /> مخزن بدون إنترنت
-                                        </span>
-                                        <button 
-                                            type="button"
-                                            onClick={handleDeleteShamarly} 
-                                            className="text-xs text-red-500 hover:text-red-700 underline px-2 py-1 cursor-pointer"
-                                        >
-                                            حذف
-                                        </button>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={handleActivateShamarly}
-                                        className="w-full bg-surface-subtle hover:bg-surface-hover border border-border-default text-text-primary font-bold text-xs py-1.5 px-3 rounded-lg transition-colors cursor-pointer"
-                                    >
-                                        فتح مصحف الشمرلي الآن
-                                    </button>
-                                </div>
-                            ) : (
-                                <div className="flex flex-col gap-2">
-                                    <button 
-                                        type="button"
-                                        onClick={handleDownloadShamarly}
-                                        className="w-full bg-primary text-white font-bold text-xs sm:text-sm px-4 py-2 rounded-lg hover:bg-primary/90 active:scale-95 transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
-                                    >
-                                        <DownloadIcon className="w-4 h-4" />
-                                        <span>تنزيل أوفلاين (48 MB)</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleActivateShamarly}
-                                        className="w-full bg-surface-subtle hover:bg-surface-hover border border-border-default text-text-primary font-semibold text-xs py-1.5 px-3 rounded-lg transition-colors cursor-pointer"
-                                    >
-                                        تفعيل وقراءة أونلاين
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                    {isShamarlyDownloaded && (
-                        <div className="px-4 py-2.5 bg-emerald-500/5 text-xs text-emerald-700 dark:text-emerald-300 border-t border-emerald-500/10 flex items-center gap-2">
-                            <CheckIcon className="w-4 h-4 flex-shrink-0" />
-                            <span>مصحف الشمرلي محفوظ بالكامل (٥٢٢ صفحة) في الذاكرة. يمكنك مطالعته وتصفحه بحرية دون اتصال بالشبكة.</span>
                         </div>
                     )}
                 </div>

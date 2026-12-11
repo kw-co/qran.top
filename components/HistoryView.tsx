@@ -3,6 +3,7 @@ import type { SurahReference, Collections, SavedItem, SurahData } from '../types
 import { safeLocalStorage } from '../utils/storage';
 import { formatSurahNameForDisplay } from '../utils/text';
 import { BookmarkIcon, TrashIcon, BookOpenIcon, ArrowRightIcon, ArrowLeftIcon } from './icons';
+import { UnifiedSurahBadge, UnifiedAyahBadge, UnifiedPageBadge } from './QuranUnifiedBadges';
 import SavedView from './SavedView';
 
 export interface HistoryViewProps {
@@ -355,20 +356,17 @@ const HistoryView: React.FC<HistoryViewProps> = ({
                                     >
                                         {/* Top Meta & Action Row */}
                                         <div className="flex items-center justify-between gap-2">
-                                            {/* Left side in RTL: Surah info and badges */}
-                                            <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                            {/* Left side in RTL: Surah info and unified badges */}
+                                            <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+                                                <UnifiedSurahBadge surahNumber={stop.surahNumber} asSpan size="sm" />
                                                 <span className="text-sm font-bold text-text-primary">
                                                     سورة {displayName}
                                                 </span>
 
-                                                <span className="text-xs bg-primary/10 text-primary font-bold px-2 py-0.5 rounded-md">
-                                                    الآية {stop.ayahNumber}
-                                                </span>
+                                                <UnifiedAyahBadge ayahNumber={stop.ayahNumber} asSpan size="sm" />
 
                                                 {stop.pageNumber && (
-                                                    <span className="text-xs bg-surface-subtle border border-border-subtle text-text-secondary px-1.5 py-0.5 rounded-md font-mono">
-                                                        ص {stop.pageNumber}
-                                                    </span>
+                                                    <UnifiedPageBadge pageNumber={stop.pageNumber} asSpan size="sm" />
                                                 )}
 
                                                 <span className="text-[11px] text-text-muted flex items-center gap-1 mr-1">

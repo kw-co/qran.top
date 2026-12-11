@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import type { SurahData, QuranEdition } from '../types';
 import { normalizeArabicText } from '../utils/text';
 import { idbGet, idbSet } from '../utils/idb';
+import { reportNetworkDegraded } from './useNetworkStatus';
 
 const DATA_VERSION_STORAGE_KEY = 'qran_offline_data_version';
 const CURRENT_FALLBACK_VERSION = '1.2.0';
@@ -78,7 +79,8 @@ export const useQuranData = () => {
         try {
             const urls = [
                 `https://api.alquran.cloud/v1/quran/${editionIdentifier}`,
-                `https://cdn.islamic.network/quran/api/v1/quran/${editionIdentifier}`
+                `https://cdn.islamic.network/quran/api/v1/quran/${editionIdentifier}`,
+                `https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/ar-${editionIdentifier}.json`
             ];
             for (const url of urls) {
                 const match = await caches.match(url);
@@ -157,10 +159,14 @@ export const useQuranData = () => {
         }
 
         if (successSurahs) {
+            reportNetworkDegraded(false);
             setAllQuranData(prev => ({ ...prev, [editionIdentifier]: successSurahs! }));
             setDataSourceStatus('primary');
             idbSet(`edition_${editionIdentifier}`, successSurahs).catch(() => {});
         } else {
+            if (typeof navigator !== 'undefined' && navigator.onLine) {
+                reportNetworkDegraded(true);
+            }
             setDataSourceStatus('fallback');
             // Only show error if we have NO editions loaded at all
             setAllQuranData(current => {

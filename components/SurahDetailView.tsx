@@ -1,9 +1,8 @@
-import { MushafPageView } from "./MushafPageView";
-import { ShamarlyPageView } from "./ShamarlyPageView";
-import { getShamarlyPageForAyah } from "../data/shamarlyIndex";
 import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { lazyRetry } from "../utils/lazyRetry";
+const MushafPageView = lazyRetry(() => import("./MushafPageView").then(m => ({ default: m.MushafPageView })));
 import type { SurahData, SavedAyahItem, Ayah } from '../types';
-import { SpinnerIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, SparklesIcon, ShareIcon, DocumentDuplicateIcon, DownloadIcon, ArrowUpTrayIcon, AncientManuscriptIcon, UthmaniScriptIcon, MadinahMushafIcon, ShamarlyMushafIcon } from './icons';
+import { SpinnerIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, SparklesIcon, ShareIcon, DocumentDuplicateIcon, DownloadIcon, ArrowUpTrayIcon, AncientManuscriptIcon, UthmaniScriptIcon, MadinahMushafIcon } from './icons';
 import { safeLocalStorage } from '../utils/storage';
 import AyahActionPopover from './AyahActionPopover';
 import AyahRenderer from './AyahRenderer';
@@ -17,7 +16,7 @@ import { openQuranSymbolModal } from '../data/quranSymbolsData';
 import { CopyPageModal, PageAyahForCopy } from './CopyPageModal';
 import { SurahHeaderBanner } from './SurahHeaderBanner';
 import { calculateWordJummal, countUthmaniAyahStats } from '../utils/jummalEngine';
-import { UnifiedJuzBadge, UnifiedPageBadge } from './QuranUnifiedBadges';
+import { UnifiedJuzBadge, UnifiedPageBadge, UnifiedAyahBadge, UnifiedSurahBadge } from './QuranUnifiedBadges';
 
 interface SurahDetailViewProps {
   surah: SurahData;
@@ -211,7 +210,7 @@ ${fullText}`;
   const prevHighlightAyahNumber = useRef<number | null>(null);
 
   // Consume Settings from Context
-  const { displayEdition, fontSize, fontStyle, setFontStyle, setSelectedEdition, copyTextFormat, copyCitationFormat, copyMultiFormat, showBottomNavBar, mushafFrameStyle, mushafType, setMushafType, hideMushafFrames, ayahHighlightDuration, isShamarlyDownloaded, enableShamarlyInHeader, showJummal, setShowJummal, jummalMethod, setJummalMethod } = useSettingsContext();
+  const { displayEdition, fontSize, fontStyle, setFontStyle, setSelectedEdition, copyTextFormat, copyCitationFormat, copyMultiFormat, showBottomNavBar, mushafFrameStyle, setMushafType, hideMushafFrames, ayahHighlightDuration, showJummal, setShowJummal, jummalMethod, setJummalMethod } = useSettingsContext();
   const researchData = useResearchData();
 
   // Manage temporary or permanent ayah highlight based on settings
@@ -227,21 +226,6 @@ ${fullText}`;
       return () => clearTimeout(timer);
     }
   }, [highlightAyahNumber, surah.number, forcedPageNumber, ayahHighlightDuration]);
-
-  const [shamarlyCurrentPage, setShamarlyCurrentPage] = useState<number>(() => {
-    if (forcedPageNumber && forcedPageNumber <= 522) {
-      return forcedPageNumber;
-    }
-    const initialAyah = highlightAyahNumber || 1;
-    return getShamarlyPageForAyah(surah.number, initialAyah);
-  });
-
-  useEffect(() => {
-    if (mushafType === 'shamarly') {
-      const p = getShamarlyPageForAyah(surah.number, highlightAyahNumber || 1);
-      setShamarlyCurrentPage(p);
-    }
-  }, [surah.number, highlightAyahNumber, mushafType]);
 
   // Determine current page logic
   const { ayahsByPage, firstPage, lastPage, getPageForAyahNumber } = useMemo(() => {
@@ -433,9 +417,9 @@ ${fullText}`;
       if (!contentToRender || contentToRender.length === 0) return;
       const sections = contentToRender.map(segment => {
           const sInfo = QURAN_INDEX.find(s => s.number === segment.number);
-          const rawName = (sInfo?.name || segment.name || '').replace(/^(سُورَةُ|سورة|سوره)\s*/i, '').trim();
+          const cleanName = formatSurahNameForDisplay(sInfo?.name || segment.name || '');
           const ayahsText = segment.ayahs.map(a => `${a.text} ﴿${a.numberInSurah}﴾`).join(" ");
-          return `${rawName} [${segment.number}] - صفحة ${currentPage}\n\n${ayahsText}`;
+          return `سورة ${cleanName} (ترتيبها ${segment.number}) - صفحة ${currentPage}\n\n${ayahsText}`;
       });
       const pageText = sections.join("\n\n");
       navigator.clipboard.writeText(pageText).then(() => {
@@ -478,9 +462,8 @@ ${fullText}`;
 
     const firstAyah = firstSurah.ayahs[0];
     
-    // Display name of the first surah on page
-    let surahName = String(firstSurah.name || '');
-    surahName = surahName.replace(/^سُورَةُ\s*/, '').trim();
+    // Display name of the first surah on page (clean without Tashkeel)
+    const surahName = formatSurahNameForDisplay(firstSurah.name || '');
 
     const juzNumber = firstAyah.juz;
     const hizbNumber = firstAyah.hizbQuarter ? Math.floor((firstAyah.hizbQuarter - 1) / 4) + 1 : null;
@@ -521,21 +504,16 @@ ${fullText}`;
     };
   }, [currentPage, contentToRender, hizbQuarterStartMap]);
 
-  // Compute active surah header details with authentic full vocalization (Tashkeel) without the word "سورة"
+  // Compute active surah header details cleanly without Tashkeel
   const activeHeaderSurah = useMemo(() => {
     const currentSegment = contentToRender[0] || surah;
     const info = QURAN_INDEX.find(s => s.number === currentSegment.number);
-    let vocalized = info?.name || currentSegment.name || '';
-    if (currentSegment.number === 1) {
-        vocalized = 'الفَاتِحَةِ';
-    } else {
-        vocalized = vocalized.replace(/^(سُورَةُ|سورة|سوره)\s*/i, '').trim();
-    }
+    const cleanTitle = formatSurahNameForDisplay(info?.name || currentSegment.name || '');
 
     return {
         number: currentSegment.number,
         name: currentSegment.name,
-        vocalizedTitle: vocalized,
+        cleanTitle,
         numberOfAyahs: info?.numberOfAyahs || currentSegment.numberOfAyahs || currentSegment.ayahs?.length || 0
     };
   }, [contentToRender, surah]);
@@ -658,7 +636,10 @@ ${fullText}`;
             {surah.ayahs.map(ayah => (
               ayah.audio ? (
                 <div key={ayah.number} className="flex items-center gap-4 py-2 px-3 my-1 bg-surface-subtle rounded-lg">
-                  <span className="font-bold text-primary-text">الآية {ayah.numberInSurah}</span>
+                  <span className="inline-flex items-center gap-1.5 font-bold text-primary-text flex-shrink-0">
+                    <UnifiedAyahBadge ayahNumber={ayah.numberInSurah} asSpan size="sm" />
+                    <span className="text-xs text-text-muted">آية</span>
+                  </span>
                   <audio
                     controls
                     src={ayah.audio}
@@ -808,8 +789,7 @@ ${fullText}`;
   };
 
   const isUthmaniActive = fontStyle !== 'mushaf';
-  const isMadinahActive = fontStyle === 'mushaf' && mushafType === 'madinah';
-  const isShamarlyActive = fontStyle === 'mushaf' && mushafType === 'shamarly';
+  const isMadinahActive = fontStyle === 'mushaf';
 
   const handleSelectUthmani = () => {
     setFontStyle('uthmani');
@@ -818,12 +798,6 @@ ${fullText}`;
 
   const handleSelectMadinah = () => {
     setMushafType('madinah');
-    setFontStyle('mushaf');
-    setSelectedEdition('quran-uthmani-quran-academy');
-  };
-
-  const handleSelectShamarly = () => {
-    setMushafType('shamarly');
     setFontStyle('mushaf');
     setSelectedEdition('quran-uthmani-quran-academy');
   };
@@ -862,21 +836,6 @@ ${fullText}`;
             <MadinahMushafIcon className="w-3.5 h-3.5 flex-shrink-0" />
             <span>مصحف</span>
           </button>
-
-          {(isShamarlyDownloaded || enableShamarlyInHeader) && (
-            <button
-              type="button"
-              onClick={handleSelectShamarly}
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
-                isShamarlyActive
-                  ? 'bg-primary text-white font-bold shadow-xs'
-                  : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover font-medium'
-              }`}
-            >
-              <ShamarlyMushafIcon className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>شمرلي</span>
-            </button>
-          )}
         </div>
 
         {/* Quick Jummal Toggle & Eastern/Western Switcher (Uthmani Script Only) */}
@@ -926,18 +885,17 @@ ${fullText}`;
 
       <div className="rounded-none sm:rounded-lg">
         {fontStyle === 'mushaf' ? (
-            mushafType === 'shamarly' ? (
-                <ShamarlyPageView
-                    pageNumber={shamarlyCurrentPage}
-                    onPageChange={(newPage) => {
-                        setShamarlyCurrentPage(newPage);
-                    }}
-                    currentlyPlayingAyahGlobalNumber={currentlyPlayingAyahGlobalNumber}
-                />
-            ) : (
-                <MushafPageView 
-                  pageNumber={currentPage} 
-                  onPageChange={navigateToPage}
+          <React.Suspense
+            fallback={
+              <div className="flex flex-col justify-center items-center h-[50vh] gap-3">
+                <div className="animate-spin rounded-full h-9 w-9 border-2 border-primary border-t-transparent" />
+                <p className="text-xs text-text-secondary font-medium">جاري تحميل صفحة المصحف...</p>
+              </div>
+            }
+          >
+            <MushafPageView 
+              pageNumber={currentPage} 
+              onPageChange={navigateToPage}
               onWordClick={(wordText, surahNum, ayahNum, wordIndex) => {
                 onWordClick(wordText, 'quran-simple-clean', { surah: surahNum, ayah: ayahNum, wordIndex });
               }}
@@ -979,7 +937,7 @@ ${fullText}`;
               targetSurahNumber={surah.number}
               currentlyPlayingAyahGlobalNumber={currentlyPlayingAyahGlobalNumber}
             />
-          )
+          </React.Suspense>
         ) : (
              <div>
                 <div className="mushaf-page frame-none minimal-margins shadow-none border-none relative p-0 sm:p-2">
@@ -995,19 +953,27 @@ ${fullText}`;
                             )}
                         </div>
 
-                        {/* Center: اسم السورة وبعدها رقم السورة بين قوسين مربعين واضحين [رقم] */}
-                        <div className="flex items-center justify-center px-1 flex-shrink-0">
+                        {/* Center: اسم السورة من دون تشكيل مع توضيح ترتيبها وعدد آياتها */}
+                        <div className="flex items-center justify-center px-1 min-w-0">
                             <a 
                                 href={`#/surah/${activeHeaderSurah.number}`}
-                                className="inline-flex items-center gap-1 text-base sm:text-lg md:text-xl font-bold text-primary-text-strong hover:text-primary transition-colors tracking-wide whitespace-nowrap"
-                                title={`سورة ${activeHeaderSurah.vocalizedTitle} - رقم السورة [${activeHeaderSurah.number}]`}
+                                className="inline-flex items-center justify-center flex-wrap gap-1.5 sm:gap-2.5 text-sm sm:text-lg font-bold text-primary-text-strong hover:text-primary transition-colors whitespace-nowrap"
+                                title={`سورة ${activeHeaderSurah.cleanTitle} • ترتيبها: ${activeHeaderSurah.number} • آياتها: ${activeHeaderSurah.numberOfAyahs}`}
                             >
-                                <span>{activeHeaderSurah.vocalizedTitle}</span>
+                                <span>سورة {activeHeaderSurah.cleanTitle}</span>
                                 <span
-                                    className="text-xs sm:text-sm font-mono font-bold text-text-secondary/90 tracking-tighter"
-                                    title={`رقم السورة في المصحف: ${activeHeaderSurah.number}`}
+                                    className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-text-secondary"
+                                    title={`ترتيب السورة في المصحف: ${activeHeaderSurah.number}`}
                                 >
-                                    [{activeHeaderSurah.number}]
+                                    <span className="text-text-muted">ترتيبها</span>
+                                    <UnifiedSurahBadge surahNumber={activeHeaderSurah.number} asSpan size="sm" />
+                                </span>
+                                <span
+                                    className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-text-secondary"
+                                    title={`عدد آيات السورة: ${activeHeaderSurah.numberOfAyahs} آية`}
+                                >
+                                    <UnifiedAyahBadge ayahNumber={activeHeaderSurah.numberOfAyahs} asSpan size="sm" />
+                                    <span className="text-text-muted">آياتها</span>
                                 </span>
                             </a>
                         </div>
@@ -1087,29 +1053,16 @@ ${fullText}`;
                                  surahSegment.ayahs.some(a => a.numberInSurah === activeHighlightAyah));
                             const effectiveHighlight = isTargetSurah ? activeHighlightAyah : null;
 
-                            // Title for secondary surahs starting on the same page (bare name + [surahNumber])
-                            const secondaryVocalizedTitle = index > 0 && isStartOfSurah ? (() => {
-                                const sInfo = QURAN_INDEX.find(s => s.number === surahSegment.number);
-                                let name = sInfo?.name || surahSegment.name || '';
-                                if (surahSegment.number === 1) return 'الفَاتِحَةِ';
-                                return name.replace(/^(سُورَةُ|سورة|سوره)\s*/i, '').trim();
-                            })() : '';
-
                             return (
                                 <React.Fragment key={surahSegment.number}>
-                                    {/* Traditional Islamic Section Divider & header if subsequent surah on same page */}
-                                    {index > 0 && (
-                                        <>
-                                            <IslamicSectionDivider className="my-2.5" />
-                                            {isStartOfSurah && (
-                                                <div className="text-center my-1 select-none">
-                                                    <h3 className="inline-flex items-center gap-1 text-base sm:text-lg font-semibold text-primary-text-strong">
-                                                        <span>{secondaryVocalizedTitle}</span>
-                                                        <span className="text-xs sm:text-sm font-mono font-bold text-text-secondary/90">[{surahSegment.number}]</span>
-                                                    </h3>
-                                                </div>
-                                            )}
-                                        </>
+                                    {/* Framed Mushaf-style Surah Opening Banner whenever a Surah begins (top of page or mid-page) */}
+                                    {isStartOfSurah ? (
+                                        <SurahHeaderStrip
+                                            surahNumber={surahSegment.number}
+                                            surahName={surahSegment.name}
+                                        />
+                                    ) : (
+                                        index > 0 && <IslamicSectionDivider className="my-2.5" />
                                     )}
 
                                     {/* Bismillah - Compact (with Jummal when active) */}
@@ -1205,31 +1158,19 @@ ${fullText}`;
       {showBottomNavBar && (
           <div className="mt-6 flex items-center justify-between p-2 bg-surface rounded-full shadow-md border border-border-default">
               <button 
-                  onClick={() => {
-                      if (fontStyle === 'mushaf' && mushafType === 'shamarly') {
-                          if (shamarlyCurrentPage > 1) setShamarlyCurrentPage(prev => prev - 1);
-                      } else {
-                          navigateToPage(currentPage - 1);
-                      }
-                  }}
-                  disabled={fontStyle === 'mushaf' && mushafType === 'shamarly' ? shamarlyCurrentPage <= 1 : currentPage <= 1}
+                  onClick={() => navigateToPage(currentPage - 1)}
+                  disabled={currentPage <= 1}
                   className="flex items-center gap-2 px-4 py-2 rounded-full text-text-secondary hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                   <ArrowRightIcon className="w-5 h-5" />
                   <span className="font-semibold hidden sm:inline">الصفحة السابقة</span>
               </button>
-              <div className="font-bold text-lg text-text-primary font-mono select-none">
-                  {fontStyle === 'mushaf' && mushafType === 'shamarly' ? shamarlyCurrentPage : currentPage}
+              <div className="flex items-center justify-center select-none">
+                  <UnifiedPageBadge pageNumber={currentPage} asSpan size="md" />
               </div>
               <button 
-                  onClick={() => {
-                      if (fontStyle === 'mushaf' && mushafType === 'shamarly') {
-                          if (shamarlyCurrentPage < 522) setShamarlyCurrentPage(prev => prev + 1);
-                      } else {
-                          navigateToPage(currentPage + 1);
-                      }
-                  }} 
-                  disabled={fontStyle === 'mushaf' && mushafType === 'shamarly' ? shamarlyCurrentPage >= 522 : currentPage >= 604}
+                  onClick={() => navigateToPage(currentPage + 1)} 
+                  disabled={currentPage >= 604}
                   className="flex items-center gap-2 px-4 py-2 rounded-full text-text-secondary hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                   <span className="font-semibold hidden sm:inline">الصفحة التالية</span>

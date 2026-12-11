@@ -1,5 +1,6 @@
 import React from 'react';
-import { ClearIcon, BookOpenIcon, JuzOneIcon, QueueListIcon, ListBulletIcon } from '../icons';
+import { ClearIcon, BookOpenIcon, QueueListIcon, ListBulletIcon } from '../icons';
+import { UnifiedJuzIcon } from '../QuranUnifiedBadges';
 import type { PlaybackMode } from '../../types';
 
 interface PlaybackModeModalProps {
@@ -26,7 +27,7 @@ const PlaybackModeModal: React.FC<PlaybackModeModalProps> = ({ onClose, onModeSe
                         </div>
                     </button>
                     <button onClick={() => { onModeSelect('single'); onClose(); }} className="w-full text-right p-4 flex items-center gap-4 bg-surface-subtle rounded-lg hover:bg-surface-hover transition-colors">
-                        <JuzOneIcon className="w-8 h-8 text-primary flex-shrink-0"/>
+                        <UnifiedJuzIcon className="w-8 h-8 text-amber-600 dark:text-amber-400 flex-shrink-0"/>
                         <div>
                             <h3 className="font-bold text-lg">جزء واحد فقط</h3>
                             <p className="text-sm text-text-muted">قراءة الجزء الحالي فقط ثم التوقف تلقائياً.</p>

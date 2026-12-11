@@ -13,6 +13,8 @@ import {
   RotateCcwIcon,
 } from '../icons';
 import { timeAgo } from '../../utils/date';
+import { formatSurahNameForDisplay } from '../../utils/text';
+import { UnifiedSurahBadge, UnifiedAyahBadge } from '../QuranUnifiedBadges';
 
 interface UnifiedSavedItemCardProps {
   item: SavedItem;
@@ -58,7 +60,8 @@ export const UnifiedSavedItemCard: React.FC<UnifiedSavedItemCardProps> = ({
   const effectiveAyahText = (item.type === 'ayah' && item.customText) ? item.customText : uthmaniText;
   const isCustomized = Boolean(item.type === 'ayah' && item.customText && item.customText !== uthmaniText);
 
-  const surahName = item.type === 'ayah' ? (QURAN_INDEX.find(s => s.number === item.surah)?.name || `سورة ${item.surah}`) : '';
+  const rawSurahName = item.type === 'ayah' ? (QURAN_INDEX.find(s => s.number === item.surah)?.name || `سورة ${item.surah}`) : '';
+  const surahName = item.type === 'ayah' ? `سورة ${formatSurahNameForDisplay(rawSurahName)}` : '';
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
@@ -128,13 +131,12 @@ export const UnifiedSavedItemCard: React.FC<UnifiedSavedItemCardProps> = ({
             <a
               href={`#/surah/${item.surah}?ayah=${item.ayah}`}
               onClick={handleLinkClick}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-subtle hover:bg-surface-hover text-primary-text-strong font-bold text-xs sm:text-sm border border-border-subtle transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-surface-subtle hover:bg-surface-hover text-primary-text-strong font-bold text-xs sm:text-sm border border-border-subtle transition-colors cursor-pointer"
               title="انتقل إلى موضع الآية في المصحف"
             >
-              <BookOpenIcon className="w-3.5 h-3.5 text-primary" />
+              <UnifiedSurahBadge surahNumber={item.surah} asSpan size="sm" />
               <span>{surahName}</span>
-              <span className="text-text-muted font-normal">|</span>
-              <span className="font-mono text-primary font-bold">آية {item.ayah}</span>
+              <UnifiedAyahBadge ayahNumber={item.ayah} asSpan size="sm" />
             </a>
           ) : (
             <a

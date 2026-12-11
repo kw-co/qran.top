@@ -31,8 +31,6 @@ const HIGHLIGHT_NOORANI_INCLUDE_WAW_KEY = 'qran_app_highlight_noorani_include_wa
 const HIGHLIGHT_NOORANI_INCLUDE_TAA_MARBUTA_KEY = 'qran_app_highlight_noorani_include_taa_marbuta';
 const SHOW_JUMMAL_KEY = 'qran_app_show_jummal';
 const JUMMAL_METHOD_KEY = 'qran_app_jummal_method';
-const SHAMARLY_ENABLED_HEADER_KEY = 'qran_app_shamarly_enabled_header';
-const DOWNLOADING_SHAMARLY_KEY = 'qran_app_downloading_shamarly';
 
 const DEFAULT_EDITIONS: QuranEdition[] = [
     { identifier: "quran-simple-clean", language: "ar", name: "المصحف المبسط", englishName: "Simple Clean", format: "text", type: "quran", direction: "rtl", sourceApi: "alquran.cloud" },
@@ -60,104 +58,23 @@ export const useSettings = () => {
     // Always default to 'uthmani' so reading starts in Uthmani script until switched inside a page
     const [fontStyle, setFontStyle] = useState<FontStyleType>('uthmani');
 
-    // Mushaf Type: 'madinah' | 'shamarly'
-    const [mushafType, setMushafType] = useState<MushafType>(
-        () => safeGetItem(MUSHAF_TYPE_KEY, 'madinah') as MushafType
-    );
-
-    const [enableShamarlyInHeader, setEnableShamarlyInHeader] = useState<boolean>(() => {
-        return safeGetItem(SHAMARLY_ENABLED_HEADER_KEY, 'false') === 'true';
+    // Mushaf Type: 'madinah' (coerce any legacy 'shamarly' setting safely)
+    const [mushafType, setMushafType] = useState<MushafType>(() => {
+        const stored = safeGetItem(MUSHAF_TYPE_KEY, 'madinah');
+        return stored === 'madinah' ? 'madinah' : 'madinah';
     });
 
-    // Shamarly Download State
-    const [shamarlyDownloadProgress, setShamarlyDownloadProgress] = useState<number>(-1);
-    const [isDownloadingShamarly, setIsDownloadingShamarly] = useState<boolean>(
-        () => safeGetItem(DOWNLOADING_SHAMARLY_KEY, 'false') === 'true'
-    );
-    const [isShamarlyDownloaded, setIsShamarlyDownloaded] = useState<boolean>(false);
-    const shamarlyAbortRef = useRef<AbortController | null>(null);
-
-    const checkShamarly = useCallback(async () => {
-        try {
-            const { checkShamarlyDownloaded } = await import('../utils/shamarlyMushaf');
-            const res = await checkShamarlyDownloaded();
-            setIsShamarlyDownloaded(res.isDownloaded);
-            return res.isDownloaded;
-        } catch {
-            return false;
-        }
-    }, []);
-
+    // Silently clean up legacy Shamarly cache/keys on existing devices
     useEffect(() => {
-        if (mushafType === 'shamarly' || isDownloadingShamarly) {
-            checkShamarly();
-            return;
-        }
-        const timer = setTimeout(() => {
-            checkShamarly();
-        }, 2500);
-        return () => clearTimeout(timer);
-    }, [checkShamarly, mushafType, isDownloadingShamarly]);
-
-    const cancelShamarlyDownload = useCallback(() => {
-        if (shamarlyAbortRef.current) {
-            shamarlyAbortRef.current.abort();
-            shamarlyAbortRef.current = null;
-        }
-        setIsDownloadingShamarly(false);
-        setShamarlyDownloadProgress(-1);
-        safeSetItem(DOWNLOADING_SHAMARLY_KEY, 'false');
-    }, []);
-
-    const startShamarlyDownload = useCallback(async () => {
-        setIsDownloadingShamarly(true);
-        safeSetItem(DOWNLOADING_SHAMARLY_KEY, 'true');
-        setShamarlyDownloadProgress(0);
-        shamarlyAbortRef.current = new AbortController();
-
         try {
-            const { downloadAllShamarlyPages } = await import('../utils/shamarlyMushaf');
-            await downloadAllShamarlyPages(
-                (progress) => setShamarlyDownloadProgress(progress),
-                shamarlyAbortRef.current.signal
-            );
-            setIsDownloadingShamarly(false);
-            setShamarlyDownloadProgress(-1);
-            safeSetItem(DOWNLOADING_SHAMARLY_KEY, 'false');
-            setIsShamarlyDownloaded(true);
-            setEnableShamarlyInHeader(true);
-            safeSetItem(SHAMARLY_ENABLED_HEADER_KEY, 'true');
-        } catch (e: any) {
-            if (e.message !== 'Download cancelled') {
-                console.warn('Shamarly download failed:', e);
-                setIsDownloadingShamarly(false);
-                setShamarlyDownloadProgress(-1);
-                safeSetItem(DOWNLOADING_SHAMARLY_KEY, 'false');
-                checkShamarly();
+            if (typeof window !== 'undefined') {
+                localStorage.removeItem('qran_app_shamarly_enabled_header');
+                localStorage.removeItem('qran_app_downloading_shamarly');
+                if ('caches' in window) {
+                    caches.delete('quran-mushaf-shamarly-v1').catch(() => {});
+                }
             }
-        }
-    }, [checkShamarly]);
-
-    const removeShamarlyMushaf = useCallback(async () => {
-        try {
-            const { deleteShamarlyCache } = await import('../utils/shamarlyMushaf');
-            await deleteShamarlyCache();
-            setIsShamarlyDownloaded(false);
-            setShamarlyDownloadProgress(-1);
-            safeSetItem(DOWNLOADING_SHAMARLY_KEY, 'false');
-            if (mushafType === 'shamarly') {
-                setMushafType('madinah');
-            }
-        } catch (e) {
-            console.error(e);
-        }
-    }, [mushafType]);
-
-    // Resume Shamarly download on load if it was interrupted
-    useEffect(() => {
-        if (isDownloadingShamarly) {
-            startShamarlyDownload();
-        }
+        } catch {}
     }, []);
 
     // Mushaf Frame Style: 'classic' | 'minimal' | 'borderless' | 'ornate' | 'none'
@@ -397,7 +314,6 @@ export const useSettings = () => {
     useEffect(() => { safeSetItem(MUSHAF_FRAME_STYLE_KEY, mushafFrameStyle); }, [mushafFrameStyle]);
     useEffect(() => { safeSetItem(HIDE_MUSHAF_FRAMES_KEY, String(hideMushafFrames)); }, [hideMushafFrames]);
     useEffect(() => { safeSetItem(AYAH_HIGHLIGHT_DURATION_KEY, ayahHighlightDuration); }, [ayahHighlightDuration]);
-    useEffect(() => { safeSetItem(SHAMARLY_ENABLED_HEADER_KEY, String(enableShamarlyInHeader)); }, [enableShamarlyInHeader]);
 
     const displayEdition = useMemo(() => {
         const found = activeEditions.find(e => e.identifier === selectedEdition) || DEFAULT_EDITIONS[0];
@@ -453,14 +369,6 @@ export const useSettings = () => {
         highlightNooraniIncludeWaw, setHighlightNooraniIncludeWaw,
         highlightNooraniIncludeTaaMarbuta, setHighlightNooraniIncludeTaaMarbuta,
         showJummal, setShowJummal,
-        jummalMethod, setJummalMethod,
-        isShamarlyDownloaded,
-        isDownloadingShamarly,
-        shamarlyDownloadProgress,
-        startShamarlyDownload,
-        cancelShamarlyDownload,
-        removeShamarlyMushaf,
-        checkShamarly,
-        enableShamarlyInHeader, setEnableShamarlyInHeader
+        jummalMethod, setJummalMethod
     };
 };

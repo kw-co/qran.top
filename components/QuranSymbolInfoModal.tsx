@@ -10,8 +10,8 @@ import {
 } from '../data/quranSymbolsData';
 import { JUZ_INDEX, HIZB_INDEX } from '../quranPartitions';
 import { QURAN_INDEX } from '../quranIndex';
-import { CopyIcon, CheckIcon, PlayIcon, SparklesIcon } from './icons';
-import { UnifiedJuzIcon, UnifiedHizbIcon } from './QuranUnifiedBadges';
+import { CopyIcon, CheckIcon, SparklesIcon } from './icons';
+import { UnifiedJuzIcon, UnifiedHizbIcon, UnifiedPageIcon, UnifiedJuzBadge, UnifiedHizbBadge } from './QuranUnifiedBadges';
 
 export type QuranSymbolModalType = 'sajdah' | 'hizb' | 'juz';
 
@@ -76,7 +76,7 @@ export const QuranSymbolInfoModal: React.FC<QuranSymbolInfoModalProps> = ({
   const currentSajdah = ALL_15_SAJDAHS[selectedSajdahIdx] || ALL_15_SAJDAHS[0];
   const currentJuzInfo = JUZ_INDEX.find(j => j.number === selectedJuzNum) || JUZ_INDEX[0];
   const currentJuzName = JUZ_NAMES[selectedJuzNum] || { title: `الجزء ${selectedJuzNum}`, commonName: `الجزء ${selectedJuzNum}`, summary: '' };
-  const currentJuzPages = JUZ_PAGE_RANGES[selectedJuzNum] || { madinahStart: 1, madinahEnd: 21, shamarlyStart: 1, shamarlyEnd: 18, surahs: [] };
+  const currentJuzPages = JUZ_PAGE_RANGES[selectedJuzNum] || { madinahStart: 1, madinahEnd: 21, surahs: [] };
   const currentHizb = HIZB_INDEX.find(h => h.number === selectedHizbNum) || HIZB_INDEX[0];
 
   const handleCopyDuaa = (text: string) => {
@@ -228,17 +228,20 @@ export const QuranSymbolInfoModal: React.FC<QuranSymbolInfoModalProps> = ({
 
                 {/* Location Tags */}
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold mb-4 text-text-secondary">
-                  <span className="bg-surface px-2.5 py-1 rounded-lg border border-border-default">
-                    الجزء: <strong className="text-primary font-bold">{currentSajdah.juz}</strong>
+                  <span className="bg-surface px-2.5 py-1 rounded-lg border border-border-default inline-flex items-center gap-1.5">
+                    <UnifiedJuzIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>الجزء:</span>
+                    <strong className="text-primary font-bold">{currentSajdah.juz}</strong>
                   </span>
-                  <span className="bg-surface px-2.5 py-1 rounded-lg border border-border-default">
-                    الحزب: <strong className="text-primary font-bold">{currentSajdah.hizb}</strong>
+                  <span className="bg-surface px-2.5 py-1 rounded-lg border border-border-default inline-flex items-center gap-1.5">
+                    <UnifiedHizbIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>الحزب:</span>
+                    <strong className="text-primary font-bold">{currentSajdah.hizb}</strong>
                   </span>
-                  <span className="bg-surface px-2.5 py-1 rounded-lg border border-border-default">
-                    مصحف المدينة: صـ <strong className="text-primary font-bold">{currentSajdah.madinahPage}</strong>
-                  </span>
-                  <span className="bg-surface px-2.5 py-1 rounded-lg border border-border-default">
-                    مصحف الشمرلي: صـ <strong className="text-primary font-bold">{currentSajdah.shamarlyPage}</strong>
+                  <span className="bg-surface px-2.5 py-1 rounded-lg border border-border-default inline-flex items-center gap-1.5">
+                    <UnifiedPageIcon className="w-3.5 h-3.5 text-primary" />
+                    <span>مصحف المدينة: صـ</span>
+                    <strong className="text-primary font-bold">{currentSajdah.madinahPage}</strong>
                   </span>
                 </div>
 
@@ -362,7 +365,7 @@ export const QuranSymbolInfoModal: React.FC<QuranSymbolInfoModalProps> = ({
                   <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4 sm:p-5 space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
-                        <span className="text-2xl text-primary font-serif">۞</span>
+                        <UnifiedHizbBadge hizbNumber={selectedHizbNum} size="lg" asSpan />
                         <div>
                           <h3 className="font-bold text-base sm:text-lg text-primary-text-strong">
                             الحزب {selectedHizbNum} (الجزء {juzOfHizb})
@@ -411,8 +414,8 @@ export const QuranSymbolInfoModal: React.FC<QuranSymbolInfoModalProps> = ({
                               }`}
                             >
                               <div className="flex items-center justify-between mb-1">
-                                <span className={`text-xs font-bold flex items-center gap-1 ${isSelectedQ ? 'text-primary-text-strong' : 'text-primary'}`}>
-                                  <span>۞</span>
+                                <span className={`text-xs font-bold flex items-center gap-1.5 ${isSelectedQ ? 'text-primary-text-strong' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                                  <UnifiedHizbIcon className="w-3.5 h-3.5 shrink-0" />
                                   <span>{q.label}</span>
                                 </span>
                                 <span className="text-[10px] font-mono text-text-muted bg-surface-subtle px-1.5 py-0.5 rounded">
@@ -479,9 +482,7 @@ export const QuranSymbolInfoModal: React.FC<QuranSymbolInfoModalProps> = ({
               <div className="bg-surface-subtle border border-border-default rounded-2xl p-4 sm:p-5 space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-10 h-10 rounded-2xl bg-primary/10 text-primary font-bold flex items-center justify-center text-base border border-primary/20">
-                      {selectedJuzNum}
-                    </span>
+                    <UnifiedJuzBadge juzNumber={selectedJuzNum} size="lg" asSpan />
                     <div>
                       <h3 className="font-bold text-base sm:text-lg text-primary-text-strong">
                         {currentJuzName.title} ({currentJuzName.commonName})
@@ -508,7 +509,7 @@ export const QuranSymbolInfoModal: React.FC<QuranSymbolInfoModalProps> = ({
                 </div>
 
                 {/* Details Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                   <div className="p-3 bg-surface rounded-xl border border-border-subtle text-center">
                     <span className="text-text-muted block text-[11px] mb-0.5">الأحزاب التابعة:</span>
                     <strong className="text-primary font-bold text-sm">
@@ -520,15 +521,12 @@ export const QuranSymbolInfoModal: React.FC<QuranSymbolInfoModalProps> = ({
                     <strong className="text-primary font-bold text-sm">2 حزب (8 أرباع)</strong>
                   </div>
                   <div className="p-3 bg-surface rounded-xl border border-border-subtle text-center">
-                    <span className="text-text-muted block text-[11px] mb-0.5">مصحف المدينة:</span>
-                    <strong className="text-primary font-bold text-sm">
+                    <span className="text-text-muted text-[11px] mb-0.5 inline-flex items-center justify-center gap-1">
+                      <UnifiedPageIcon className="w-3.5 h-3.5 text-primary" />
+                      <span>مصحف المدينة:</span>
+                    </span>
+                    <strong className="text-primary font-bold text-sm block">
                       صـ {currentJuzPages.madinahStart} - {currentJuzPages.madinahEnd}
-                    </strong>
-                  </div>
-                  <div className="p-3 bg-surface rounded-xl border border-border-subtle text-center">
-                    <span className="text-text-muted block text-[11px] mb-0.5">مصحف الشمرلي:</span>
-                    <strong className="text-primary font-bold text-sm">
-                      صـ {currentJuzPages.shamarlyStart} - {currentJuzPages.shamarlyEnd}
                     </strong>
                   </div>
                 </div>
@@ -566,8 +564,20 @@ export const QuranSymbolInfoModal: React.FC<QuranSymbolInfoModalProps> = ({
 
         {/* Modal Footer */}
         <div className="p-3.5 sm:p-4 border-t border-border-default bg-surface-subtle flex items-center justify-between">
-          <p className="text-[11px] text-text-muted">
-            {activeTab === 'sajdah' ? '۩ 15 موضعاً لسجدة التلاوة في المصحف' : (activeTab === 'hizb' ? '۞ 60 حزباً و240 ربعاً' : '📖 30 جزءاً في القرآن الكريم')}
+          <p className="text-[11px] text-text-muted inline-flex items-center gap-1.5">
+            {activeTab === 'sajdah' ? (
+              <span>۩ 15 موضعاً لسجدة التلاوة في المصحف</span>
+            ) : activeTab === 'hizb' ? (
+              <>
+                <UnifiedHizbIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>60 حزباً و240 ربعاً</span>
+              </>
+            ) : (
+              <>
+                <UnifiedJuzIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span>30 جزءاً في القرآن الكريم</span>
+              </>
+            )}
           </p>
           <button
             onClick={onClose}

@@ -25,18 +25,6 @@ const AboutView: React.FC = () => {
             </div>
         </li>
     );
-
-    const SignItem: React.FC<{symbol: string, title: string, description: string, symbolStyle?: React.CSSProperties}> = ({symbol, title, description, symbolStyle}) => (
-        <li className="bg-surface p-4 rounded-xl shadow-xs border border-border-default flex items-center gap-4 hover:border-primary/30 transition-all">
-             <div className="sign-symbol flex-shrink-0 w-12 h-12 bg-primary/10 border border-primary/20 rounded-full flex items-center justify-center font-quran-title text-xl text-primary font-bold" style={symbolStyle}>
-                {symbol}
-            </div>
-            <div>
-                <h3 className="font-bold text-base text-text-primary">{title}</h3>
-                <p className="text-xs sm:text-sm text-text-muted mt-0.5 leading-snug">{description}</p>
-            </div>
-        </li>
-    );
     
     return (
         <div className="animate-fade-in w-full max-w-4xl mx-auto px-4 py-8">
@@ -99,35 +87,24 @@ const AboutView: React.FC = () => {
                     </div>
                 </section>
 
-                <section id="quran-signs">
-                    <h2 className="text-2xl font-bold mb-6 text-text-primary border-r-4 border-primary pr-3">دليل علامات المصحف الشريف</h2>
-                    <p className="text-text-secondary mb-6 leading-relaxed">
-                        يحتوي المصحف الشريف بالرسم العثماني على علامات واصطلاحات ضبط مخصصة لتيسير القراءة وضبط أصول الوقف والتجويد:
-                    </p>
-                    
-                    <h3 className="text-xl font-bold mb-4 text-text-primary flex items-center gap-2">
-                        <BookOpenIcon className="w-5 h-5 text-primary" />
-                        <span>أولاً: علامات الوقف</span>
-                    </h3>
-                    <ul className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-                        <SignItem symbol="مـ" title="الوقف اللازم" description="يلزم الوقف هنا لبيان المعنى ومنع التباسه بما بعده." />
-                        <SignItem symbol="لا" title="الوقف الممنوع" description="يحرم أو يكره الوقف هنا لاتصال المعنى بما بعده." />
-                        <SignItem symbol="ج" title="الوقف الجائز" description="يجوز الوقف ويجوز الوصل بمستوى متساوٍ." />
-                        <SignItem symbol="صلى" title="الوصل أولى" description="يجوز الوقف، ولكن وصل الكلام أفضل للمعنى." />
-                        <SignItem symbol="قلى" title="الوقف أولى" description="يجوز الوصل، ولكن الوقف أتم وأولى." />
-                        <SignItem symbol="∴ ∴" title="وقف التعانق" description="إذا وقفت على الموضع الأول لا تقف على الثاني، والعكس." symbolStyle={{fontSize: '0.9rem'}}/>
-                    </ul>
-
-                    <h3 className="text-xl font-bold mb-4 pt-4 border-t border-border-default text-text-primary flex items-center gap-2">
-                        <SparklesIcon className="w-5 h-5 text-primary" />
-                        <span>ثانياً: علامات التجويد والضبط</span>
-                    </h3>
-                    <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <SignItem symbol="~" title="علامة المد" description="توضع فوق الحرف للدلالة على مد زائد عن المد الطبيعي." />
-                        <SignItem symbol="ۢ" title="الميم الصغيرة (الإقلاب)" description="تدل على إقلاب النون الساكنة أو التنوين ميماً عند الباء." />
-                        <SignItem symbol="حـ" title="رأس الخاء (الإظهار)" description="تدل على السكون المظهر ووجوب بيان الحرف دون إدغام." />
-                        <SignItem symbol="○" title="الصفر المستدير" description="يدل على زيادة الحرف وعدم نطقه وصلاً ولا وقفاً." />
-                    </ul>
+                <section id="app-manual-callout" className="bg-primary/5 border border-primary/25 rounded-3xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                        <h2 className="text-xl font-bold text-text-primary flex items-center gap-2">
+                            <BookOpenIcon className="w-6 h-6 text-primary" />
+                            <span>دليل استخدام البرنامج والمزايا الخفية</span>
+                        </h2>
+                        <p className="text-sm text-text-secondary leading-relaxed">
+                            اطّلع على الدليل التفاعلي المحدّث لشرح الأيقونات الموحدة، التحديد المتعدد، أوامر البحث الرقمي، الدفتر والتصدير لـ Word، والاختصارات المخفية داخل البرنامج.
+                        </p>
+                    </div>
+                    <a
+                        href="#/manual"
+                        onClick={handleLinkClick}
+                        className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-hover transition-colors shadow-xs"
+                    >
+                        <span>فتح دليل الاستخدام</span>
+                        <ArrowLeftIcon className="w-4 h-4" />
+                    </a>
                 </section>
 
                 <section id="key-features">
