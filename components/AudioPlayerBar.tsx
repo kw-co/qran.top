@@ -93,12 +93,13 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         });
     }, []);
 
-    // Attach audio element to DSP audio graph
+    // Attach audio element to DSP audio graph only when DSP is active to allow 100% pure hardware decoding by default
     useEffect(() => {
-        if (audioRef.current) {
+        if (dspConfig.enabled && audioRef.current) {
             audioDspService.attachAudioElement(audioRef.current);
+            audioDspService.ensureContextRunning();
         }
-    }, []);
+    }, [dspConfig.enabled]);
 
     // Audio playback state
     const [currentTime, setCurrentTime] = useState<number>(0);
@@ -239,7 +240,9 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         }
 
         if (isPlaying) {
-            audioDspService.ensureContextRunning();
+            if (dspConfig.enabled) {
+                audioDspService.ensureContextRunning();
+            }
             if (audio.readyState < 2) {
                 armLoadWatchdog();
             } else {
@@ -588,6 +591,9 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                             {/* Audio DSP Button */}
                             <button
                                 onClick={() => {
+                                    if (audioRef.current) {
+                                        audioDspService.attachAudioElement(audioRef.current);
+                                    }
                                     audioDspService.ensureContextRunning();
                                     setIsDspModalOpen(true);
                                 }}

@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import type { SurahReference } from '../types';
 import SurahListItem from './SurahListItem';
 import {
-  BookOpenIcon,
   ClearIcon,
   SearchIcon,
   CopyIcon,
@@ -28,7 +27,6 @@ import {
   UnifiedJuzIcon,
   UnifiedHizbIcon,
   UnifiedAyahIcon,
-  UnifiedIconsLegend,
 } from './QuranUnifiedBadges';
 
 interface HomeViewProps {
@@ -210,7 +208,7 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
     return result;
   }, [pageQuickFilter, pageSearchQuery]);
 
-  const TabButton: React.FC<{ tab: ActiveTab; label: string; icon: React.ReactNode; badge?: string | number }> = ({ 
+  const TabButton: React.FC<{ tab: ActiveTab; label: string; icon?: React.ReactNode; badge?: string | number }> = ({ 
     tab, label, icon, badge 
   }) => (
     <button
@@ -222,7 +220,7 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
       }`}
       aria-current={activeTab === tab}
     >
-      <span className="flex-shrink-0">{icon}</span>
+      {icon && <span className="flex-shrink-0">{icon}</span>}
       <span>{label}</span>
       {badge !== undefined && (
         <span className={`px-1.5 py-0.2 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
@@ -264,20 +262,33 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
       {/* Tabs Bar: Surahs, Pages, Juz, Hizbs, and Symbols & Sajdahs */}
       <div className="bg-surface rounded-2xl shadow-xs border border-border-default overflow-hidden">
         <div className="flex items-stretch overflow-x-auto no-scrollbar">
-          <TabButton tab="surahs" label="السور" icon={<BookOpenIcon className="w-4 h-4 sm:w-5 sm:h-5" />} badge={114} />
-          <TabButton tab="pages" label="صفحات" icon={<UnifiedPageIcon className="w-4 h-4 sm:w-5 sm:h-5" />} badge={604} />
-          <TabButton tab="juz" label="الأجزاء" icon={<UnifiedJuzIcon className="w-4 h-4 sm:w-5 sm:h-5" />} badge={30} />
-          <TabButton tab="hizbs" label="الأحزاب" icon={<UnifiedHizbIcon className="w-4 h-4 sm:w-5 sm:h-5" />} badge={60} />
+          <TabButton tab="surahs" label="السور" badge={114} />
+          <TabButton 
+            tab="pages" 
+            label="صفحات" 
+            icon={<UnifiedPageIcon className="w-4 h-4 sm:w-5 sm:h-5 text-sky-600 dark:text-sky-400" />} 
+            badge={604} 
+          />
+          <TabButton 
+            tab="juz" 
+            label="الأجزاء" 
+            icon={<UnifiedJuzIcon className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 dark:text-amber-400" />} 
+            badge={30} 
+          />
+          <TabButton 
+            tab="hizbs" 
+            label="الأحزاب" 
+            icon={<UnifiedHizbIcon className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 dark:text-emerald-400" />} 
+            badge={60} 
+          />
           <TabButton 
             tab="symbols" 
             label="الرموز والسجدات" 
-            icon={<span className="text-base sm:text-lg font-serif text-amber-500 font-bold">۩</span>} 
+            icon={<span className="text-base sm:text-lg font-serif text-amber-600 dark:text-amber-400 font-bold">۩</span>} 
             badge={15}
           />
         </div>
       </div>
-
-      <UnifiedIconsLegend />
 
       {/* TAB 1: السور (Surahs) */}
       {activeTab === 'surahs' && (
