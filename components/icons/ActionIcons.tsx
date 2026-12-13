@@ -110,8 +110,8 @@ export const ArrowsPointingOutIcon = ({ className }: { className?: string }) => 
 );
 
 export const ArrowsPointingInIcon = ({ className }: { className?: string }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className || "w-6 h-6"}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v5.75c0 .414-.336.75-.75.75H2.5m13.5 0h5.75c.414 0 .75-.336.75-.75V4.5m0 13.5v-5.75c0-.414-.336-.75-.75-.75H16m-5.5 0H2.5c-.414 0-.75.336-.75.75V20.25" />
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.75} stroke="currentColor" className={className || "w-6 h-6"}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 3.75V7.5a.75.75 0 0 1-.75.75H3.75m12-4.5V7.5a.75.75 0 0 0 .75.75h3.75m-12 12V16.5a.75.75 0 0 0-.75-.75H3.75m12 4.5V16.5a.75.75 0 0 1 .75-.75h3.75" />
     </svg>
 );
 

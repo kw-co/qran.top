@@ -1088,8 +1088,6 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 playlist={playlist}
                 isPlaying={isPlaying}
                 onPlayPause={onPlayPause}
-                onNext={onNext}
-                onPrev={onPrev}
             />
         </>
     );

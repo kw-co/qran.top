@@ -4,8 +4,6 @@ import type { Ayah } from '../types';
 import {
     PlayIcon,
     PauseIcon,
-    BackwardIcon,
-    ForwardIcon,
     ArrowsPointingInIcon,
 } from './icons';
 
@@ -16,8 +14,6 @@ interface AudioFocusOverlayProps {
     playlist?: Ayah[];
     isPlaying: boolean;
     onPlayPause: () => void;
-    onNext: () => void;
-    onPrev: () => void;
 }
 
 const getLineHeightForLength = (len: number): number => {
@@ -43,8 +39,6 @@ export const AudioFocusOverlay: React.FC<AudioFocusOverlayProps> = ({
     playlist = [],
     isPlaying,
     onPlayPause,
-    onNext,
-    onPrev,
 }) => {
     const resolvedText = resolveAyahDisplayText(currentAyah);
     const ayahIdentity = `${currentAyah?.number ?? '0'}:${currentAyah?.numberInSurah ?? '0'}:${resolvedText}`;
@@ -372,23 +366,11 @@ export const AudioFocusOverlay: React.FC<AudioFocusOverlayProps> = ({
 
             {/* Minimal Auto-Hiding Controls Overlay (revealed only on tap/move) */}
             <div
-                className={`fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-2 rounded-full bg-white/12 backdrop-blur-md border border-white/20 transition-opacity duration-300 ${
+                className={`fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-white/12 backdrop-blur-md border border-white/20 transition-opacity duration-300 ${
                     showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
                 }`}
                 onClick={(e) => e.stopPropagation()}
             >
-                <button
-                    onClick={() => {
-                        onPrev();
-                        handleRevealControls();
-                    }}
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-white/85 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
-                    title="الآية السابقة"
-                    aria-label="الآية السابقة"
-                >
-                    <ForwardIcon className="w-5 h-5" />
-                </button>
-
                 <button
                     onClick={() => {
                         onPlayPause();
@@ -405,23 +387,11 @@ export const AudioFocusOverlay: React.FC<AudioFocusOverlayProps> = ({
                     )}
                 </button>
 
-                <button
-                    onClick={() => {
-                        onNext();
-                        handleRevealControls();
-                    }}
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-white/85 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
-                    title="الآية التالية"
-                    aria-label="الآية التالية"
-                >
-                    <BackwardIcon className="w-5 h-5" />
-                </button>
-
-                <div className="w-px h-5 bg-white/20 mx-0.5" />
+                <div className="w-px h-5 bg-white/20" />
 
                 <button
                     onClick={handleClose}
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-rose-400 hover:text-white hover:bg-rose-500/80 transition-colors cursor-pointer"
+                    className="w-10 h-10 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 active:scale-95 transition-all cursor-pointer"
                     title="تصغير الشاشة"
                     aria-label="تصغير الشاشة"
                 >
