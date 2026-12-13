@@ -118,7 +118,36 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
     return () => { isMounted = false; };
   }, [pageNumber]);
 
+  const lastAutoScrolledPlayingRef = useRef<number | null>(null);
+  const userScrolledAwayRef = useRef<boolean>(false);
+  const programmaticScrollUntilRef = useRef<number>(0);
+  const lastScrollTopRef = useRef<number>(typeof window !== 'undefined' ? window.scrollY : 0);
+
+  useEffect(() => {
+    const markUserScrolled = () => {
+      if (Date.now() < programmaticScrollUntilRef.current) return;
+      userScrolledAwayRef.current = true;
+    };
+    const handleScroll = () => {
+      const curY = window.pageYOffset || document.documentElement.scrollTop || 0;
+      if (Date.now() >= programmaticScrollUntilRef.current && curY < lastScrollTopRef.current - 12) {
+        userScrolledAwayRef.current = true;
+      }
+      lastScrollTopRef.current = curY;
+    };
+    window.addEventListener('wheel', markUserScrolled, { passive: true });
+    window.addEventListener('touchmove', markUserScrolled, { passive: true });
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', markUserScrolled);
+      window.removeEventListener('touchmove', markUserScrolled);
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, []);
+
   const scrollElementToCenter = (element: HTMLElement) => {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    programmaticScrollUntilRef.current = Date.now() + 900;
     try {
       const rect = element.getBoundingClientRect();
       const scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
@@ -163,16 +192,27 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
     }
   }, [loading, highlightAyahNumber, targetSurahNumber, pageNumber, verses]);
 
-  // Scroll to playing ayah during audio playback
+  // Scroll to playing ayah during audio playback without fighting manual upward scroll
   useEffect(() => {
-    if (currentlyPlayingAyahGlobalNumber && !loading && verses.length > 0) {
+    if (!currentlyPlayingAyahGlobalNumber) {
+      lastAutoScrolledPlayingRef.current = null;
+      userScrolledAwayRef.current = false;
+      return;
+    }
+    if (!loading && verses.length > 0 && lastAutoScrolledPlayingRef.current !== currentlyPlayingAyahGlobalNumber) {
+      const isFirstTarget = lastAutoScrolledPlayingRef.current === null;
+      lastAutoScrolledPlayingRef.current = currentlyPlayingAyahGlobalNumber;
       const playingVerse = verses.find(v => v.id === currentlyPlayingAyahGlobalNumber);
-      if (playingVerse) {
+      if (playingVerse && (isFirstTarget || !userScrolledAwayRef.current)) {
         const sNum = parseInt(playingVerse.verse_key.split(':')[0], 10);
         const elementId = `ayah-${sNum}-${playingVerse.verse_number}`;
         const element = document.getElementById(elementId);
         if (element) {
-          scrollElementToCenter(element);
+          const rect = element.getBoundingClientRect();
+          const isComfortablyVisible = rect.top >= 70 && rect.bottom <= window.innerHeight - 130;
+          if (isFirstTarget || !isComfortablyVisible) {
+            scrollElementToCenter(element);
+          }
         }
       }
     }

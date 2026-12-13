@@ -281,8 +281,46 @@ ${fullText}`;
 
 
   const lastScrolledKeyRef = useRef<string | null>(null);
+  const lastAutoScrolledPlayingAyahRef = useRef<number | null>(null);
+  const userScrolledAwayRef = useRef<boolean>(false);
+  const programmaticScrollUntilRef = useRef<number>(0);
+  const lastScrollTopRef = useRef<number>(typeof window !== 'undefined' ? window.scrollY : 0);
+
+  useEffect(() => {
+    const markUserScrolledAway = () => {
+      if (Date.now() < programmaticScrollUntilRef.current) return;
+      userScrolledAwayRef.current = true;
+    };
+
+    const handleScroll = () => {
+      const curY = window.pageYOffset || document.documentElement.scrollTop || 0;
+      const isProgrammatic = Date.now() < programmaticScrollUntilRef.current;
+      if (!isProgrammatic && curY < lastScrollTopRef.current - 12) {
+        // User intentionally scrolled upward: unlock from auto-scroll
+        userScrolledAwayRef.current = true;
+      } else if (!isProgrammatic && userScrolledAwayRef.current && playingAyahRef.current) {
+        // Re-engage auto-follow automatically if user manually scrolls back to the active ayah
+        const rect = playingAyahRef.current.getBoundingClientRect();
+        if (rect.top >= 60 && rect.bottom <= window.innerHeight - 100) {
+          userScrolledAwayRef.current = false;
+        }
+      }
+      lastScrollTopRef.current = curY;
+    };
+
+    window.addEventListener('wheel', markUserScrolledAway, { passive: true });
+    window.addEventListener('touchmove', markUserScrolledAway, { passive: true });
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', markUserScrolledAway);
+      window.removeEventListener('touchmove', markUserScrolledAway);
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, []);
 
   const scrollElementToCenter = (element: HTMLElement) => {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    programmaticScrollUntilRef.current = Date.now() + 900;
     try {
       const rect = element.getBoundingClientRect();
       const scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
@@ -305,16 +343,33 @@ ${fullText}`;
   }, [highlightAyahNumber]);
 
   useEffect(() => {
+    if (currentlyPlayingAyahGlobalNumber === null) {
+      lastAutoScrolledPlayingAyahRef.current = null;
+      userScrolledAwayRef.current = false;
+    }
+  }, [currentlyPlayingAyahGlobalNumber]);
+
+  useEffect(() => {
     const isNewPageOrSurah = prevSurahNumber.current !== surah.number || prevPageNumber.current !== forcedPageNumber;
 
-    // --- PRIORITY 1: Follow audio playback ---
+    // --- PRIORITY 1: Follow audio playback without fighting manual user scroll ---
     const isPlayingInView = pageSurahs 
         ? pageSurahs.some(s => s.ayahs.some(a => a.number === currentlyPlayingAyahGlobalNumber))
         : surah.ayahs.some(a => a.number === currentlyPlayingAyahGlobalNumber);
 
     if (currentlyPlayingAyahGlobalNumber !== null && isPlayingInView) {
-        if (playingAyahRef.current) {
-            scrollElementToCenter(playingAyahRef.current);
+        const isFirstPlayTarget = lastAutoScrolledPlayingAyahRef.current === null;
+        const ayahChanged = lastAutoScrolledPlayingAyahRef.current !== currentlyPlayingAyahGlobalNumber;
+
+        if (ayahChanged && playingAyahRef.current) {
+            lastAutoScrolledPlayingAyahRef.current = currentlyPlayingAyahGlobalNumber;
+            if (isFirstPlayTarget || !userScrolledAwayRef.current) {
+                const rect = playingAyahRef.current.getBoundingClientRect();
+                const isComfortablyVisible = rect.top >= 75 && rect.bottom <= window.innerHeight - 130;
+                if (isFirstPlayTarget || !isComfortablyVisible) {
+                    scrollElementToCenter(playingAyahRef.current);
+                }
+            }
         }
         prevSurahNumber.current = surah.number;
         prevPageNumber.current = forcedPageNumber;

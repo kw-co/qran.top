@@ -16,7 +16,7 @@ import TopProgressBar from './components/TopProgressBar';
 import SidePanel from './components/SidePanel';
 import { lazyRetry } from './utils/lazyRetry';
 
-import { ArrowUpIcon, RefreshIcon, WifiOffIcon, ArrowRightIcon, HomeIcon, CheckIcon } from './components/icons';
+import { RefreshIcon, WifiOffIcon, ArrowRightIcon, HomeIcon, CheckIcon } from './components/icons';
 import Header from './components/Header';
 import { OpenQuranSymbolModalOptions, findSajdahByAyah } from './data/quranSymbolsData';
 import { parseNumericSearchIntent, normalizeDigits, cleanAyahSearchQuery } from './utils/text';
@@ -72,7 +72,6 @@ const App: React.FC = () => {
     
     // --- App-level State ---
     const [isSearching, setIsSearching] = useState<boolean>(false);
-    const [showScroll, setShowScroll] = useState(false);
     const [isSidePanelOpen, setIsSidePanelOpen] = useState(false);
     const [externalLinkUrl, setExternalLinkUrl] = useState<string | null>(null);
     const [appToast, setAppToast] = useState<{ message: string; type?: 'success' | 'info' | 'offline'; link?: string; linkText?: string } | null>(null);
@@ -161,16 +160,6 @@ const App: React.FC = () => {
     }, []);
     
     // --- UI Effects ---
-    const checkScrollTop = useCallback(() => {
-        const scrollTop = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
-        setShowScroll(scrollTop > 300);
-    }, []);
-
-    useEffect(() => {
-        window.addEventListener('scroll', checkScrollTop, { passive: true });
-        checkScrollTop();
-        return () => window.removeEventListener('scroll', checkScrollTop);
-    }, [currentPath, checkScrollTop]);
 
     useEffect(() => {
         if (!isInitialLoading) {
@@ -258,17 +247,6 @@ const App: React.FC = () => {
         }
     };
 
-
-    // --- Other Handlers ---
-    const scrollToTop = () => {
-        try {
-            window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
-        } catch {
-            window.scrollTo(0, 0);
-        }
-        if (document.documentElement) document.documentElement.scrollTop = 0;
-        if (document.body) document.body.scrollTop = 0;
-    };
 
     // --- Data Derivations for Views ---
     const quranData = useMemo(() => allQuranData?.[selectedEdition], [allQuranData, selectedEdition]);
@@ -473,10 +451,10 @@ const App: React.FC = () => {
                     )}
 
                     <React.Suspense fallback={null}>
-                        {isPageWithToolbox && <Toolbox
-                            isAudioPlayerVisible={!!playbackInfo}
+                        {isPageWithToolbox && !playbackInfo && <Toolbox
+                            isAudioPlayerVisible={false}
                             onStartPlayback={handleStartPlayback as (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number) => void}
-                            isPlaybackLoading={!!playbackInfo?.trigger}
+                            isPlaybackLoading={false}
                             currentPath={currentPath}
                         />}
                         {externalLinkUrl && <ExternalLinkModal url={externalLinkUrl} onClose={() => setExternalLinkUrl(null)} />}
@@ -543,19 +521,6 @@ const App: React.FC = () => {
                             }}
                         />}
                     </React.Suspense>
-                    {showScroll && (
-                        <button 
-                            onClick={scrollToTop} 
-                            className={`fixed left-4 sm:left-8 z-50 p-3.5 sm:p-4 bg-primary text-white rounded-full shadow-2xl hover:bg-primary-hover active:scale-95 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-opacity-50 cursor-pointer ${
-                                !!playbackInfo ? 'bottom-28' : 'bottom-8'
-                            }`} 
-                            aria-label="الانتقال إلى الأعلى"
-                            title="الصعود للأعلى"
-                        >
-                            <ArrowUpIcon className="w-5 h-5 sm:w-6 sm:h-6" />
-                        </button>
-                    )}
-                
             </div>
         </SettingsProvider>
     );

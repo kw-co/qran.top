@@ -2,12 +2,13 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import type { Ayah, QuranEdition } from '../types';
 import { 
     PlayIcon, PauseIcon, ForwardIcon, BackwardIcon, XIcon, SpinnerIcon, 
-    SpeakerWaveIcon, SparklesIcon, DhikrIcon, RepeatIcon 
+    SpeakerWaveIcon, SparklesIcon, DhikrIcon, RepeatIcon, ArrowsPointingOutIcon 
 } from './icons';
 import { formatSurahNameForDisplay } from '../utils/text';
 import RecitersModal from './RecitersModal';
 import DhikrModal from './DhikrModal';
 import { AudioDspModal } from './AudioDspModal';
+import { AudioFocusOverlay } from './AudioFocusOverlay';
 import { audioDspService, AudioDspConfig } from '../services/audioDspService';
 
 export interface AudioPlayerBarProps {
@@ -79,28 +80,58 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     const disableSegmentTimingsRef = useRef<boolean>(false);
     const loadWatchdogTimerRef = useRef<number | null>(null);
     const lastFallbackTimeRef = useRef<number>(0);
+    const loadedWithCorsRef = useRef<boolean>(false);
+    const hasAttachedDspRef = useRef<boolean>(false);
+    const dspTransitionResumeSecRef = useRef<number | null>(null);
+    const primaryRetryCountRef = useRef<number>(0);
     const currentAyah = playlist[currentIndex];
     
     // UI Modals
     const [isRecitersModalOpen, setIsRecitersModalOpen] = useState(false);
     const [isDhikrModalOpen, setIsDhikrModalOpen] = useState(false);
     const [isDspModalOpen, setIsDspModalOpen] = useState(false);
+    const [isFocusModeOpen, setIsFocusModeOpen] = useState(false);
     const [dspConfig, setDspConfig] = useState<AudioDspConfig>(audioDspService.getConfig());
+    const [isDspAttached, setIsDspAttached] = useState<boolean>(false);
+    const prevDspEnabledRef = useRef<boolean>(dspConfig.enabled);
 
-    // Subscribe to DSP updates
+    // Subscribe to DSP updates and snapshot playback position before <audio> switches native <-> dsp
     useEffect(() => {
         return audioDspService.subscribe((cfg) => {
+            if (cfg.enabled !== prevDspEnabledRef.current) {
+                const audio = audioRef.current;
+                if (audio && audio.currentTime > 0.05) {
+                    dspTransitionResumeSecRef.current = audio.currentTime;
+                }
+                prevDspEnabledRef.current = cfg.enabled;
+            }
             setDspConfig(cfg);
         });
     }, []);
 
-    // Attach audio element to DSP audio graph only when DSP is active to allow 100% pure hardware decoding by default
+    // Attach audio element to DSP audio graph when DSP is activated, or detach cleanly for pure hardware native playback when off
     useEffect(() => {
-        if (dspConfig.enabled && audioRef.current) {
-            audioDspService.attachAudioElement(audioRef.current);
-            audioDspService.ensureContextRunning();
+        const audio = audioRef.current;
+        if (!dspConfig.enabled) {
+            audioDspService.detachAudioElement();
+            hasAttachedDspRef.current = false;
+            loadedWithCorsRef.current = false;
+            setIsDspAttached(false);
+            return;
         }
-    }, [dspConfig.enabled]);
+        if (!audio) return;
+
+        const targetSrc = currentAyah?.audio || audio.currentSrc || audio.getAttribute('src') || '';
+        if (targetSrc.includes('islamic.network')) {
+            // Non-CORS host: avoid attaching Web Audio which would mute non-CORS streams
+            return;
+        }
+
+        audioDspService.ensureContextRunning();
+        audioDspService.attachAudioElement(audio);
+        hasAttachedDspRef.current = true;
+        setIsDspAttached(true);
+    }, [dspConfig.enabled, currentAyah?.audio]);
 
     // Audio playback state
     const [currentTime, setCurrentTime] = useState<number>(0);
@@ -132,14 +163,47 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             return;
         }
 
-        // Debounce failovers so mobile network hiccups don't cause rapid audio switching
+        // Debounce rapid duplicate error callbacks so mobile network hiccups don't cause cascading switches
         const now = Date.now();
-        if (now - lastFallbackTimeRef.current < 3500) {
+        if (now - lastFallbackTimeRef.current < 1500) {
             return;
         }
         lastFallbackTimeRef.current = now;
 
-        // If active track is a full-surah stream (e.g. Muhammad Al-Faqih) and fails to load,
+        // Retry the primary stream once (especially for large full-surah MP3 mid-file seeks like Surah 40:28
+        // or CORS disk-cache mismatches) before switching to secondary reciter
+        if (audio && currentAyah?.audio && primaryRetryCountRef.current < 1) {
+            primaryRetryCountRef.current += 1;
+            const resumeSec =
+                audio.currentTime > 0.2
+                    ? audio.currentTime
+                    : (currentAyah.startMs !== undefined && currentAyah.startMs > 200 ? currentAyah.startMs / 1000 : null);
+            if (resumeSec !== null) {
+                pendingSeekSecRef.current = resumeSec;
+            }
+            const needsCors = (dspConfig.enabled || hasAttachedDspRef.current || audioDspService.isElementAttached(audio)) && !currentAyah.audio.includes('islamic.network');
+            const retryUrl = needsCors && !currentAyah.audio.includes('?')
+                ? `${currentAyah.audio}?cors=1`
+                : currentAyah.audio;
+            if (needsCors) {
+                audio.crossOrigin = 'anonymous';
+            } else {
+                audio.removeAttribute('crossorigin');
+            }
+            loadedWithCorsRef.current = needsCors;
+            audio.src = retryUrl;
+            audio.load();
+            if (isPlaying) {
+                audio.play().catch(e => {
+                    if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
+                        console.warn('Primary stream retry notice:', e);
+                    }
+                });
+            }
+            return;
+        }
+
+        // If active track is a full-surah stream (e.g. Muhammad Al-Faqih) and fails to load after retry,
         // switch seamlessly at the exact current ayah to the secondary default reciter (Muhammad Ayyub).
         if (audioEdition?.playbackScope === 'surah' && onFallbackToSecondaryReciter) {
             if (onFallbackToSecondaryReciter()) {
@@ -157,8 +221,17 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 disableSegmentTimingsRef.current = true;
                 pendingSeekSecRef.current = null;
                 if (audio) {
+                    const needsCors = (dspConfig.enabled || hasAttachedDspRef.current || audioDspService.isElementAttached(audio)) && !fallbackUrl.includes('islamic.network');
+                    if (needsCors) {
+                        audio.crossOrigin = 'anonymous';
+                    } else {
+                        audio.removeAttribute('crossorigin');
+                    }
+                    loadedWithCorsRef.current = needsCors;
                     audio.src = fallbackUrl;
-                    audio.playbackRate = playbackSpeed;
+                    if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
+                        audio.playbackRate = playbackSpeed;
+                    }
                     if (isPlaying) {
                         audio.play().catch(e => {
                             if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
@@ -177,19 +250,28 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
         setAudioErrorNotice("تعذر تحميل الملف الصوتي من جميع المصادر المتاحة، جرب اختيار قارئ آخر أو التحقق من الاتصال.");
         console.error("Audio playback error (all sources failed).");
-    }, [audioEdition?.playbackScope, clearLoadWatchdog, currentAyah?.audioSecondary, isPlaying, onFallbackToSecondaryReciter, playbackSpeed, onPause]);
+    }, [audioEdition?.playbackScope, clearLoadWatchdog, currentAyah?.audio, currentAyah?.audioSecondary, currentAyah?.startMs, dspConfig.enabled, isPlaying, onFallbackToSecondaryReciter, playbackSpeed, onPause]);
 
     const armLoadWatchdog = useCallback(() => {
         clearLoadWatchdog();
         if (!isPlaying) return;
-        // 18-second generous watchdog for mobile connections
+        // 28-second generous watchdog for large full-surah mid-file seeks on mobile connections
         loadWatchdogTimerRef.current = window.setTimeout(() => {
             const audio = audioRef.current;
-            if (audio && isPlaying && audio.readyState < 2) {
-                console.warn('Audio connection stalled/timed out. Triggering failover...');
+            if (audio && isPlaying && audio.readyState < 2 && audio.networkState !== HTMLMediaElement.NETWORK_LOADING) {
+                console.warn('Audio connection stalled/timed out. Triggering retry/failover...');
                 handleAudioError();
+            } else if (audio && isPlaying && audio.readyState < 2) {
+                // Still actively loading large range chunk; give it one more grace cycle before failing over
+                loadWatchdogTimerRef.current = window.setTimeout(() => {
+                    const el = audioRef.current;
+                    if (el && isPlaying && el.readyState < 2) {
+                        console.warn('Audio connection timed out after extended grace period. Triggering retry/failover...');
+                        handleAudioError();
+                    }
+                }, 14000);
             }
-        }, 18000);
+        }, 28000);
     }, [clearLoadWatchdog, handleAudioError, isPlaying]);
 
     useEffect(() => {
@@ -219,16 +301,33 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             setCurrentTime(0);
             setDuration(0);
             fallbackAttemptRef.current = 0;
+            primaryRetryCountRef.current = 0;
             disableSegmentTimingsRef.current = false;
+            const dspResumeSec = dspTransitionResumeSecRef.current;
+            dspTransitionResumeSecRef.current = null;
             pendingSeekSecRef.current =
-                currentAyah.startMs !== undefined && currentAyah.startMs > 200
-                    ? currentAyah.startMs / 1000
-                    : null;
+                dspResumeSec !== null && dspResumeSec > 0.05
+                    ? dspResumeSec
+                    : (currentAyah.startMs !== undefined && currentAyah.startMs > 200
+                        ? currentAyah.startMs / 1000
+                        : null);
             skipNextAutoSeekRef.current = false;
-            audio.src = primarySrc;
-            audio.playbackRate = playbackSpeed;
+            const needsCors = (dspConfig.enabled || hasAttachedDspRef.current || audioDspService.isElementAttached(audio)) && !primarySrc.includes('islamic.network');
+            const effectivePrimarySrc = needsCors && !primarySrc.includes('?') ? `${primarySrc}?cors=1` : primarySrc;
+            if (needsCors) {
+                audio.crossOrigin = 'anonymous';
+            } else {
+                audio.removeAttribute('crossorigin');
+            }
+            loadedWithCorsRef.current = needsCors;
+            audio.src = effectivePrimarySrc;
+            if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
+                audio.playbackRate = playbackSpeed;
+            }
         } else {
-            audio.playbackRate = playbackSpeed;
+            if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
+                audio.playbackRate = playbackSpeed;
+            }
             if (isContinuousTransition) {
                 // Natural forward progression during continuous recitation:
                 // The audio is ALREADY playing continuously! Do NOT re-seek, rewind, or touch audio.currentTime.
@@ -272,12 +371,13 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 navigator.mediaSession.playbackState = 'paused';
             }
         }
-    }, [currentIndex, isPlaying, playlist, currentAyah, playbackSpeed, armLoadWatchdog, clearLoadWatchdog, handleAudioError]);
+    }, [currentIndex, isPlaying, playlist, currentAyah, playbackSpeed, dspConfig.enabled, armLoadWatchdog, clearLoadWatchdog, handleAudioError]);
 
     // Handle playback rate changes
     useEffect(() => {
-        if (audioRef.current) {
-            audioRef.current.playbackRate = playbackSpeed;
+        const audio = audioRef.current;
+        if (audio && Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
+            audio.playbackRate = playbackSpeed;
         }
     }, [playbackSpeed]);
 
@@ -391,28 +491,62 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         }
     }, [currentAyah, currentIndex, currentAyahRepeatCount, delaySeconds, handleAudioEnded, isPlaying, isSeeking, onSeekToIndex, playlist, repeatAyahTarget]);
 
-    // High-precision boundary polling (~80ms) while playing timed single-file surahs
-    // so ayah highlighting reacts immediately without waiting for ~250-350ms browser timeupdate ticks.
+    // High-precision boundary polling (~80ms) ONLY while page is visible.
+    // When screen turns off (document.hidden), rely on native onTimeUpdate so background CPU stays idle and distortion-free.
     useEffect(() => {
         if (!isPlaying || currentAyah?.endMs === undefined || disableSegmentTimingsRef.current) {
             return;
         }
-        const timer = window.setInterval(() => {
-            const audio = audioRef.current;
-            if (audio && !audio.paused) {
-                checkSegmentBoundary(audio.currentTime);
+
+        let timer: number | null = null;
+
+        const startOrStopPolling = () => {
+            if (timer !== null) {
+                window.clearInterval(timer);
+                timer = null;
             }
-        }, 80);
-        return () => window.clearInterval(timer);
+            if (typeof document !== 'undefined' && document.hidden) {
+                return;
+            }
+            timer = window.setInterval(() => {
+                const audio = audioRef.current;
+                if (audio && !audio.paused) {
+                    checkSegmentBoundary(audio.currentTime);
+                }
+            }, 80);
+        };
+
+        const handleVisibilityChange = () => {
+            startOrStopPolling();
+            if (typeof document !== 'undefined' && !document.hidden) {
+                const audio = audioRef.current;
+                if (audio) {
+                    setCurrentTime(audio.currentTime);
+                    if (!audio.paused) {
+                        checkSegmentBoundary(audio.currentTime);
+                    }
+                }
+            }
+        };
+
+        startOrStopPolling();
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+
+        return () => {
+            if (timer !== null) {
+                window.clearInterval(timer);
+            }
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+        };
     }, [isPlaying, currentAyah?.endMs, checkSegmentBoundary]);
 
-    // Time update handler (also drives single-file timed ayah boundaries)
+    // Time update handler (drives single-file timed ayah boundaries; skips visual slider repaints while screen is off)
     const handleTimeUpdate = () => {
         const audio = audioRef.current;
         if (!audio) return;
         clearLoadWatchdog();
         const curSec = audio.currentTime;
-        if (!isSeeking) {
+        if (!isSeeking && (typeof document === 'undefined' || !document.hidden)) {
             setCurrentTime(curSec);
         }
         checkSegmentBoundary(curSec);
@@ -422,13 +556,11 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         const audio = audioRef.current;
         if (!audio) return;
         setDuration(audio.duration || 0);
-        if (!disableSegmentTimingsRef.current && pendingSeekSecRef.current !== null) {
+        if (pendingSeekSecRef.current !== null) {
             const seekTarget = pendingSeekSecRef.current;
             pendingSeekSecRef.current = null;
             audio.currentTime = seekTarget;
             setCurrentTime(seekTarget);
-        } else {
-            pendingSeekSecRef.current = null;
         }
     };
 
@@ -474,7 +606,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         setPlaybackSpeed(nextSpeed);
     };
 
-    // MediaSession API setup
+    // MediaSession metadata update (runs on ayah/reciter change without clearing action handlers)
     useEffect(() => {
         if ('mediaSession' in navigator && currentAyah) {
             const surahName = currentAyah.surah?.name ? formatSurahNameForDisplay(currentAyah.surah.name) : '...';
@@ -491,12 +623,17 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                     { src: '/icon-512x512.png', sizes: '512x512', type: 'image/png' }
                 ]
             });
+        }
+    }, [currentAyah, audioEdition, repeatAyahTarget, currentAyahRepeatCount]);
 
+    // MediaSession action handlers (kept stable across ayah transitions so Android lockscreen audio never flickers)
+    useEffect(() => {
+        if ('mediaSession' in navigator) {
             navigator.mediaSession.setActionHandler('play', onPlay);
             navigator.mediaSession.setActionHandler('pause', onPause);
             navigator.mediaSession.setActionHandler('previoustrack', onPrev);
             navigator.mediaSession.setActionHandler('nexttrack', onNext);
-            
+
             return () => {
                 navigator.mediaSession.setActionHandler('play', null);
                 navigator.mediaSession.setActionHandler('pause', null);
@@ -504,7 +641,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 navigator.mediaSession.setActionHandler('nexttrack', null);
             };
         }
-    }, [currentAyah, audioEdition, onPlay, onPause, onPrev, onNext, repeatAyahTarget, currentAyahRepeatCount]);
+    }, [onPlay, onPause, onPrev, onNext]);
 
     const formatTime = (secs: number) => {
         if (isNaN(secs) || secs < 0) return '0:00';
@@ -524,8 +661,9 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         <>
             <div className="fixed bottom-0 left-0 right-0 bg-surface/95 dark:bg-neutral-900/95 backdrop-blur-md z-40 border-t border-border-default shadow-[0_-4px_20px_rgba(0,0,0,0.12)] animate-fade-in" dir="rtl">
                 <audio 
+                    key={dspConfig.enabled ? 'dsp' : 'native'}
                     ref={audioRef} 
-                    crossOrigin={dspConfig.enabled ? "anonymous" : undefined}
+                    crossOrigin={(dspConfig.enabled || isDspAttached) && !currentAyah?.audio?.includes('islamic.network') ? "anonymous" : undefined}
                     preload="auto" 
                     onError={handleAudioError}
                     onCanPlay={clearLoadWatchdog}
@@ -664,14 +802,24 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                 </button>
                             )}
 
-                            {/* Close Player */}
+                            {/* Fullscreen Black/White Focus Reader Button */}
+                            <button
+                                onClick={() => setIsFocusModeOpen(true)}
+                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-border-default text-text-secondary hover:text-primary hover:bg-surface-subtle transition-colors cursor-pointer flex items-center justify-center"
+                                title="تكبير الآية بملء الشاشة"
+                                aria-label="تكبير الآية بملء الشاشة"
+                            >
+                                <ArrowsPointingOutIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                            </button>
+
+                            {/* Close Player (Distinct Rose/Red Color) */}
                             <button 
                                 onClick={onClose} 
-                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-subtle transition-colors cursor-pointer flex items-center justify-center"
-                                title="إغلاق المشغل"
-                                aria-label="إغلاق المشغل"
+                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/45 hover:bg-rose-600 hover:text-white active:scale-95 transition-all cursor-pointer flex items-center justify-center shadow-2xs"
+                                title="إغلاق مشغل الصوت"
+                                aria-label="إغلاق مشغل الصوت"
                             >
-                                <XIcon className="w-4 h-4" />
+                                <XIcon className="w-4 h-4 stroke-[2.2]" />
                             </button>
                         </div>
                     </div>
@@ -703,6 +851,17 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             <AudioDspModal
                 isOpen={isDspModalOpen}
                 onClose={() => setIsDspModalOpen(false)}
+            />
+
+            <AudioFocusOverlay
+                isOpen={isFocusModeOpen}
+                onClose={() => setIsFocusModeOpen(false)}
+                currentAyah={currentAyah}
+                playlist={playlist}
+                isPlaying={isPlaying}
+                onPlayPause={onPlayPause}
+                onNext={onNext}
+                onPrev={onPrev}
             />
         </>
     );
