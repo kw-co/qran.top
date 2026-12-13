@@ -7,6 +7,7 @@ import { AUDIO_OFFLINE_CACHE_NAME } from '../../services/audioCacheService';
 const DataAndStorageSettings: React.FC = () => {
     const {
         isMushafDownloaded,
+        mushafCachedPagesCount,
         isDownloadingFonts,
         fontDownloadProgress,
         startFontDownload,
@@ -99,7 +100,7 @@ const DataAndStorageSettings: React.FC = () => {
     const handleDeleteFonts = async () => {
         await removeMushafFonts();
         await calculateStorage();
-        showNotification('تم حذف خطوط مصحف المدينة وتفريغ مساحتها.');
+        showNotification('تم حذف صفحات مصحف المدينة المحفوظة وتفريغ مساحتها.');
     };
 
     const handleClearAppTempCache = async () => {
@@ -162,9 +163,9 @@ const DataAndStorageSettings: React.FC = () => {
         <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                    <h2 className="text-lg font-bold text-text-primary">١. النصوص والعمل بدون إنترنت والصيانة</h2>
-                    <p className="text-xs text-text-muted mt-0.5">
-                        حمّل نصوص المصحف والصفحات للعمل دون شبكة، أو قم بتنظيف الملفات المؤقتة.
+                    <h2 className="text-lg font-bold text-text-primary">١. النصوص والمصحف الورقي وتوفير الإنترنت</h2>
+                    <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+                        تُحمَّل النصوص الخفيفة أولاً تلقائياً، بينما صفحات المصحف الورقي تُحفظ فقط عند فتحها أو عند طلبك لتحميل المصحف كاملاً.
                     </p>
                 </div>
                 <div className="text-xs font-bold text-text-secondary bg-surface-subtle border border-border-default px-3 py-1.5 rounded-xl shrink-0">
@@ -179,10 +180,10 @@ const DataAndStorageSettings: React.FC = () => {
                     <div className="space-y-1">
                         <div className="flex items-center gap-2 font-bold text-sm text-text-primary">
                             <BookOpenIcon className="w-4 h-4 text-primary shrink-0" />
-                            <span>نصوص المصحف الشريف (١١٤ سورة)</span>
+                            <span>نصوص المصحف والبحث (تلقائي وأساسي)</span>
                         </div>
                         <p className="text-xs text-text-muted leading-relaxed">
-                            حفظ النص الإملائي والعثماني للبحث والقراءة دون اتصال.
+                            ملفات نصية خفيفة تُحفظ تلقائياً أولاً لضمان القراءة والبحث بدون إنترنت.
                         </p>
                     </div>
 
@@ -213,12 +214,19 @@ const DataAndStorageSettings: React.FC = () => {
                     )}
                 </div>
 
-                {/* Madinah Mushaf Fonts */}
+                {/* Madinah Mushaf Fonts (On-demand or Full Download) */}
                 <div className="p-4 bg-surface rounded-xl border border-border-default flex flex-col justify-between gap-3">
                     <div className="space-y-1">
-                        <div className="font-bold text-sm text-text-primary">خطوط مصحف المدينة (٦٠٤ صفحة)</div>
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-sm text-text-primary">مصحف المدينة الورقي (٦٠٤ صفحة)</span>
+                            {mushafCachedPagesCount > 0 && (
+                                <span className="text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
+                                    {mushafCachedPagesCount} / ٦٠٤
+                                </span>
+                            )}
+                        </div>
                         <p className="text-xs text-text-muted leading-relaxed">
-                            حوالي ١٨ ميجابايت لعرض صفحات المصحف الورقي بدون إنترنت.
+                            يُحفظ تلقائياً فقط للصفحات التي تتصفحها لتوفير بياناتك، أو يمكنك تحميله كاملاً (~١٨ ميجابايت).
                         </p>
                     </div>
 
@@ -235,21 +243,33 @@ const DataAndStorageSettings: React.FC = () => {
                     ) : isMushafDownloaded ? (
                         <div className="flex items-center justify-between text-xs">
                             <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                                <CheckIcon className="w-4 h-4" /> محفوظة ومفعلة
+                                <CheckIcon className="w-4 h-4" /> المصحف كامل محفوظ بدون نت
                             </span>
                             <button type="button" onClick={handleDeleteFonts} className="text-rose-500 hover:underline font-bold cursor-pointer">
-                                حذف الخطوط
+                                حذف الصفحات
                             </button>
                         </div>
                     ) : (
-                        <button
-                            type="button"
-                            onClick={startFontDownload}
-                            className="min-h-[40px] w-full bg-primary text-white font-bold text-xs px-4 py-2 rounded-xl hover:bg-primary-hover transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-                        >
-                            <DownloadIcon className="w-4 h-4" />
-                            <span>تنزيل خطوط المصحف</span>
-                        </button>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={startFontDownload}
+                                className="min-h-[40px] flex-1 bg-primary text-white font-bold text-xs px-4 py-2 rounded-xl hover:bg-primary-hover transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                            >
+                                <DownloadIcon className="w-4 h-4" />
+                                <span>تحميل مصحف المدينة كاملاً</span>
+                            </button>
+                            {mushafCachedPagesCount > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={handleDeleteFonts}
+                                    className="min-h-[40px] px-3 py-2 rounded-xl border border-rose-500/35 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold cursor-pointer"
+                                    title="حذف الصفحات المحفوظة"
+                                >
+                                    حذف
+                                </button>
+                            )}
+                        </div>
                     )}
                 </div>
             </div>

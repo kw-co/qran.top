@@ -96,6 +96,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     const [isDhikrModalOpen, setIsDhikrModalOpen] = useState(false);
     const [isDspModalOpen, setIsDspModalOpen] = useState(false);
     const [isFocusModeOpen, setIsFocusModeOpen] = useState(false);
+    const handleCloseFocusMode = useCallback(() => setIsFocusModeOpen(false), []);
     const [dspConfig, setDspConfig] = useState<AudioDspConfig>(audioDspService.getConfig());
     const [isDspAttached, setIsDspAttached] = useState<boolean>(false);
     const prevDspEnabledRef = useRef<boolean>(dspConfig.enabled);
@@ -1083,7 +1084,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
             <AudioFocusOverlay
                 isOpen={isFocusModeOpen}
-                onClose={() => setIsFocusModeOpen(false)}
+                onClose={handleCloseFocusMode}
                 currentAyah={currentAyah}
                 playlist={playlist}
                 isPlaying={isPlaying}

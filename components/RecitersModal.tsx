@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION, DEFAULT_SECONDARY_AUDIO_EDITION } from '../data/audioEditions';
+import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION } from '../data/audioEditions';
 import { useSettingsContext } from '../contexts/SettingsContext';
-import { SpeakerWaveIcon, SearchIcon, CheckIcon, XIcon, DownloadIcon } from './icons';
+import { SpeakerWaveIcon, CheckIcon, XIcon, DownloadIcon } from './icons';
 import { audioCacheService, AudioStorageStats } from '../services/audioCacheService';
 
 interface RecitersModalProps {
@@ -13,7 +13,6 @@ interface RecitersModalProps {
 
 const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelectReciter }) => {
     const { selectedAudioEdition, setSelectedAudioEdition } = useSettingsContext();
-    const [searchQuery, setSearchQuery] = useState('');
     const [stats, setStats] = useState<AudioStorageStats | null>(null);
 
     useEffect(() => {
@@ -22,11 +21,6 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
     }, [isOpen]);
 
     if (!isOpen) return null;
-
-    const filteredReciters = ALL_AUDIO_EDITIONS.filter(r => 
-        r.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
-        r.englishName.toLowerCase().includes(searchQuery.trim().toLowerCase())
-    );
 
     const handleSelect = (identifier: string) => {
         setSelectedAudioEdition(identifier);
@@ -57,10 +51,10 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                         </div>
                         <div className="text-right min-w-0">
                             <h2 id="reciters-modal-title" className="text-base sm:text-lg font-bold text-text-primary leading-tight">
-                                قائمة الأئمة والقراء
+                                اختيار القارئ
                             </h2>
                             <p className="text-[11px] text-text-muted mt-0.5 truncate">
-                                اختر القارئ المفضل للاستماع للتلاوة
+                                السور الكاملة أو القراءة آية بآية
                             </p>
                         </div>
                     </div>
@@ -74,84 +68,58 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                     </button>
                 </div>
 
-                {/* Search Bar */}
-                <div className="py-2.5 flex-shrink-0">
-                    <div className="relative">
-                        <SearchIcon className="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                            id="reciter-search-input"
-                            name="reciterSearch"
-                            aria-label="البحث عن القارئ"
-                            type="text"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="ابحث عن إمام أو قارئ..."
-                            className="w-full pr-9 pl-3 py-2 bg-surface-subtle border border-border-default rounded-xl text-xs sm:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all text-right"
-                        />
-                    </div>
-                </div>
+                {/* Reciter List (2 dedicated reciters) */}
+                <div className="space-y-2.5 my-3 flex-1">
+                    {ALL_AUDIO_EDITIONS.map((reciter) => {
+                        const isSelected = selectedAudioEdition === reciter.identifier;
+                        const isSurahMode = reciter.identifier === DEFAULT_PRIMARY_AUDIO_EDITION || reciter.playbackScope === 'surah';
+                        const reciterStats = stats?.byReciter[reciter.identifier];
+                        const cachedCount = reciterStats?.completedSurahsCount || 0;
+                        const partialSurahs = reciterStats?.surahNumbers.length || 0;
 
-                {/* Reciter List */}
-                <div className="overflow-y-auto space-y-1.5 pr-0.5 my-1 flex-1 min-h-[180px]">
-                    {filteredReciters.length === 0 ? (
-                        <div className="text-center py-8 text-text-muted text-xs">
-                            لم يتم العثور على قارئ بهذا الاسم
-                        </div>
-                    ) : (
-                        filteredReciters.map((reciter) => {
-                            const isSelected = selectedAudioEdition === reciter.identifier;
-                            const isPrimaryDefault = reciter.identifier === DEFAULT_PRIMARY_AUDIO_EDITION;
-                            const isSecondaryDefault = reciter.identifier === DEFAULT_SECONDARY_AUDIO_EDITION;
-                            const cachedCount = stats?.byReciter[reciter.identifier]?.completedSurahsCount || 0;
-                            return (
-                                <button
-                                    key={reciter.identifier}
-                                    type="button"
-                                    onClick={() => handleSelect(reciter.identifier)}
-                                    className={`w-full px-3 py-2.5 rounded-xl border text-right transition-all flex items-center justify-between gap-2 cursor-pointer ${
-                                        isSelected
-                                            ? 'bg-primary/10 border-primary text-primary font-bold shadow-2xs'
-                                            : 'bg-surface-subtle/70 border-border-default/60 hover:bg-surface-hover hover:border-primary/40 text-text-primary'
-                                    }`}
-                                >
-                                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                                            isSelected ? 'bg-primary text-white' : 'bg-surface text-primary/80 border border-border-default'
-                                        }`}>
-                                            <SpeakerWaveIcon className="w-3.5 h-3.5" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <div className="text-xs sm:text-sm font-bold truncate">{reciter.name}</div>
-                                            <div className="text-[10px] text-text-muted flex items-center gap-1.5 flex-wrap">
-                                                <span>
-                                                    {isPrimaryDefault
-                                                        ? 'الافتراضي'
-                                                        : isSecondaryDefault
-                                                        ? 'البديل'
-                                                        : reciter.playbackScope === 'surah'
-                                                        ? 'سورة كاملة'
-                                                        : 'آية بآية'}
-                                                </span>
-                                                {cachedCount > 0 && (
-                                                    <>
-                                                        <span>·</span>
-                                                        <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                                                            {cachedCount >= 114 ? 'محفوظ بالكامل' : `محفوظ ${cachedCount} سورة`}
-                                                        </span>
-                                                    </>
-                                                )}
-                                            </div>
-                                        </div>
+                        return (
+                            <button
+                                key={reciter.identifier}
+                                type="button"
+                                onClick={() => handleSelect(reciter.identifier)}
+                                className={`w-full p-3.5 rounded-xl border text-right transition-all flex items-center justify-between gap-2.5 cursor-pointer ${
+                                    isSelected
+                                        ? 'bg-primary/10 border-primary text-primary font-bold shadow-2xs'
+                                        : 'bg-surface-subtle/70 border-border-default/70 hover:bg-surface-hover hover:border-primary/40 text-text-primary'
+                                }`}
+                            >
+                                <div className="flex items-start gap-2.5 min-w-0">
+                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                                        isSelected ? 'bg-primary text-white' : 'bg-surface text-primary/80 border border-border-default'
+                                    }`}>
+                                        <SpeakerWaveIcon className="w-4 h-4" />
                                     </div>
-                                    {isSelected && (
-                                        <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center flex-shrink-0">
-                                            <CheckIcon className="w-3.5 h-3.5" />
+                                    <div className="min-w-0">
+                                        <div className="text-sm font-bold truncate">{reciter.name}</div>
+                                        <div className="text-[11px] text-text-muted mt-0.5 leading-relaxed">
+                                            {isSurahMode
+                                                ? 'تلاوة السور كاملة (ملف واحد للسورة يُحفظ لتقليل استهلاك النت)'
+                                                : 'تلاوة آية بآية (تُستخدم تلقائياً لنتائج البحث والآيات المنفردة)'}
                                         </div>
-                                    )}
-                                </button>
-                            );
-                        })
-                    )}
+                                        {(cachedCount > 0 || partialSurahs > 0) && (
+                                            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
+                                                {cachedCount >= 114
+                                                    ? 'محفوظ بالكامل بدون إنترنت'
+                                                    : isSurahMode
+                                                    ? `محفوظ في مكتبتك: ${cachedCount} سورة`
+                                                    : `محفوظ في مكتبتك: ${reciterStats?.filesCount || 0} تلاوة آية`}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                                {isSelected && (
+                                    <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center flex-shrink-0">
+                                        <CheckIcon className="w-3.5 h-3.5" />
+                                    </div>
+                                )}
+                            </button>
+                        );
+                    })}
                 </div>
 
                 {/* Footer */}
@@ -165,7 +133,7 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                         className="flex-1 py-2 px-3 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                     >
                         <DownloadIcon className="w-3.5 h-3.5" />
-                        <span>إدارة التحميل بدون إنترنت</span>
+                        <span>إدارة المكتبة الصوتية المحفوظة</span>
                     </button>
                     <button
                         type="button"

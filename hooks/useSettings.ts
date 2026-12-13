@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { QuranEdition, FontSize, FontStyleType, WordClickBehavior, MushafType, CopyTextFormat, CopyCitationFormat, CopyMultiFormat, MushafFrameStyle, AyahHighlightDuration, JummalMethod } from '../types';
-import { downloadAllMushafFonts, checkMushafFontsDownloaded, startSilentTrickleDownloadMushaf, getMushafCachedPagesCount, deleteMushafFonts } from '../utils/mushafFonts';
-import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION, DEFAULT_SECONDARY_AUDIO_EDITION } from '../data/audioEditions';
+import { downloadAllMushafFonts, checkMushafFontsDownloaded, getMushafCachedPagesCount, deleteMushafFonts } from '../utils/mushafFonts';
+import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION } from '../data/audioEditions';
 
 const QURAN_EDITION_KEY = 'qran_app_edition';
 const FONT_SIZE_KEY = 'qran_app_font_size';
@@ -104,9 +104,13 @@ export const useSettings = () => {
         const migrated = safeGetItem(AUDIO_EDITION_MIGRATION_V2_KEY, '');
         const isKnownEdition = Boolean(saved && ALL_AUDIO_EDITIONS.some(e => e.identifier === saved));
 
+        if (!isKnownEdition) {
+            safeSetItem(AUDIO_EDITION_KEY, DEFAULT_PRIMARY_AUDIO_EDITION);
+        }
+
         if (!migrated) {
             safeSetItem(AUDIO_EDITION_MIGRATION_V2_KEY, 'true');
-            if (!saved || !isKnownEdition || saved === DEFAULT_SECONDARY_AUDIO_EDITION || saved === 'ar.alafasy') {
+            if (!saved || !isKnownEdition) {
                 return DEFAULT_PRIMARY_AUDIO_EDITION;
             }
         }
@@ -194,29 +198,12 @@ export const useSettings = () => {
 
     useEffect(() => {
         let isMounted = true;
-        // Fast synchronous check avoids scanning 604 CacheStorage keys at boot when already completed
-        try {
-            if (localStorage.getItem('qran_mushaf_trickle_complete_v2') === 'true') {
-                setIsMushafDownloaded(true);
-                setMushafCachedPagesCount(604);
-                return () => { isMounted = false; };
-            }
-        } catch {}
-
+        // Lightweight check only — Mushaf page fonts are downloaded strictly on-demand when viewing Mushaf pages,
+        // or manually via the full-Mushaf download button in Settings (preserving mobile data on weak connections).
         const timer = setTimeout(() => {
             if (!isMounted) return;
-            checkFonts().then((alreadyDone) => {
-                if (!isMounted || alreadyDone) return;
-                // Automatically and silently trickle-download Madinah Mushaf pages in the background
-                startSilentTrickleDownloadMushaf((cachedCount, isComplete) => {
-                    if (!isMounted) return;
-                    setMushafCachedPagesCount(cachedCount);
-                    if (isComplete) {
-                        setIsMushafDownloaded(true);
-                    }
-                });
-            });
-        }, 1800);
+            checkFonts();
+        }, 600);
 
         return () => {
             isMounted = false;

@@ -13,6 +13,7 @@ const IS_PREVIEW_HOST =
 const CORE_DATA_URLS = [
   'https://api.alquran.cloud/v1/quran/quran-simple-clean',
   'https://api.alquran.cloud/v1/quran/quran-uthmani-quran-academy',
+  'https://api.alquran.cloud/v1/quran/quran-simple',
 ];
 
 // Minimal offline fallback shell

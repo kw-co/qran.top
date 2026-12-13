@@ -324,13 +324,18 @@
         } catch (e) {}
 
         try {
-          // 1. Delete ONLY UI/static caches — keep Quran data ('data') and Mushaf ('mushaf') caches intact!
+          // 1. Delete ONLY UI/static caches — keep Quran data ('data'), Mushaf ('mushaf'/'font'), and saved audio ('audio-offline') intact!
           if ('caches' in window) {
             var keys = await caches.keys();
             await Promise.all(
               keys.map(function(k) {
-                var isDataOrFonts = k.indexOf('data') !== -1 || k.indexOf('mushaf') !== -1 || k.indexOf('font') !== -1;
-                if (!isDataOrFonts) {
+                var isPersistentCache =
+                  k.indexOf('data') !== -1 ||
+                  k.indexOf('mushaf') !== -1 ||
+                  k.indexOf('font') !== -1 ||
+                  k.indexOf('audio-offline') !== -1 ||
+                  k.indexOf('qran-audio') !== -1;
+                if (!isPersistentCache) {
                   return caches.delete(k);
                 }
                 return Promise.resolve();

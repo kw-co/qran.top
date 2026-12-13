@@ -44,6 +44,7 @@ export interface AudioStorageStats {
         filesCount: number;
         bytes: number;
         surahNumbers: number[];
+        surahBytes: Record<number, number>;
         completedSurahsCount: number;
     }>;
 }
@@ -495,6 +496,7 @@ class AudioCacheService {
                     filesCount: 0,
                     bytes: 0,
                     surahNumbers: [],
+                    surahBytes: {},
                     completedSurahsCount: 0,
                 };
                 surahsByReciter.set(rId, new Set());
@@ -505,6 +507,8 @@ class AudioCacheService {
 
             if (meta.surahNumber > 0) {
                 surahsByReciter.get(rId)!.add(meta.surahNumber);
+                byReciter[rId].surahBytes[meta.surahNumber] =
+                    (byReciter[rId].surahBytes[meta.surahNumber] || 0) + (meta.sizeBytes || 0);
                 if (!meta.ayahNumber || meta.ayahNumber === 0) {
                     // Full surah file
                     ayahsCountByReciterSurah.get(rId)!.set(meta.surahNumber, -1);
@@ -710,6 +714,39 @@ class AudioCacheService {
             downloadedBytes,
             status: 'completed',
         });
+    }
+
+    async clearSurahAudioCache(reciterId: string, surahNumber: number): Promise<void> {
+        await this.init();
+        try {
+            const cache = typeof window !== 'undefined' && 'caches' in window
+                ? await caches.open(AUDIO_OFFLINE_CACHE_NAME)
+                : null;
+
+            const urlsToRemove: string[] = [];
+            for (const [url, meta] of this.metaMap.entries()) {
+                if (meta.reciterId === reciterId && meta.surahNumber === surahNumber) {
+                    urlsToRemove.push(url);
+                }
+            }
+
+            for (const url of urlsToRemove) {
+                this.metaMap.delete(url);
+                const obj = this.blobUrlLru.get(url);
+                if (obj) {
+                    this.blobUrlLru.delete(url);
+                    try { URL.revokeObjectURL(obj); } catch {}
+                }
+                if (cache) {
+                    await cache.delete(url).catch(() => {});
+                }
+            }
+
+            await this.flushMetaNow();
+            this.notifyListeners();
+        } catch (err) {
+            console.warn('[AudioCache] Clear surah failed:', err);
+        }
     }
 
     async clearReciterAudioCache(reciterId: string): Promise<void> {

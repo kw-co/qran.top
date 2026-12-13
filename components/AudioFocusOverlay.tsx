@@ -75,6 +75,15 @@ export const AudioFocusOverlay: React.FC<AudioFocusOverlayProps> = ({
     const controlsTimerRef = useRef<number | null>(null);
     const rafRef = useRef<number | null>(null);
 
+    const onCloseRef = useRef(onClose);
+    const onPlayPauseRef = useRef(onPlayPause);
+    useEffect(() => {
+        onCloseRef.current = onClose;
+    }, [onClose]);
+    useEffect(() => {
+        onPlayPauseRef.current = onPlayPause;
+    }, [onPlayPause]);
+
     const handleClose = useCallback(() => {
         try {
             if (typeof document !== 'undefined' && document.fullscreenElement) {
@@ -83,10 +92,10 @@ export const AudioFocusOverlay: React.FC<AudioFocusOverlayProps> = ({
         } catch {
             // Ignore fullscreen exit errors inside iframes/mobile browsers
         }
-        onClose();
-    }, [onClose]);
+        onCloseRef.current();
+    }, []);
 
-    // Enter browser fullscreen when possible & handle Escape / Spacebar
+    // Enter browser fullscreen when possible & handle Escape / Spacebar (ONLY runs when isOpen toggles)
     useEffect(() => {
         if (!isOpen) return;
 
@@ -110,7 +119,7 @@ export const AudioFocusOverlay: React.FC<AudioFocusOverlayProps> = ({
                 handleClose();
             } else if (e.key === ' ' || e.code === 'Space') {
                 e.preventDefault();
-                onPlayPause();
+                onPlayPauseRef.current();
             }
         };
         window.addEventListener('keydown', onKeyDown);
@@ -119,7 +128,7 @@ export const AudioFocusOverlay: React.FC<AudioFocusOverlayProps> = ({
         setShowControls(true);
         controlsTimerRef.current = window.setTimeout(() => {
             setShowControls(false);
-        }, 2200);
+        }, 2000);
 
         return () => {
             document.body.style.overflow = prevOverflow;
@@ -129,7 +138,7 @@ export const AudioFocusOverlay: React.FC<AudioFocusOverlayProps> = ({
                 controlsTimerRef.current = null;
             }
         };
-    }, [isOpen, handleClose, onPlayPause]);
+    }, [isOpen, handleClose]);
 
     // Clean exit of fullscreen if closed externally or unmounted
     useEffect(() => {
@@ -312,15 +321,26 @@ export const AudioFocusOverlay: React.FC<AudioFocusOverlayProps> = ({
         };
     }, [isOpen, fitTextToScreen]);
 
-    const handleRevealControls = () => {
+    const lastPointerPosRef = useRef<{ x: number; y: number } | null>(null);
+
+    const handleRevealControls = useCallback(() => {
         setShowControls(true);
         if (controlsTimerRef.current !== null) {
             window.clearTimeout(controlsTimerRef.current);
         }
         controlsTimerRef.current = window.setTimeout(() => {
             setShowControls(false);
-        }, 2800);
-    };
+        }, 2200);
+    }, []);
+
+    const handleMouseMoveReveal = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+        const prev = lastPointerPosRef.current;
+        if (prev && Math.abs(e.clientX - prev.x) < 4 && Math.abs(e.clientY - prev.y) < 4) {
+            return;
+        }
+        lastPointerPosRef.current = { x: e.clientX, y: e.clientY };
+        handleRevealControls();
+    }, [handleRevealControls]);
 
     if (!isOpen || typeof document === 'undefined') return null;
 
@@ -329,7 +349,8 @@ export const AudioFocusOverlay: React.FC<AudioFocusOverlayProps> = ({
             className="fixed inset-0 z-[120] bg-black text-white select-none flex flex-col items-center justify-center overflow-hidden"
             dir="rtl"
             onClick={handleRevealControls}
-            onMouseMove={handleRevealControls}
+            onTouchStart={handleRevealControls}
+            onMouseMove={handleMouseMoveReveal}
             role="dialog"
             aria-modal="true"
             aria-label="وضع القراءة المكبرة"

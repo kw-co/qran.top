@@ -233,17 +233,12 @@ export const useQuranData = () => {
                 setAllQuranData(prev => ({ ...(prev || {}), ...initialMap }));
             }
 
-            // 2. Defer secondary Imlaei-tashkeel edition ('quran-simple') slightly so primary UI paints uncontended
-            setTimeout(async () => {
-                if (!isMounted) return;
-                const simpleResult = await loadEditionFromLocal('quran-simple');
-                if (!isMounted) return;
-                if (simpleResult.data) {
-                    setAllQuranData(prev => ({ ...(prev || {}), 'quran-simple': simpleResult.data! }));
-                } else if (typeof navigator === 'undefined' || navigator.onLine) {
-                    fetchCustomEditionDataRef.current('quran-simple');
-                }
-            }, 180);
+            // 2. Load secondary Imlaei-tashkeel edition locally if already cached; only fetch from network AFTER primary editions finish
+            const simpleLocal = await loadEditionFromLocal('quran-simple');
+            if (!isMounted) return;
+            if (simpleLocal.data) {
+                setAllQuranData(prev => ({ ...(prev || {}), 'quran-simple': simpleLocal.data! }));
+            }
 
             // 3. If offline, stop right here — 100% instant offline operation!
             if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -251,28 +246,29 @@ export const useQuranData = () => {
                 return;
             }
 
-            // 4. Sync local data marker cleanly without extra redundant version.json roundtrip (updater hook handles version.json)
-            if (missingPrimaryIds.length === 0) {
+            // 4. Fetch missing primary editions FIRST (so reading & search work offline immediately on weak internet)
+            if (missingPrimaryIds.length > 0) {
+                setIsBackgroundLoading(true);
+                await Promise.all(
+                    missingPrimaryIds.map(id => fetchCustomEditionDataRef.current(id))
+                );
+                if (isMounted) {
+                    setIsBackgroundLoading(false);
+                }
+            }
+
+            // 5. Fetch quran-simple only if still missing, after primary text/search editions are safely stored
+            if (isMounted && !simpleLocal.data) {
+                await fetchCustomEditionDataRef.current('quran-simple');
+            }
+
+            if (isMounted) {
                 try {
                     const buildVer = (window as any).__QRN_APP_BUILD_VER__ || CURRENT_FALLBACK_VERSION;
                     const storedVer = localStorage.getItem(DATA_VERSION_STORAGE_KEY);
                     if (!storedVer || storedVer !== buildVer) {
                         localStorage.setItem(DATA_VERSION_STORAGE_KEY, buildVer);
                     }
-                } catch {}
-                return;
-            }
-
-            // 5. Fetch missing primary editions in the background
-            setIsBackgroundLoading(true);
-            await Promise.all(
-                missingPrimaryIds.map(id => fetchCustomEditionDataRef.current(id))
-            );
-            if (isMounted) {
-                setIsBackgroundLoading(false);
-                try {
-                    const buildVer = (window as any).__QRN_APP_BUILD_VER__ || CURRENT_FALLBACK_VERSION;
-                    localStorage.setItem(DATA_VERSION_STORAGE_KEY, buildVer);
                 } catch {}
             }
         };
