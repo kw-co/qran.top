@@ -64,11 +64,6 @@ const Toolbox: React.FC<ToolboxProps> = ({
     };
 
     const handlePlaySurah = () => {
-        if (!navigator.onLine) {
-            console.warn("Audio playback requires network connection.");
-            return;
-        }
-
         const pathStr = currentPath || window.location.hash || '#/';
         const [path] = pathStr.substring(1).split('?');
         const pathParts = path.split('/').filter(Boolean);

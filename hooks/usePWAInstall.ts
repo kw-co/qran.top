@@ -14,6 +14,36 @@ export const usePWAInstall = () => {
             (window.navigator as any).standalone === true
         );
     });
+    const [isStoragePersisted, setIsStoragePersisted] = useState<boolean | null>(null);
+
+    const isIOS = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+    const requestPersistentStorage = useCallback(async (): Promise<boolean> => {
+        try {
+            if (typeof navigator === 'undefined' || !navigator.storage) return false;
+            if (navigator.storage.persisted) {
+                const already = await navigator.storage.persisted();
+                if (already) {
+                    setIsStoragePersisted(true);
+                    return true;
+                }
+            }
+            if (navigator.storage.persist) {
+                const granted = await navigator.storage.persist();
+                setIsStoragePersisted(granted);
+                return granted;
+            }
+        } catch {}
+        return false;
+    }, []);
+
+    useEffect(() => {
+        if (typeof navigator !== 'undefined' && navigator.storage?.persisted) {
+            navigator.storage.persisted()
+                .then((persisted) => setIsStoragePersisted(persisted))
+                .catch(() => {});
+        }
+    }, []);
 
     useEffect(() => {
         const syncPrompt = () => {
@@ -38,6 +68,7 @@ export const usePWAInstall = () => {
             setDeferredPrompt(null);
             setIsInstallable(false);
             setIsInstalled(true);
+            requestPersistentStorage();
         };
 
         window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -49,12 +80,11 @@ export const usePWAInstall = () => {
             window.removeEventListener('pwa-prompt-ready', syncPrompt);
             window.removeEventListener('appinstalled', handleAppInstalled);
         };
-    }, []);
+    }, [requestPersistentStorage]);
 
     const promptInstall = useCallback(async (): Promise<'accepted' | 'dismissed' | 'already_installed' | 'unavailable'> => {
         let activePrompt = deferredPrompt || (typeof window !== 'undefined' ? (window as any).__deferredPwaPrompt : null);
 
-        // If prompt hasn't arrived yet (e.g. user tapped within 1s of opening page), ensure SW is registered and wait briefly
         if (!activePrompt && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
             try {
                 await navigator.serviceWorker.register('./service-worker.js', { scope: './', updateViaCache: 'none' });
@@ -68,7 +98,7 @@ export const usePWAInstall = () => {
                 const timeout = setTimeout(() => {
                     window.removeEventListener('beforeinstallprompt', onPrompt);
                     resolve((window as any).__deferredPwaPrompt || null);
-                }, 1400);
+                }, 1200);
                 function onPrompt(e: any) {
                     e.preventDefault();
                     clearTimeout(timeout);
@@ -98,13 +128,21 @@ export const usePWAInstall = () => {
                 setDeferredPrompt(null);
                 setIsInstallable(false);
                 setIsInstalled(true);
+                requestPersistentStorage();
                 return 'accepted';
             }
             return 'dismissed';
         } catch {
             return 'unavailable';
         }
-    }, [deferredPrompt]);
+    }, [deferredPrompt, requestPersistentStorage]);
 
-    return { isInstallable, isInstalled, promptInstall };
+    return {
+        isInstallable,
+        isInstalled,
+        isIOS,
+        isStoragePersisted,
+        requestPersistentStorage,
+        promptInstall,
+    };
 };

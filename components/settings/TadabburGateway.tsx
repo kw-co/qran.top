@@ -59,10 +59,8 @@ const TadabburGateway: React.FC<TadabburGatewayProps> = ({ onExportNotebook, onI
     };
 
     return (
-        <div className="animate-fade-in">
-            <h2 className="text-2xl font-semibold mb-2 text-text-primary">بوابة الدفتر</h2>
-            <p className="text-text-secondary mb-8">استخدم هذه الواجهة لحفظ نسخة احتياطية من بياناتك واستعادتها كملف .json.</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-5 bg-surface-subtle rounded-lg border border-border-default flex flex-col">
                     <h3 className="text-xl font-semibold mb-2 text-text-primary">نسخ احتياطي (تصدير)</h3>
                     <p className="text-sm text-text-secondary mb-4 flex-grow">

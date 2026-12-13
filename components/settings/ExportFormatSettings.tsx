@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { CheckIcon, RefreshIcon, CopyIcon, SparklesIcon } from '../icons';
+import { CheckIcon, RefreshIcon, CopyIcon } from '../icons';
 import { safeLocalStorage } from '../../utils/storage';
 import { useSettingsContext } from '../../contexts/SettingsContext';
 import { formatAyahForCopy, formatMultipleAyahsForCopy } from '../../utils/text';
@@ -50,6 +50,7 @@ const ExportFormatSettings: React.FC = () => {
 
     const [template, setTemplate] = useState(DEFAULT_EXPORT_TEMPLATE);
     const [saveSuccess, setSaveSuccess] = useState(false);
+    const [confirmResetTemplate, setConfirmResetTemplate] = useState(false);
     const [singleCopied, setSingleCopied] = useState(false);
     const [multiCopied, setMultiCopied] = useState(false);
 
@@ -67,13 +68,13 @@ const ExportFormatSettings: React.FC = () => {
     };
 
     const handleReset = () => {
-        if (window.confirm("هل أنت متأكد من إعادة القالب إلى الوضع الافتراضي؟")) {
-            setTemplate(DEFAULT_EXPORT_TEMPLATE);
-            safeLocalStorage.setItem(EXPORT_TEMPLATE_KEY, DEFAULT_EXPORT_TEMPLATE);
-        }
+        setTemplate(DEFAULT_EXPORT_TEMPLATE);
+        safeLocalStorage.setItem(EXPORT_TEMPLATE_KEY, DEFAULT_EXPORT_TEMPLATE);
+        setConfirmResetTemplate(false);
+        setSaveSuccess(true);
+        setTimeout(() => setSaveSuccess(false), 2000);
     };
 
-    // Calculate real-time live preview for single ayah
     const singlePreviewText = useMemo(() => {
         return formatAyahForCopy({
             ayahText: SAMPLE_SINGLE_AYAH.text,
@@ -86,7 +87,6 @@ const ExportFormatSettings: React.FC = () => {
         });
     }, [copyTextFormat, copyCitationFormat, fontStyle]);
 
-    // Calculate real-time live preview for multiple ayahs
     const multiPreviewText = useMemo(() => {
         return formatMultipleAyahsForCopy(SAMPLE_MULTI_AYAHS, {
             textFormat: copyTextFormat,
@@ -111,223 +111,159 @@ const ExportFormatSettings: React.FC = () => {
     };
 
     return (
-        <div className="animate-fade-in space-y-12">
-            {/* --- Section 1: Verse Copying Settings --- */}
+        <div className="space-y-5">
             <div>
-                <div className="flex items-center gap-2 mb-2">
-                    <h2 className="text-2xl font-bold text-text-primary">خيارات نسخ الآيات والمشاركة</h2>
-                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-bold">
-                        تيك توك / واتساب / تواصل
-                    </span>
-                </div>
-                <p className="text-text-secondary mb-6 text-sm leading-relaxed">
-                    خصص كيف يتم تجهيز نص الآية عند الضغط على زر النسخ. الوضع الافتراضي ينسخ الآية <strong className="text-text-primary">خام بدون تشكيل وبدون أرقام أو أسماء سور</strong> لتوفير عدد الحروف وسهولة النشر والاستشهاد.
+                <h2 className="text-lg font-bold text-text-primary">٣. تنسيق نسخ الآيات والمشاركة</h2>
+                <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+                    حدد شكل النص والتوثيق عند نسخ الآيات للمشاركة في الملاحظات أو تطبيقات التواصل.
                 </p>
+            </div>
 
-                {/* Configuration Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 bg-surface-subtle p-5 sm:p-6 rounded-2xl border border-border-default shadow-xs mb-6">
-                    {/* Option 1: Text format / Tashkeel */}
-                    <div className="flex flex-col justify-between">
-                        <div>
-                            <label className="block text-sm font-bold text-text-primary mb-1.5">
-                                حالة التشكيل والرسم
-                            </label>
-                            <select
-                                value={copyTextFormat}
-                                onChange={(e) => setCopyTextFormat(e.target.value as CopyTextFormat)}
-                                className="w-full p-2.5 bg-surface border border-border-default rounded-xl text-text-primary focus:outline-none focus:ring-2 focus:ring-primary transition-all shadow-xs text-sm"
-                            >
-                                <option value="clean">خام بدون تشكيل (افتراضي - موفر للمحارف)</option>
-                                <option value="tashkeel">إملائي بالتشكيل (مع الحركات)</option>
-                                <option value="current_view">حسب العرض الحالي (عثماني / رسم المصحف)</option>
-                            </select>
-                        </div>
-                        <p className="text-xs text-text-muted mt-2">
-                            النص الخام بدون حركات مناسب للتعليقات وتيك توك وواتساب لتفادي استهلاك حد المحارف.
-                        </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-surface-subtle/50 rounded-2xl border border-border-default">
+                <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-text-secondary">التشكيل والرسم</label>
+                    <select
+                        value={copyTextFormat}
+                        onChange={(e) => setCopyTextFormat(e.target.value as CopyTextFormat)}
+                        className="w-full min-h-[42px] px-3 py-2 bg-surface border border-border-default rounded-xl text-text-primary focus:outline-none focus:ring-2 focus:ring-primary text-xs sm:text-sm"
+                    >
+                        <option value="clean">بدون تشكيل (مناسب للتعليقات)</option>
+                        <option value="tashkeel">إملائي بالتشكيل</option>
+                        <option value="current_view">حسب العرض الحالي</option>
+                    </select>
+                </div>
+
+                <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-text-secondary">توثيق الآية المفردة</label>
+                    <select
+                        value={copyCitationFormat}
+                        onChange={(e) => setCopyCitationFormat(e.target.value as CopyCitationFormat)}
+                        className="w-full min-h-[42px] px-3 py-2 bg-surface border border-border-default rounded-xl text-text-primary focus:outline-none focus:ring-2 focus:ring-primary text-xs sm:text-sm"
+                    >
+                        <option value="none">نص الآية فقط</option>
+                        <option value="number_only">مع رقم الآية: (١١٤)</option>
+                        <option value="short">مختصر: (طه: ١١٤)</option>
+                        <option value="long">مفصل: (سورة طه - الآية ١١٤)</option>
+                        <option value="quran_brackets">أقواس قرآنية: ﴿ النص ﴾</option>
+                        <option value="quran_brackets_with_ref">أقواس مع المرجع: ﴿ النص ﴾ (طه: ١١٤)</option>
+                    </select>
+                </div>
+
+                <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-text-secondary">تنسيق نسخ أكثر من آية</label>
+                    <select
+                        value={copyMultiFormat || 'numbers_as_separators'}
+                        onChange={(e) => setCopyMultiFormat(e.target.value as CopyMultiFormat)}
+                        className="w-full min-h-[42px] px-3 py-2 bg-surface border border-border-default rounded-xl text-text-primary focus:outline-none focus:ring-2 focus:ring-primary text-xs sm:text-sm"
+                    >
+                        <option value="numbers_as_separators">فواصل بأرقام الآيات</option>
+                        <option value="consecutive_with_surah">متتالي مع اسم السورة بالنهاية</option>
+                        <option value="separated">كل آية في سطر منفصل</option>
+                        <option value="plain_continuous">نص متواصل بدون أرقام</option>
+                    </select>
+                </div>
+            </div>
+
+            {/* Compact Previews */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl bg-surface border border-border-default space-y-2.5">
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-text-secondary">معاينة آية مفردة · {singlePreviewText.length} حرف</span>
+                        <button
+                            type="button"
+                            onClick={handleCopySinglePreview}
+                            className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors cursor-pointer"
+                        >
+                            {singleCopied ? <CheckIcon className="w-3.5 h-3.5 text-emerald-600" /> : <CopyIcon className="w-3.5 h-3.5" />}
+                            <span>{singleCopied ? 'تم النسخ' : 'تجربة'}</span>
+                        </button>
                     </div>
-
-                    {/* Option 2: Citation format for single ayah */}
-                    <div className="flex flex-col justify-between">
-                        <div>
-                            <label className="block text-sm font-bold text-text-primary mb-1.5">
-                                توثيق الآية المفردة (المرجع)
-                            </label>
-                            <select
-                                value={copyCitationFormat}
-                                onChange={(e) => setCopyCitationFormat(e.target.value as CopyCitationFormat)}
-                                className="w-full p-2.5 bg-surface border border-border-default rounded-xl text-text-primary focus:outline-none focus:ring-2 focus:ring-primary transition-all shadow-xs text-sm"
-                            >
-                                <option value="none">بدون توثيق (نص الآية فقط - افتراضي)</option>
-                                <option value="number_only">رقم الآية فقط: (114)</option>
-                                <option value="short">مختصر: (طه: 114)</option>
-                                <option value="long">مفصل: "النص" (سورة طه - الآية 114)</option>
-                                <option value="quran_brackets">أقواس قرآنية فقط: ﴿ النص ﴾</option>
-                                <option value="quran_brackets_with_ref">أقواس مع المرجع: ﴿ النص ﴾ (طه: 114)</option>
-                            </select>
-                        </div>
-                        <p className="text-xs text-text-muted mt-2">
-                            اختر ما إذا كان يُلحق بالآية رقمها أو اسم سورتها أو وضعها داخل أقواس قرآنية.
-                        </p>
-                    </div>
-
-                    {/* Option 3: Multiple selection copy format */}
-                    <div className="flex flex-col justify-between">
-                        <div>
-                            <label className="block text-sm font-bold text-text-primary mb-1.5">
-                                تنسيق النسخ المتعدد
-                            </label>
-                            <select
-                                value={copyMultiFormat || 'numbers_as_separators'}
-                                onChange={(e) => setCopyMultiFormat(e.target.value as CopyMultiFormat)}
-                                className="w-full p-2.5 bg-surface border border-border-default rounded-xl text-text-primary focus:outline-none focus:ring-2 focus:ring-primary transition-all shadow-xs text-sm"
-                            >
-                                <option value="numbers_as_separators">أرقام الآيات كفواصل بدون اسم السورة (افتراضي)</option>
-                                <option value="consecutive_with_surah">نص متتالي مع اسم السورة في النهاية</option>
-                                <option value="separated">كل آية في سطر منفصل مع توثيقها</option>
-                                <option value="plain_continuous">نص متواصل خام بدون أي أرقام أو فواصل</option>
-                            </select>
-                        </div>
-                        <p className="text-xs text-text-muted mt-2">
-                            طريقة جمع الآيات عند تحديد أكثر من آية ونسخها دفعة واحدة.
-                        </p>
+                    <div className="p-3 bg-surface-subtle/60 rounded-lg text-xs sm:text-sm text-text-primary select-all whitespace-pre-wrap leading-relaxed">
+                        {singlePreviewText}
                     </div>
                 </div>
 
-                {/* --- Live Interactive Previews --- */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                    {/* Single Ayah Live Preview Card */}
-                    <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-border-default shadow-xs flex flex-col justify-between relative overflow-hidden">
-                        <div>
-                            <div className="flex items-center justify-between mb-2">
-                                <div className="flex items-center gap-2">
-                                    <SparklesIcon className="w-4 h-4 text-primary" />
-                                    <span className="text-xs font-bold text-primary uppercase tracking-wider">
-                                        معاينة نسخ الآية المفردة
-                                    </span>
-                                </div>
-                                <button
-                                    onClick={handleCopySinglePreview}
-                                    className="flex items-center gap-1.5 px-3 py-1 text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors cursor-pointer"
-                                    title="تجربة نسخ النص الحالي إلى الحافظة"
-                                >
-                                    {singleCopied ? <CheckIcon className="w-3.5 h-3.5 text-green-600" /> : <CopyIcon className="w-3.5 h-3.5" />}
-                                    <span>{singleCopied ? 'تم النسخ!' : 'تجربة النسخ'}</span>
-                                </button>
-                            </div>
-                            <div className="p-3 bg-surface-subtle rounded-xl border border-border-default/60 font-sans text-sm text-text-primary select-all whitespace-pre-wrap min-h-[4rem] flex items-center leading-relaxed">
-                                {singlePreviewText}
-                            </div>
-                        </div>
-                        <div className="mt-3 flex items-center justify-between text-[11px] text-text-muted">
-                            <span>عدد المحارف: <strong className="text-text-primary font-mono">{singlePreviewText.length}</strong></span>
-                            <span>الآية: 114 سورة طه</span>
-                        </div>
+                <div className="p-4 rounded-xl bg-surface border border-border-default space-y-2.5">
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-text-secondary">معاينة النسخ المتعدد · {multiPreviewText.length} حرف</span>
+                        <button
+                            type="button"
+                            onClick={handleCopyMultiPreview}
+                            className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors cursor-pointer"
+                        >
+                            {multiCopied ? <CheckIcon className="w-3.5 h-3.5 text-emerald-600" /> : <CopyIcon className="w-3.5 h-3.5" />}
+                            <span>{multiCopied ? 'تم النسخ' : 'تجربة'}</span>
+                        </button>
                     </div>
-
-                    {/* Multi Ayah Live Preview Card */}
-                    <div className="p-4 sm:p-5 rounded-2xl bg-surface border border-border-default shadow-xs flex flex-col justify-between relative overflow-hidden">
-                        <div>
-                            <div className="flex items-center justify-between mb-2">
-                                <div className="flex items-center gap-2">
-                                    <SparklesIcon className="w-4 h-4 text-primary" />
-                                    <span className="text-xs font-bold text-primary uppercase tracking-wider">
-                                        معاينة النسخ المتعدد (سورة الإخلاص)
-                                    </span>
-                                </div>
-                                <button
-                                    onClick={handleCopyMultiPreview}
-                                    className="flex items-center gap-1.5 px-3 py-1 text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors cursor-pointer"
-                                    title="تجربة نسخ النص الحالي إلى الحافظة"
-                                >
-                                    {multiCopied ? <CheckIcon className="w-3.5 h-3.5 text-green-600" /> : <CopyIcon className="w-3.5 h-3.5" />}
-                                    <span>{multiCopied ? 'تم النسخ!' : 'تجربة النسخ'}</span>
-                                </button>
-                            </div>
-                            <div className="p-3 bg-surface-subtle rounded-xl border border-border-default/60 font-sans text-sm text-text-primary select-all whitespace-pre-wrap min-h-[4rem] flex items-center leading-relaxed">
-                                {multiPreviewText}
-                            </div>
-                        </div>
-                        <div className="mt-3 flex items-center justify-between text-[11px] text-text-muted">
-                            <span>عدد المحارف: <strong className="text-text-primary font-mono">{multiPreviewText.length}</strong></span>
-                            <span>4 آيات مختارة</span>
-                        </div>
+                    <div className="p-3 bg-surface-subtle/60 rounded-lg text-xs sm:text-sm text-text-primary select-all whitespace-pre-wrap leading-relaxed">
+                        {multiPreviewText}
                     </div>
                 </div>
             </div>
 
-            {/* --- Section 2: Search Export Template Settings --- */}
-            <div className="border-t border-border-default pt-8">
-                <h2 className="text-2xl font-bold mb-2 text-text-primary">ضبط وتخصيص قالب تصدير البحث</h2>
-                <p className="text-text-secondary mb-6 text-sm">
-                    خصص شكل المخرجات النصية عند استخدام أدوات "نسخ كل النتائج" أو "تحميل النتائج كملف" في صفحة البحث.
-                </p>
-                
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="p-5 bg-surface-subtle rounded-2xl border border-border-default">
-                        <h3 className="text-lg font-bold mb-3 text-text-primary">محرر القالب</h3>
+            {/* Collapsible Advanced Search Export Template */}
+            <details className="rounded-xl border border-border-default bg-surface-subtle/30 p-4">
+                <summary className="cursor-pointer font-bold text-xs sm:text-sm text-text-primary select-none">
+                    تخصيص قالب تصدير نتائج البحث (خيارات متقدمة)
+                </summary>
+                <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="space-y-3">
                         <textarea
                             id="export-template-editor"
                             name="exportTemplate"
                             value={template}
                             onChange={(e) => setTemplate(e.target.value)}
-                            className="w-full h-80 p-3 font-mono text-sm border border-border-default rounded-xl bg-surface focus:outline-none focus:ring-2 focus:ring-primary transition shadow-xs text-text-primary"
+                            className="w-full h-56 p-3 font-mono text-xs border border-border-default rounded-xl bg-surface focus:outline-none focus:ring-2 focus:ring-primary text-text-primary"
                             dir="ltr"
                             aria-label="محرر قالب التصدير"
                         />
-                        <div className="flex items-center gap-3 mt-4">
+                        <div className="flex items-center gap-2">
                             <button
+                                type="button"
                                 onClick={handleSave}
-                                className="flex-grow flex items-center justify-center gap-2 px-4 py-2.5 bg-green-600 text-white font-bold rounded-xl hover:bg-green-700 transition-colors shadow-xs cursor-pointer text-sm"
+                                className="flex-1 min-h-[40px] flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 transition-colors cursor-pointer text-xs"
                             >
-                                <CheckIcon className="w-4 h-4"/>
+                                <CheckIcon className="w-4 h-4" />
                                 <span>حفظ القالب</span>
                             </button>
-                            <button
-                                onClick={handleReset}
-                                className="flex-shrink-0 flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-600 text-white font-bold rounded-xl hover:bg-gray-700 transition-colors shadow-xs cursor-pointer text-sm"
-                            >
-                                <RefreshIcon className="w-4 h-4"/>
-                                <span>إعادة الضبط</span>
-                            </button>
+                            {confirmResetTemplate ? (
+                                <button
+                                    type="button"
+                                    onClick={handleReset}
+                                    className="min-h-[40px] px-3.5 py-2 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 text-xs cursor-pointer"
+                                >
+                                    تأكيد الإرجاع
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmResetTemplate(true)}
+                                    className="min-h-[40px] flex items-center justify-center gap-1.5 px-4 py-2 border border-border-default bg-surface hover:bg-surface-hover text-text-secondary font-bold rounded-xl transition-colors cursor-pointer text-xs"
+                                >
+                                    <RefreshIcon className="w-4 h-4" />
+                                    <span>افتراضي</span>
+                                </button>
+                            )}
                         </div>
                         {saveSuccess && (
-                            <p className="text-green-600 dark:text-green-400 text-sm mt-3 text-center font-bold">
-                                تم حفظ القالب بنجاح.
+                            <p className="text-emerald-600 dark:text-emerald-400 text-xs font-bold text-center">
+                                تم تحديث قالب التصدير بنجاح.
                             </p>
                         )}
                     </div>
 
-                    <div className="p-5 bg-surface rounded-2xl border border-border-default flex flex-col justify-between">
-                        <div>
-                            <h3 className="text-lg font-bold mb-3 text-text-primary">شرح المتغيرات المدعومة</h3>
-                            <div className="space-y-4 text-text-secondary text-sm">
-                                <div>
-                                    <h4 className="font-bold text-text-primary mb-1">المتغيرات العامة</h4>
-                                    <ul className="list-disc pr-5 space-y-1 text-xs leading-relaxed">
-                                        <li><code dir="ltr" className="bg-surface-hover px-1.5 py-0.5 rounded font-mono text-primary font-bold">{`{{query}}`}</code>: كلمة البحث المُدخلة.</li>
-                                        <li><code dir="ltr" className="bg-surface-hover px-1.5 py-0.5 rounded font-mono text-primary font-bold">{`{{ayah_count}}`}</code>: عدد الآيات في النتائج.</li>
-                                        <li><code dir="ltr" className="bg-surface-hover px-1.5 py-0.5 rounded font-mono text-primary font-bold">{`{{general_occurrences}}`}</code>: إجمالي تكرارات الكلمة.</li>
-                                        <li><code dir="ltr" className="bg-surface-hover px-1.5 py-0.5 rounded font-mono text-primary font-bold">{`{{exact_occurrences}}`}</code>: عدد المطابقات التامة.</li>
-                                        <li><code dir="ltr" className="bg-surface-hover px-1.5 py-0.5 rounded font-mono text-primary font-bold">{`{{exact_match_status}}`}</code>: حالة خيار التطابق ("مفعل" أو "غير مفعل").</li>
-                                    </ul>
-                                </div>
-                                <div>
-                                    <h4 className="font-bold text-text-primary mb-1">حلقة النتائج والتكرار</h4>
-                                    <p className="text-xs mb-1.5">استخدم هذا التركيب لتكرار كل آية في قائمة النتائج:</p>
-                                    <code dir="ltr" className="block p-2 bg-surface-hover rounded-lg text-xs font-mono text-center text-primary font-bold mb-2">{`{{#results}} ... {{/results}}`}</code>
-                                    <h4 className="font-bold text-text-primary mb-1">المتغيرات داخل الحلقة</h4>
-                                    <ul className="list-disc pr-5 space-y-1 text-xs leading-relaxed">
-                                        <li><code dir="ltr" className="bg-surface-hover px-1.5 py-0.5 rounded font-mono text-primary font-bold">{`{{ayah_text}}`}</code>: نص الآية الكامل.</li>
-                                        <li><code dir="ltr" className="bg-surface-hover px-1.5 py-0.5 rounded font-mono text-primary font-bold">{`{{surah_name}}`}</code>: اسم السورة.</li>
-                                        <li><code dir="ltr" className="bg-surface-hover px-1.5 py-0.5 rounded font-mono text-primary font-bold">{`{{ayah_number_in_surah}}`}</code>: رقم الآية داخل السورة.</li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
+                    <div className="p-4 bg-surface rounded-xl border border-border-default text-xs text-text-secondary space-y-3">
+                        <div className="font-bold text-text-primary">المتغيرات المتاحة</div>
+                        <ul className="list-disc pr-4 space-y-1">
+                            <li><code dir="ltr" className="text-primary font-mono">{`{{query}}`}</code> كلمة البحث</li>
+                            <li><code dir="ltr" className="text-primary font-mono">{`{{ayah_count}}`}</code> عدد الآيات</li>
+                            <li><code dir="ltr" className="text-primary font-mono">{`{{general_occurrences}}`}</code> إجمالي التكرارات</li>
+                            <li><code dir="ltr" className="text-primary font-mono">{`{{#results}} ... {{/results}}`}</code> تكرار لكل آية</li>
+                            <li><code dir="ltr" className="text-primary font-mono">{`{{ayah_text}}`}</code>، <code dir="ltr" className="text-primary font-mono">{`{{surah_name}}`}</code>، <code dir="ltr" className="text-primary font-mono">{`{{ayah_number_in_surah}}`}</code></li>
+                        </ul>
                     </div>
                 </div>
-            </div>
+            </details>
         </div>
     );
 };

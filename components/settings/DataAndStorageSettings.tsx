@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { TrashIcon, RefreshIcon, CheckIcon, BookOpenIcon, DownloadIcon } from '../icons';
 import { useSettingsContext } from '../../contexts/SettingsContext';
 import { idbGet, idbSet } from '../../utils/idb';
+import { AUDIO_OFFLINE_CACHE_NAME } from '../../services/audioCacheService';
 
 const DataAndStorageSettings: React.FC = () => {
     const {
@@ -14,8 +15,8 @@ const DataAndStorageSettings: React.FC = () => {
     } = useSettingsContext();
 
     const [storageInfo, setStorageInfo] = useState<{ keysCount: number; estimatedKb: string; totalUsageMb?: string }>({ keysCount: 0, estimatedKb: '0' });
-    const [isCleared, setIsCleared] = useState(false);
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
+    const [confirmReset, setConfirmReset] = useState(false);
 
     // Full offline Quran state
     const [isTextDownloaded, setIsTextDownloaded] = useState<boolean>(false);
@@ -26,11 +27,7 @@ const DataAndStorageSettings: React.FC = () => {
         try {
             const simple = await idbGet('edition_quran-simple-clean');
             const uthmani = await idbGet('edition_quran-uthmani-quran-academy');
-            if (simple && uthmani && Array.isArray(simple) && Array.isArray(uthmani)) {
-                setIsTextDownloaded(true);
-            } else {
-                setIsTextDownloaded(false);
-            }
+            setIsTextDownloaded(Boolean(simple && uthmani && Array.isArray(simple) && Array.isArray(uthmani)));
         } catch {
             setIsTextDownloaded(false);
         }
@@ -39,7 +36,7 @@ const DataAndStorageSettings: React.FC = () => {
     const calculateStorage = async () => {
         try {
             let total = 0;
-            let count = localStorage.length;
+            const count = localStorage.length;
             for (let x = 0; x < count; x++) {
                 const key = localStorage.key(x);
                 if (key) {
@@ -47,7 +44,7 @@ const DataAndStorageSettings: React.FC = () => {
                     total += key.length + val.length;
                 }
             }
-            const kb = (total / 1024).toFixed(2);
+            const kb = (total / 1024).toFixed(1);
             let totalUsageMb: string | undefined;
             if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
                 try {
@@ -58,7 +55,7 @@ const DataAndStorageSettings: React.FC = () => {
                 } catch {}
             }
             setStorageInfo({ keysCount: count, estimatedKb: kb, totalUsageMb });
-        } catch (e) {
+        } catch {
             setStorageInfo({ keysCount: 0, estimatedKb: '0' });
         }
     };
@@ -68,12 +65,15 @@ const DataAndStorageSettings: React.FC = () => {
         checkOfflineTextStatus();
     }, []);
 
+    const showNotification = (msg: string) => {
+        setStatusMessage(msg);
+        setTimeout(() => setStatusMessage(null), 4000);
+    };
+
     const handleDownloadAllQuranText = async () => {
         setIsDownloadingText(true);
-        setTextDownloadProgress(10);
+        setTextDownloadProgress(15);
         try {
-            // Step 1: simple clean
-            setTextDownloadProgress(25);
             const res1 = await fetch('https://api.alquran.cloud/v1/quran/quran-simple-clean');
             const data1 = await res1.json();
             if (data1?.data?.surahs) {
@@ -81,86 +81,64 @@ const DataAndStorageSettings: React.FC = () => {
             }
             setTextDownloadProgress(65);
 
-            // Step 2: uthmani
             const res2 = await fetch('https://api.alquran.cloud/v1/quran/quran-uthmani-quran-academy');
             const data2 = await res2.json();
             if (data2?.data?.surahs) {
                 await idbSet('edition_quran-uthmani-quran-academy', data2.data.surahs);
             }
             setTextDownloadProgress(100);
-
             setIsTextDownloaded(true);
-            showNotification('تم حفظ نصوص المصحف الشريف كاملاً في الذاكرة بنجاح للقراءة بدون إنترنت');
-        } catch (err) {
-            console.error('Failed downloading quran text:', err);
-            showNotification('حدث خطأ أثناء تنزيل النصوص، يرجى التأكد من اتصال الإنترنت');
+            showNotification('تم حفظ نصوص المصحف الشريف كاملاً للقراءة والبحث بدون إنترنت.');
+        } catch {
+            showNotification('تعذر تنزيل النصوص — يرجى التأكد من اتصال الإنترنت.');
         } finally {
             setIsDownloadingText(false);
         }
     };
 
-    const showNotification = (msg: string) => {
-        setStatusMessage(msg);
-        setIsCleared(true);
-        setTimeout(() => {
-            setIsCleared(false);
-            setStatusMessage(null);
-        }, 4000);
-    };
-
-    const handleDownloadFonts = async () => {
-        await startFontDownload();
-    };
-
     const handleDeleteFonts = async () => {
-        try {
-            await removeMushafFonts();
-            calculateStorage();
-            showNotification('تم حذف خطوط مصحف المدينة بنجاح وتفريغ مساحتها');
-        } catch (e) {
-            console.error(e);
-        }
+        await removeMushafFonts();
+        await calculateStorage();
+        showNotification('تم حذف خطوط مصحف المدينة وتفريغ مساحتها.');
     };
 
-    const handleClearCache = async () => {
+    const handleClearAppTempCache = async () => {
         try {
-            // Keep notebook saved items, bookmarks, user api key, theme, history
-            const notebookData = localStorage.getItem('qran_app_notebook');
-            const bookmarksData = localStorage.getItem('qran_app_bookmarks');
-            const userApiKey = localStorage.getItem('qran_user_api_key');
-            const themeData = localStorage.getItem('theme');
-            const readingHistory = localStorage.getItem('qran_app_reading_history');
-            const buildVersion = localStorage.getItem('qran_app_build_version');
+            const preserveKeys = [
+                'qran_app_notebook',
+                'qran_app_bookmarks',
+                'theme',
+                'qran_app_reading_history',
+                'qran_app_build_version',
+                'qran_app_auto_cache_audio',
+                'qran_app_audio_edition',
+            ];
+            const preserved: Record<string, string | null> = {};
+            preserveKeys.forEach(k => { preserved[k] = localStorage.getItem(k); });
 
-            // Clear all caches in Cache Storage
+            // Preserve offline audio cache so user's saved recitations are NOT accidentally wiped here
             if ('caches' in window) {
                 const keys = await caches.keys();
                 for (const key of keys) {
-                    await caches.delete(key);
+                    if (key !== AUDIO_OFFLINE_CACHE_NAME) {
+                        await caches.delete(key);
+                    }
                 }
             }
 
-            // Clear localStorage
             localStorage.clear();
-
-            // Restore essential user data
-            if (notebookData) localStorage.setItem('qran_app_notebook', notebookData);
-            if (bookmarksData) localStorage.setItem('qran_app_bookmarks', bookmarksData);
-            if (userApiKey) localStorage.setItem('qran_user_api_key', userApiKey);
-            if (themeData) localStorage.setItem('theme', themeData);
-            if (readingHistory) localStorage.setItem('qran_app_reading_history', readingHistory);
-            if (buildVersion) localStorage.setItem('qran_app_build_version', buildVersion);
+            preserveKeys.forEach(k => {
+                const v = preserved[k];
+                if (v !== null) localStorage.setItem(k, v);
+            });
 
             await calculateStorage();
-            showNotification('تم مسح الذاكرة المؤقتة وتفريغ الكاش بالكامل بنجاح');
-        } catch (e) {
-            console.error(e);
-        }
+            showNotification('تم تفريغ الكاش المؤقت مع الحفاظ على الدفتر، التفضيلات، والتلاوات الصوتية المحفوظة.');
+        } catch {}
     };
 
     const handleResetAllSettings = () => {
         try {
-            // Remove specific setting keys
             const keysToRemove = [
                 'qran_app_edition',
                 'qran_app_font_size',
@@ -168,196 +146,170 @@ const DataAndStorageSettings: React.FC = () => {
                 'qran_app_audio_edition',
                 'qran_app_browsing_mode',
                 'qran_app_mushaf_type',
-                'qran_app_indopak_view_mode',
                 'qran_app_word_click_behavior',
                 'qran_app_enable_tajweed',
                 'qran_app_downloading_fonts',
-                'qran_app_downloading_indopak'
+                'qran_app_hide_mushaf_frames',
+                'qran_app_mushaf_frame_style',
+                'qran_app_show_bottom_nav_bar',
             ];
             keysToRemove.forEach(k => localStorage.removeItem(k));
             window.location.reload();
-        } catch (e) {
-            console.error(e);
-        }
+        } catch {}
     };
 
     return (
-        <div className="animate-fade-in space-y-8">
-            <div>
-                <h2 className="text-2xl font-bold text-text-primary mb-1">البيانات والذاكرة المؤقتة</h2>
-                <p className="text-sm text-text-secondary">إدارة التخزين المحلي، مسح البيانات المؤقتة، وضبط أداء التطبيق.</p>
-            </div>
-
-            {/* Storage overview */}
-            <div className="p-6 bg-surface-subtle rounded-2xl border border-border-default space-y-4">
-                <h3 className="font-bold text-lg text-text-primary">إحصائيات التخزين المحلي</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="p-4 bg-surface rounded-xl border border-border-subtle">
-                        <div className="text-xs text-text-muted">عدد السجلات المحفوظة</div>
-                        <div className="text-2xl font-bold text-primary mt-1">{storageInfo.keysCount} عنصر</div>
-                    </div>
-                    <div className="p-4 bg-surface rounded-xl border border-border-subtle">
-                        <div className="text-xs text-text-muted">حجم البيانات والإعدادات / الكلي</div>
-                        <div className="text-2xl font-bold text-primary mt-1" dir="ltr">
-                            {storageInfo.estimatedKb} KB{storageInfo.totalUsageMb ? ` / ${storageInfo.totalUsageMb} MB` : ''}
-                        </div>
-                    </div>
+        <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 className="text-lg font-bold text-text-primary">١. النصوص والعمل بدون إنترنت والصيانة</h2>
+                    <p className="text-xs text-text-muted mt-0.5">
+                        حمّل نصوص المصحف والصفحات للعمل دون شبكة، أو قم بتنظيف الملفات المؤقتة.
+                    </p>
+                </div>
+                <div className="text-xs font-bold text-text-secondary bg-surface-subtle border border-border-default px-3 py-1.5 rounded-xl shrink-0">
+                    التخزين الكلي: <span dir="ltr" className="text-primary">{storageInfo.totalUsageMb ? `${storageInfo.totalUsageMb} MB` : `${storageInfo.estimatedKb} KB`}</span>
                 </div>
             </div>
 
-            {/* Actions */}
-            <div className="p-6 bg-surface-subtle rounded-2xl border border-border-default space-y-4">
-                <h3 className="font-bold text-lg text-text-primary">أدوات تنزيل المصحف والعمل بدون إنترنت (Offline Mode)</h3>
+            {/* Offline Texts & Fonts */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* Texts */}
+                <div className="p-4 bg-surface rounded-xl border border-border-default flex flex-col justify-between gap-3">
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-2 font-bold text-sm text-text-primary">
+                            <BookOpenIcon className="w-4 h-4 text-primary shrink-0" />
+                            <span>نصوص المصحف الشريف (١١٤ سورة)</span>
+                        </div>
+                        <p className="text-xs text-text-muted leading-relaxed">
+                            حفظ النص الإملائي والعثماني للبحث والقراءة دون اتصال.
+                        </p>
+                    </div>
 
-                {/* Full Quran Texts Download Section */}
-                <div className="bg-surface rounded-xl border border-border-default overflow-hidden">
-                    <div className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                        <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                                <BookOpenIcon className="w-5 h-5 text-primary" />
-                                <h4 className="font-bold text-text-primary text-sm">نصوص المصحف الشريف كاملاً (114 سورة)</h4>
+                    {isDownloadingText ? (
+                        <div className="space-y-1.5">
+                            <div className="flex justify-between text-xs">
+                                <span className="text-primary font-bold">جاري الحفظ...</span>
+                                <span dir="ltr" className="font-mono font-bold text-primary">{textDownloadProgress}%</span>
                             </div>
-                            <p className="text-xs text-text-muted max-w-md">
-                                حفظ النص الإملائي المبسط والرسم العثماني كاملاً في الذاكرة السريعة للعمل الفوري 100% بدون إنترنت.
-                            </p>
+                            <div className="w-full bg-border-subtle rounded-full h-1.5 overflow-hidden">
+                                <div className="bg-primary h-1.5 transition-all" style={{ width: `${textDownloadProgress}%` }} />
+                            </div>
                         </div>
-                        
-                        <div className="flex-shrink-0 min-w-[150px]">
-                            {isDownloadingText ? (
-                                <div className="space-y-2 w-full">
-                                    <div className="flex justify-between text-xs text-text-muted">
-                                        <span>جاري الحفظ...</span>
-                                        <span className="font-bold text-primary" dir="ltr">{textDownloadProgress}%</span>
-                                    </div>
-                                    <div className="w-full bg-border-subtle rounded-full h-2 overflow-hidden">
-                                        <div 
-                                            className="bg-primary h-2 transition-all duration-300 rounded-full" 
-                                            style={{ width: `${Math.max(0, textDownloadProgress)}%` }}
-                                        ></div>
-                                    </div>
-                                </div>
-                            ) : isTextDownloaded ? (
-                                <div className="flex items-center gap-2">
-                                    <span className="text-xs font-bold text-emerald-600 bg-emerald-500/10 px-3 py-1.5 rounded-full flex items-center gap-1.5">
-                                        <CheckIcon className="w-4 h-4" /> مخزن بدون إنترنت
-                                    </span>
-                                </div>
-                            ) : (
-                                <button 
-                                    type="button"
-                                    onClick={handleDownloadAllQuranText}
-                                    className="w-full bg-primary text-white font-bold text-sm px-4 py-2 rounded-lg hover:bg-primary/90 active:scale-95 transition-all shadow-xs cursor-pointer flex items-center justify-center gap-2"
-                                >
-                                    <DownloadIcon className="w-4 h-4" />
-                                    تنزيل نصوص المصحف
-                                </button>
-                            )}
+                    ) : isTextDownloaded ? (
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                            <CheckIcon className="w-4 h-4 shrink-0" />
+                            <span>محفوظة وتعمل بدون إنترنت</span>
                         </div>
-                    </div>
-                    {isTextDownloaded && (
-                        <div className="px-4 py-2.5 bg-emerald-500/5 text-xs text-emerald-700 dark:text-emerald-300 border-t border-emerald-500/10 flex items-center gap-2">
-                            <CheckIcon className="w-4 h-4 flex-shrink-0" />
-                            <span>المصحف الشريف مخزن محلياً بالكامل. يمكنك تصفحه والبحث فيه حتى عند انقطاع الشبكة.</span>
-                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={handleDownloadAllQuranText}
+                            className="min-h-[40px] w-full bg-primary text-white font-bold text-xs px-4 py-2 rounded-xl hover:bg-primary-hover transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                        >
+                            <DownloadIcon className="w-4 h-4" />
+                            <span>تنزيل نصوص المصحف</span>
+                        </button>
                     )}
                 </div>
 
-                {/* Mushaf Fonts Download Section */}
-                <div className="bg-surface rounded-xl border border-border-default overflow-hidden">
-                    <div className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                        <div>
-                            <h4 className="font-bold text-text-primary text-sm mb-1">خطوط مصحف المدينة المنورة</h4>
-                            <p className="text-xs text-text-muted max-w-md">
-                                ملفات الخطوط لعرض الصفحات بشكل مطابق تماماً للمصحف المطبوع (604 صفحة، حوالي 18 ميغابايت).
-                            </p>
-                        </div>
-                        
-                        <div className="flex-shrink-0 min-w-[140px]">
-                            {isDownloadingFonts ? (
-                                <div className="space-y-2 w-full">
-                                    <div className="flex justify-between text-xs text-text-muted">
-                                        <span>جاري التنزيل...</span>
-                                        <span className="font-bold text-primary" dir="ltr">{fontDownloadProgress}%</span>
-                                    </div>
-                                    <div className="w-full bg-border-subtle rounded-full h-2 overflow-hidden">
-                                        <div 
-                                            className="bg-primary h-2 transition-all duration-300 rounded-full" 
-                                            style={{ width: `${Math.max(0, fontDownloadProgress)}%` }}
-                                        ></div>
-                                    </div>
-                                    <button 
-                                        type="button"
-                                        onClick={cancelFontDownload} 
-                                        className="text-xs text-red-500 hover:text-red-700 underline block text-center w-full mt-1 cursor-pointer"
-                                    >
-                                        إلغاء التنزيل
-                                    </button>
-                                </div>
-                            ) : isMushafDownloaded ? (
-                                <div className="flex items-center gap-2">
-                                    <span className="text-xs font-bold text-emerald-600 bg-emerald-500/10 px-3 py-1.5 rounded-full flex items-center gap-1">
-                                        <CheckIcon className="w-3.5 h-3.5" /> تم التنزيل
-                                    </span>
-                                    <button 
-                                        type="button"
-                                        onClick={handleDeleteFonts} 
-                                        className="text-xs text-red-500 hover:text-red-700 underline px-2 py-1 cursor-pointer"
-                                    >
-                                        حذف
-                                    </button>
-                                </div>
-                            ) : (
-                                <button 
-                                    type="button"
-                                    onClick={handleDownloadFonts}
-                                    className="w-full bg-primary text-white font-bold text-sm px-4 py-2 rounded-lg hover:bg-primary/90 active:scale-95 transition-all shadow-xs cursor-pointer"
-                                >
-                                    تنزيل الخطوط
-                                </button>
-                            )}
-                        </div>
+                {/* Madinah Mushaf Fonts */}
+                <div className="p-4 bg-surface rounded-xl border border-border-default flex flex-col justify-between gap-3">
+                    <div className="space-y-1">
+                        <div className="font-bold text-sm text-text-primary">خطوط مصحف المدينة (٦٠٤ صفحة)</div>
+                        <p className="text-xs text-text-muted leading-relaxed">
+                            حوالي ١٨ ميجابايت لعرض صفحات المصحف الورقي بدون إنترنت.
+                        </p>
                     </div>
-                    {isMushafDownloaded && (
-                        <div className="px-4 py-2.5 bg-emerald-500/5 text-xs text-emerald-700 dark:text-emerald-300 border-t border-emerald-500/10 flex items-center gap-2">
-                            <CheckIcon className="w-4 h-4 flex-shrink-0" />
-                            <span>تم تنزيل الخطوط بنجاح. نمط مصحف المدينة مفعل وجاهز.</span>
+
+                    {isDownloadingFonts ? (
+                        <div className="space-y-1.5">
+                            <div className="flex justify-between text-xs">
+                                <span className="text-primary font-bold">جاري التحميل... {Math.max(0, fontDownloadProgress)}%</span>
+                                <button type="button" onClick={cancelFontDownload} className="text-rose-500 hover:underline cursor-pointer">إلغاء</button>
+                            </div>
+                            <div className="w-full bg-border-subtle rounded-full h-1.5 overflow-hidden">
+                                <div className="bg-primary h-1.5 transition-all" style={{ width: `${Math.max(0, fontDownloadProgress)}%` }} />
+                            </div>
                         </div>
+                    ) : isMushafDownloaded ? (
+                        <div className="flex items-center justify-between text-xs">
+                            <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                                <CheckIcon className="w-4 h-4" /> محفوظة ومفعلة
+                            </span>
+                            <button type="button" onClick={handleDeleteFonts} className="text-rose-500 hover:underline font-bold cursor-pointer">
+                                حذف الخطوط
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={startFontDownload}
+                            className="min-h-[40px] w-full bg-primary text-white font-bold text-xs px-4 py-2 rounded-xl hover:bg-primary-hover transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                        >
+                            <DownloadIcon className="w-4 h-4" />
+                            <span>تنزيل خطوط المصحف</span>
+                        </button>
                     )}
                 </div>
-
-                <div className="flex flex-col sm:flex-row gap-4 pt-2">
-                    <button
-                        type="button"
-                        onClick={handleClearCache}
-                        className="flex-1 p-4 rounded-xl bg-surface border border-border-default hover:border-amber-500 hover:bg-amber-500/5 text-right transition-all flex items-center justify-between cursor-pointer"
-                    >
-                        <div>
-                            <div className="font-bold text-text-primary text-sm">مسح المؤقت وتفريغ الكاش</div>
-                            <div className="text-xs text-text-muted mt-0.5">تنظيف الذاكرة المؤقتة مع الحفاظ على ملاحظاتك ومفضلاتك.</div>
-                        </div>
-                        <TrashIcon className="w-5 h-5 text-amber-600 flex-shrink-0" />
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={handleResetAllSettings}
-                        className="flex-1 p-4 rounded-xl bg-surface border border-border-default hover:border-red-500 hover:bg-red-500/5 text-right transition-all flex items-center justify-between cursor-pointer"
-                    >
-                        <div>
-                            <div className="font-bold text-text-primary text-sm">إعادة ضبط الإعدادات للافتراضي</div>
-                            <div className="text-xs text-text-muted mt-0.5">إعادة خيارات القراءة والأصوات والمظهر لحالتها الأولى.</div>
-                        </div>
-                        <RefreshIcon className="w-5 h-5 text-red-600 flex-shrink-0" />
-                    </button>
-                </div>
-
-                {isCleared && (
-                    <div className="p-3 bg-green-500/10 text-green-700 dark:text-green-300 rounded-xl text-xs font-semibold flex items-center gap-2 justify-center animate-fade-in shadow-xs border border-green-500/20">
-                        <CheckIcon className="w-4 h-4" />
-                        <span>{statusMessage || 'تم تنظيف الذاكرة المؤقتة بنجاح.'}</span>
-                    </div>
-                )}
             </div>
+
+            {/* Maintenance actions */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                    type="button"
+                    onClick={handleClearAppTempCache}
+                    className="min-h-[56px] p-4 rounded-xl bg-surface border border-border-default hover:border-amber-500/50 text-right transition-all flex items-center justify-between gap-3 cursor-pointer"
+                >
+                    <div>
+                        <div className="font-bold text-sm text-text-primary">تنظيف الملفات المؤقتة</div>
+                        <div className="text-xs text-text-muted mt-0.5">مع الحفاظ على دفترك، مفضلتك، والتلاوات المحفوظة.</div>
+                    </div>
+                    <TrashIcon className="w-5 h-5 text-amber-600 shrink-0" />
+                </button>
+
+                <div className="min-h-[56px] p-4 rounded-xl bg-surface border border-border-default flex items-center justify-between gap-3">
+                    <div>
+                        <div className="font-bold text-sm text-text-primary">إعادة ضبط الإعدادات</div>
+                        <div className="text-xs text-text-muted mt-0.5">استرجاع الخطوط والخيارات للوضع الأصلي.</div>
+                    </div>
+                    {confirmReset ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                                type="button"
+                                onClick={handleResetAllSettings}
+                                className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 cursor-pointer"
+                            >
+                                تأكيد
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setConfirmReset(false)}
+                                className="px-2.5 py-1.5 rounded-lg border border-border-default text-xs text-text-secondary cursor-pointer"
+                            >
+                                إلغاء
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => setConfirmReset(true)}
+                            className="p-2 rounded-lg text-rose-600 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                            title="إعادة ضبط الإعدادات"
+                            aria-label="إعادة ضبط الإعدادات"
+                        >
+                            <RefreshIcon className="w-5 h-5" />
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            {statusMessage && (
+                <div className="p-3 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold flex items-center gap-2 justify-center border border-emerald-500/20">
+                    <CheckIcon className="w-4 h-4 shrink-0" />
+                    <span>{statusMessage}</span>
+                </div>
+            )}
         </div>
     );
 };

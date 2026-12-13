@@ -1,7 +1,10 @@
 {
+  "id": "/",
   "short_name": "الباحث",
-  "name": "الباحث",
-  "description": "الباحث: رفيقك الأمثل لتدبر القرآن الكريم. ابحث بدقة، تصفح بالرسم العثماني، واكتشف المعاني والروابط القرآنية بكل سهولة.",
+  "name": "الباحث — المصحف والتدبر",
+  "description": "الباحث: رفيقك الأمثل لتدبر القرآن الكريم. ابحث بدقة، استمع للتلاوات محلياً بدون إنترنت، وتصفح بالرسم العثماني.",
+  "lang": "ar",
+  "dir": "rtl",
   "icons": [
     {
       "src": "./icon-192x192.png",
@@ -31,6 +34,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "any",
+  "categories": ["books", "education"],
   "prefer_related_applications": false,
   "theme_color": "#166534",
   "background_color": "#FAF7F2"

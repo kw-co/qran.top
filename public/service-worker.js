@@ -84,7 +84,7 @@ self.addEventListener('activate', event => {
     return;
   }
 
-  const cacheWhitelist = [STATIC_CACHE_NAME, DATA_CACHE_NAME, 'qran-mushaf-v2-cache-v1'];
+  const cacheWhitelist = [STATIC_CACHE_NAME, DATA_CACHE_NAME, 'qran-mushaf-v2-cache-v1', 'qran-audio-offline-v1'];
   event.waitUntil(
     caches.keys().then(async cacheNames => {
       await Promise.all(
@@ -93,7 +93,8 @@ self.addEventListener('activate', event => {
             cacheWhitelist.indexOf(cacheName) !== -1 ||
             cacheName.includes('data') ||
             cacheName.includes('mushaf') ||
-            cacheName.includes('font');
+            cacheName.includes('font') ||
+            cacheName.includes('audio-offline');
           if (!isPersistentDataOrFont) {
             return caches.delete(cacheName);
           }

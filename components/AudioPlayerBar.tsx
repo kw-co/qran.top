@@ -1,8 +1,9 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import type { Ayah, QuranEdition } from '../types';
 import { 
-    PlayIcon, PauseIcon, ForwardIcon, BackwardIcon, XIcon, SpinnerIcon, 
-    SpeakerWaveIcon, SparklesIcon, DhikrIcon, RepeatIcon, ArrowsPointingOutIcon 
+    PlayIcon, PauseIcon, XIcon, SpinnerIcon, 
+    SpeakerWaveIcon, SparklesIcon, DhikrIcon, ArrowsPointingOutIcon,
+    CheckIcon, DownloadIcon, WifiIcon
 } from './icons';
 import { formatSurahNameForDisplay } from '../utils/text';
 import RecitersModal from './RecitersModal';
@@ -10,6 +11,7 @@ import DhikrModal from './DhikrModal';
 import { AudioDspModal } from './AudioDspModal';
 import { AudioFocusOverlay } from './AudioFocusOverlay';
 import { audioDspService, AudioDspConfig } from '../services/audioDspService';
+import { audioCacheService, AudioDownloadProgress, normalizeAudioCacheUrl } from '../services/audioCacheService';
 
 export interface AudioPlayerBarProps {
     playlist: Ayah[];
@@ -84,6 +86,9 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     const hasAttachedDspRef = useRef<boolean>(false);
     const dspTransitionResumeSecRef = useRef<number | null>(null);
     const primaryRetryCountRef = useRef<number>(0);
+    const activeLogicalPrimaryUrlRef = useRef<string>('');
+    const autoCacheAbortRef = useRef<AbortController | null>(null);
+    const autoCacheTimerRef = useRef<number | null>(null);
     const currentAyah = playlist[currentIndex];
     
     // UI Modals
@@ -95,6 +100,10 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     const [isDspAttached, setIsDspAttached] = useState<boolean>(false);
     const prevDspEnabledRef = useRef<boolean>(dspConfig.enabled);
 
+    // Offline / Local Audio Cache UI State
+    const [sourceMode, setSourceMode] = useState<'offline' | 'online'>('online');
+    const [downloadProgress, setDownloadProgress] = useState<AudioDownloadProgress | null>(null);
+
     // Subscribe to DSP updates and snapshot playback position before <audio> switches native <-> dsp
     useEffect(() => {
         return audioDspService.subscribe((cfg) => {
@@ -103,6 +112,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 if (audio && audio.currentTime > 0.05) {
                     dspTransitionResumeSecRef.current = audio.currentTime;
                 }
+                activeLogicalPrimaryUrlRef.current = '';
                 prevDspEnabledRef.current = cfg.enabled;
             }
             setDspConfig(cfg);
@@ -122,7 +132,8 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         if (!audio) return;
 
         const targetSrc = currentAyah?.audio || audio.currentSrc || audio.getAttribute('src') || '';
-        if (targetSrc.includes('islamic.network')) {
+        const isLocalBlob = (audio.currentSrc || '').startsWith('blob:');
+        if (!isLocalBlob && targetSrc.includes('islamic.network')) {
             // Non-CORS host: avoid attaching Web Audio which would mute non-CORS streams
             return;
         }
@@ -146,16 +157,106 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         }
     }, []);
 
-    // Fallback audio source handling (iterates mirrors and switches to secondary default reciter if needed)
-    const handleAudioError = useCallback(() => {
+    const clearAutoCacheTimers = useCallback(() => {
+        if (autoCacheTimerRef.current !== null) {
+            window.clearTimeout(autoCacheTimerRef.current);
+            autoCacheTimerRef.current = null;
+        }
+        if (autoCacheAbortRef.current) {
+            autoCacheAbortRef.current.abort();
+            autoCacheAbortRef.current = null;
+        }
+    }, []);
+
+    useEffect(() => {
+        return () => clearAutoCacheTimers();
+    }, [clearAutoCacheTimers]);
+
+    // Subscribe to live download progress for the active ayah's audio URL
+    useEffect(() => {
+        const rawUrl = currentAyah?.audio;
+        if (!rawUrl) {
+            setDownloadProgress(null);
+            return;
+        }
+        const cleanUrl = normalizeAudioCacheUrl(rawUrl);
+        setDownloadProgress(audioCacheService.getActiveDownloadProgress(cleanUrl));
+
+        const unsubProgress = audioCacheService.subscribeUrlProgress(cleanUrl, (prog) => {
+            setDownloadProgress(prog);
+            if (prog.status === 'completed') {
+                setSourceMode('offline');
+            }
+        });
+        const unsubStore = audioCacheService.subscribe(() => {
+            if (audioCacheService.isCachedSync(cleanUrl)) {
+                setSourceMode('offline');
+            }
+        });
+        return () => {
+            unsubProgress();
+            unsubStore();
+        };
+    }, [currentAyah?.audio]);
+
+    // Manual save trigger when user taps "أونلاين / حفظ" badge on the player bar
+    const handleManualCacheCurrent = useCallback(() => {
+        if (!currentAyah?.audio) return;
+        const cleanUrl = normalizeAudioCacheUrl(currentAyah.audio);
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            window.dispatchEvent(new CustomEvent('app-toast', {
+                detail: { message: 'اتصل بالإنترنت أولاً لحفظ التلاوة على جهازك', type: 'offline', duration: 3000 }
+            }));
+            return;
+        }
+        if (cleanUrl.includes('islamic.network')) {
+            window.dispatchEvent(new CustomEvent('app-toast', {
+                detail: { message: 'مصدر هذا القارئ لا يدعم الحفظ المحلي المباشر — يمكنك اختيار قارئ آخر كمحمد الفقيه أو محمد أيوب', type: 'info', duration: 4000 }
+            }));
+            return;
+        }
+        audioCacheService.downloadAudioWithProgress(
+            cleanUrl,
+            {
+                reciterId: audioEdition?.identifier || 'unknown',
+                surahNumber: currentAyah.surah?.number || 0,
+                ayahNumber: audioEdition?.playbackScope === 'surah' ? undefined : currentAyah.numberInSurah,
+            }
+        );
+    }, [currentAyah, audioEdition]);
+
+    // Fallback audio source handling (checks local cache first, then retries & iterates mirrors)
+    const handleAudioError = useCallback(async () => {
         clearLoadWatchdog();
         const audio = audioRef.current;
+
+        // First check if the audio was saved locally (e.g. finished background download while connection dropped)
+        if (audio && currentAyah?.audio) {
+            const cached = await audioCacheService.getCachedBlobUrl(currentAyah.audio, currentAyah.audioSecondary);
+            if (cached && audio.src !== cached.blobUrl) {
+                const resumeSec = audio.currentTime > 0.2
+                    ? audio.currentTime
+                    : (currentAyah.startMs !== undefined && currentAyah.startMs > 200 ? currentAyah.startMs / 1000 : null);
+                if (resumeSec !== null) {
+                    pendingSeekSecRef.current = resumeSec;
+                }
+                audio.removeAttribute('crossorigin');
+                loadedWithCorsRef.current = false;
+                audio.src = cached.blobUrl;
+                setSourceMode('offline');
+                audio.load();
+                if (isPlaying) {
+                    audio.play().catch(() => {});
+                }
+                return;
+            }
+        }
 
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
             onPause();
             window.dispatchEvent(new CustomEvent('app-toast', {
                 detail: {
-                    message: 'تشغيل التلاوة الصوتية يتطلب اتصالاً بالإنترنت',
+                    message: 'هذا المقطع غير محفوظ محلياً — يتطلب الاتصال بالإنترنت للتشغيل لأول مرة',
                     type: 'offline',
                     duration: 4000,
                 }
@@ -221,14 +322,23 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 disableSegmentTimingsRef.current = true;
                 pendingSeekSecRef.current = null;
                 if (audio) {
-                    const needsCors = (dspConfig.enabled || hasAttachedDspRef.current || audioDspService.isElementAttached(audio)) && !fallbackUrl.includes('islamic.network');
-                    if (needsCors) {
-                        audio.crossOrigin = 'anonymous';
-                    } else {
+                    const cachedFallback = await audioCacheService.getCachedBlobUrl(fallbackUrl);
+                    if (cachedFallback) {
                         audio.removeAttribute('crossorigin');
+                        loadedWithCorsRef.current = false;
+                        audio.src = cachedFallback.blobUrl;
+                        setSourceMode('offline');
+                    } else {
+                        const needsCors = (dspConfig.enabled || hasAttachedDspRef.current || audioDspService.isElementAttached(audio)) && !fallbackUrl.includes('islamic.network');
+                        if (needsCors) {
+                            audio.crossOrigin = 'anonymous';
+                        } else {
+                            audio.removeAttribute('crossorigin');
+                        }
+                        loadedWithCorsRef.current = needsCors;
+                        audio.src = fallbackUrl;
+                        setSourceMode('online');
                     }
-                    loadedWithCorsRef.current = needsCors;
-                    audio.src = fallbackUrl;
                     if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
                         audio.playbackRate = playbackSpeed;
                     }
@@ -278,40 +388,164 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         return () => clearLoadWatchdog();
     }, [clearLoadWatchdog]);
 
-    // Synchronize audio element source on track change
+    // Helper: schedule gentle background auto-cache after audio playback starts cleanly
+    const scheduleBackgroundAutoCache = useCallback((rawUrl: string, ayah: Ayah) => {
+        clearAutoCacheTimers();
+        if (!audioCacheService.getAutoCacheEnabled()) return;
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        const cleanUrl = normalizeAudioCacheUrl(rawUrl);
+        if (!cleanUrl || cleanUrl.includes('islamic.network')) return;
+        if (audioCacheService.isCachedSync(cleanUrl)) {
+            setSourceMode('offline');
+            return;
+        }
+
+        const controller = new AbortController();
+        autoCacheAbortRef.current = controller;
+
+        // Slight 900ms delay lets initial playback buffer smoothly on mobile networks first
+        autoCacheTimerRef.current = window.setTimeout(() => {
+            if (controller.signal.aborted) return;
+            audioCacheService.downloadAudioWithProgress(
+                cleanUrl,
+                {
+                    reciterId: audioEdition?.identifier || 'unknown',
+                    surahNumber: ayah.surah?.number || 0,
+                    ayahNumber: audioEdition?.playbackScope === 'surah' ? undefined : ayah.numberInSurah,
+                },
+                undefined,
+                controller.signal
+            );
+        }, 900);
+    }, [audioEdition?.identifier, audioEdition?.playbackScope, clearAutoCacheTimers]);
+
+    // Synchronize audio element source on track change (Local Offline Blob First -> Online Stream Fallback)
     useEffect(() => {
         const audio = audioRef.current;
         if (!audio || !currentAyah?.audio) return;
-        
+
+        let cancelled = false;
         setAudioErrorNotice(null);
         lastSegmentEndTriggerRef.current = -1;
 
-        const currentSrcAttr = audio.getAttribute('src');
-        const currentSrcProp = audio.src;
         const primarySrc = currentAyah.audio;
-        const fallbackSrcs = currentAyah.audioSecondary || [];
+        const cleanPrimarySrc = normalizeAudioCacheUrl(primarySrc);
+        const isSameLogicalTrack = activeLogicalPrimaryUrlRef.current === cleanPrimarySrc && Boolean(audio.getAttribute('src'));
+        const isContinuousTransition = isSameLogicalTrack && skipNextAutoSeekRef.current;
 
-        const isSamePrimarySrc = currentSrcAttr === primarySrc || currentSrcProp === primarySrc || currentSrcProp.endsWith(primarySrc);
-        const isUsingFallbackSrc = fallbackSrcs.some(fallback => currentSrcAttr === fallback || currentSrcProp === fallback || currentSrcProp.endsWith(fallback));
-        const isSameSrc = isSamePrimarySrc || isUsingFallbackSrc;
+        const playIfActive = (continuous: boolean) => {
+            if (cancelled) return;
+            if (isPlaying) {
+                if (dspConfig.enabled) {
+                    audioDspService.ensureContextRunning();
+                }
+                if (audio.readyState < 2) {
+                    armLoadWatchdog();
+                } else {
+                    clearLoadWatchdog();
+                }
+                if (!continuous || audio.paused) {
+                    audio.play().catch(e => {
+                        if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
+                            console.warn("Audio play promise interrupted or delayed:", e);
+                        }
+                    });
+                }
+                if ('mediaSession' in navigator) {
+                    navigator.mediaSession.playbackState = 'playing';
+                }
+            } else {
+                clearLoadWatchdog();
+                audio.pause();
+                if ('mediaSession' in navigator) {
+                    navigator.mediaSession.playbackState = 'paused';
+                }
+            }
+        };
 
-        const isContinuousTransition = isSameSrc && skipNextAutoSeekRef.current;
+        if (isSameLogicalTrack) {
+            if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
+                audio.playbackRate = playbackSpeed;
+            }
+            if (isContinuousTransition) {
+                skipNextAutoSeekRef.current = false;
+            } else if (!disableSegmentTimingsRef.current && currentAyah.startMs !== undefined) {
+                const targetSec = currentAyah.startMs / 1000;
+                if (audio.readyState >= 1) {
+                    audio.currentTime = targetSec;
+                    setCurrentTime(targetSec);
+                } else {
+                    pendingSeekSecRef.current = targetSec > 0.05 ? targetSec : null;
+                }
+            }
+            playIfActive(isContinuousTransition);
+            return;
+        }
 
-        if (!isSameSrc) {
-            setCurrentTime(0);
-            setDuration(0);
-            fallbackAttemptRef.current = 0;
-            primaryRetryCountRef.current = 0;
-            disableSegmentTimingsRef.current = false;
-            const dspResumeSec = dspTransitionResumeSecRef.current;
-            dspTransitionResumeSecRef.current = null;
-            pendingSeekSecRef.current =
-                dspResumeSec !== null && dspResumeSec > 0.05
-                    ? dspResumeSec
-                    : (currentAyah.startMs !== undefined && currentAyah.startMs > 200
-                        ? currentAyah.startMs / 1000
-                        : null);
-            skipNextAutoSeekRef.current = false;
+        // Switching to a new audio file
+        activeLogicalPrimaryUrlRef.current = cleanPrimarySrc;
+        setCurrentTime(0);
+        setDuration(0);
+        fallbackAttemptRef.current = 0;
+        primaryRetryCountRef.current = 0;
+        disableSegmentTimingsRef.current = false;
+        const dspResumeSec = dspTransitionResumeSecRef.current;
+        dspTransitionResumeSecRef.current = null;
+        pendingSeekSecRef.current =
+            dspResumeSec !== null && dspResumeSec > 0.05
+                ? dspResumeSec
+                : (currentAyah.startMs !== undefined && currentAyah.startMs > 200
+                    ? currentAyah.startMs / 1000
+                    : null);
+        skipNextAutoSeekRef.current = false;
+
+        // Fast synchronous check for already-warmed blob URL
+        const syncBlobUrl = audioCacheService.getCachedBlobUrlSync(cleanPrimarySrc);
+        if (syncBlobUrl) {
+            clearAutoCacheTimers();
+            audio.removeAttribute('crossorigin');
+            loadedWithCorsRef.current = false;
+            audio.src = syncBlobUrl;
+            setSourceMode('offline');
+            if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
+                audio.playbackRate = playbackSpeed;
+            }
+            playIfActive(false);
+            return;
+        }
+
+        // Async CacheStorage check -> Local Blob playback if saved, otherwise stream online + auto-cache
+        (async () => {
+            const cached = await audioCacheService.getCachedBlobUrl(cleanPrimarySrc, currentAyah.audioSecondary);
+            if (cancelled) return;
+
+            if (cached) {
+                clearAutoCacheTimers();
+                audio.removeAttribute('crossorigin');
+                loadedWithCorsRef.current = false;
+                audio.src = cached.blobUrl;
+                setSourceMode('offline');
+                if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
+                    audio.playbackRate = playbackSpeed;
+                }
+                playIfActive(false);
+                return;
+            }
+
+            // Not in local cache yet
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                setSourceMode('online');
+                onPause();
+                window.dispatchEvent(new CustomEvent('app-toast', {
+                    detail: {
+                        message: 'هذه التلاوة غير محفوظة محلياً — اتصل بالإنترنت للتشغيل أو الحفظ لأول مرة',
+                        type: 'offline',
+                        duration: 4000,
+                    }
+                }));
+                return;
+            }
+
             const needsCors = (dspConfig.enabled || hasAttachedDspRef.current || audioDspService.isElementAttached(audio)) && !primarySrc.includes('islamic.network');
             const effectivePrimarySrc = needsCors && !primarySrc.includes('?') ? `${primarySrc}?cors=1` : primarySrc;
             if (needsCors) {
@@ -321,57 +555,20 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             }
             loadedWithCorsRef.current = needsCors;
             audio.src = effectivePrimarySrc;
+            setSourceMode('online');
             if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
                 audio.playbackRate = playbackSpeed;
             }
-        } else {
-            if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
-                audio.playbackRate = playbackSpeed;
+            playIfActive(false);
+            if (isPlaying) {
+                scheduleBackgroundAutoCache(primarySrc, currentAyah);
             }
-            if (isContinuousTransition) {
-                // Natural forward progression during continuous recitation:
-                // The audio is ALREADY playing continuously! Do NOT re-seek, rewind, or touch audio.currentTime.
-                skipNextAutoSeekRef.current = false;
-            } else if (!disableSegmentTimingsRef.current && currentAyah.startMs !== undefined) {
-                // Intentional user action (clicked an ayah, clicked next/prev, or started playback):
-                // Jump directly to this ayah's starting second.
-                const targetSec = currentAyah.startMs / 1000;
-                if (audio.readyState >= 1) {
-                    audio.currentTime = targetSec;
-                    setCurrentTime(targetSec);
-                } else {
-                    pendingSeekSecRef.current = targetSec > 0.05 ? targetSec : null;
-                }
-            }
-        }
+        })();
 
-        if (isPlaying) {
-            if (dspConfig.enabled) {
-                audioDspService.ensureContextRunning();
-            }
-            if (audio.readyState < 2) {
-                armLoadWatchdog();
-            } else {
-                clearLoadWatchdog();
-            }
-            if (!isContinuousTransition || audio.paused) {
-                audio.play().catch(e => {
-                    if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
-                        console.warn("Audio play promise interrupted or delayed:", e);
-                    }
-                });
-            }
-            if ('mediaSession' in navigator) {
-                navigator.mediaSession.playbackState = 'playing';
-            }
-        } else {
-            clearLoadWatchdog();
-            audio.pause();
-            if ('mediaSession' in navigator) {
-                navigator.mediaSession.playbackState = 'paused';
-            }
-        }
-    }, [currentIndex, isPlaying, playlist, currentAyah, playbackSpeed, dspConfig.enabled, armLoadWatchdog, clearLoadWatchdog, handleAudioError]);
+        return () => {
+            cancelled = true;
+        };
+    }, [currentIndex, isPlaying, playlist, currentAyah, playbackSpeed, dspConfig.enabled, armLoadWatchdog, clearLoadWatchdog, clearAutoCacheTimers, scheduleBackgroundAutoCache, onPause]);
 
     // Handle playback rate changes
     useEffect(() => {
@@ -663,7 +860,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 <audio 
                     key={dspConfig.enabled ? 'dsp' : 'native'}
                     ref={audioRef} 
-                    crossOrigin={(dspConfig.enabled || isDspAttached) && !currentAyah?.audio?.includes('islamic.network') ? "anonymous" : undefined}
+                    crossOrigin={(dspConfig.enabled || isDspAttached) && sourceMode !== 'offline' && !currentAyah?.audio?.includes('islamic.network') ? "anonymous" : undefined}
                     preload="auto" 
                     onError={handleAudioError}
                     onCanPlay={clearLoadWatchdog}
@@ -702,9 +899,9 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                     )}
 
                     {/* Single Sleek Compact Bar */}
-                    <div className="flex items-center justify-between gap-2">
-                        {/* Right Side: Play/Pause + Reciter Selector */}
-                        <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+                        {/* Right Side: Play/Pause + Reciter Selector + Cache/Online Status */}
+                        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                             <button 
                                 onClick={onPlayPause} 
                                 disabled={isLoading} 
@@ -723,25 +920,56 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
                             <button
                                 onClick={() => setIsRecitersModalOpen(true)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs transition-colors cursor-pointer min-w-0 border border-primary/20"
+                                className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs transition-colors cursor-pointer min-w-0 border border-primary/20"
                                 title="تغيير القارئ (قائمة الأئمة)"
                             >
                                 <SpeakerWaveIcon className="w-3.5 h-3.5 shrink-0" />
-                                <span className="truncate max-w-[125px] sm:max-w-[200px]">
+                                <span className="truncate max-w-[95px] sm:max-w-[165px]">
                                     {audioEdition?.name || 'اختر القارئ'}
                                 </span>
                             </button>
 
+                            {/* Live Offline / Online / Download Percentage Indicator */}
+                            {downloadProgress?.status === 'downloading' ? (
+                                <span
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-[10px] sm:text-[11px] font-bold shrink-0"
+                                    title={`جاري حفظ التلاوة محلياً (${downloadProgress.percent}%)`}
+                                >
+                                    <SpinnerIcon className="w-3 h-3 shrink-0" />
+                                    <span dir="ltr" className="font-mono">{downloadProgress.percent}%</span>
+                                </span>
+                            ) : sourceMode === 'offline' ? (
+                                <span
+                                    className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] sm:text-[11px] font-bold shrink-0"
+                                    title="التلاوة محفوظة على جهازك وتعمل بدون إنترنت"
+                                >
+                                    <CheckIcon className="w-3 h-3 shrink-0" />
+                                    <span>محفوظ</span>
+                                    <span className="hidden md:inline text-[10px] opacity-80">• بدون نت</span>
+                                </span>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={handleManualCacheCurrent}
+                                    className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                                    title="استماع مباشر عبر الإنترنت — اضغط لحفظ التلاوة محلياً"
+                                >
+                                    <WifiIcon className="w-3 h-3 shrink-0" />
+                                    <span>أونلاين</span>
+                                    <DownloadIcon className="w-3 h-3 opacity-80 shrink-0 hidden sm:inline" />
+                                </button>
+                            )}
+
                             {audioEdition?.playbackScope === 'surah' && currentAyah?.surah?.name && (
-                                <div className="hidden xs:flex sm:flex items-center gap-1.5 text-[11px] text-text-secondary font-medium truncate">
-                                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-bold truncate max-w-[140px]">
+                                <div className="hidden md:flex items-center gap-1.5 text-[11px] text-text-secondary font-medium truncate">
+                                    <span className="px-2 py-0.5 rounded-md bg-surface-subtle text-text-primary border border-border-subtle font-bold truncate max-w-[140px]">
                                         سورة {getSurahName()}
                                         {currentAyah.startMs !== undefined && currentAyah.numberInSurah > 0
                                             ? ` • الآية ${currentAyah.numberInSurah}`
                                             : ''}
                                     </span>
                                     {duration > 0 && (
-                                        <span className="hidden md:inline font-mono text-[10px] text-text-muted">
+                                        <span className="hidden lg:inline font-mono text-[10px] text-text-muted">
                                             {formatTime(currentTime)} / {formatTime(duration)}
                                         </span>
                                     )}

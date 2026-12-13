@@ -520,7 +520,6 @@ export const useAudioPlayer = (
     }, [playbackInfo]);
 
     const handleFallbackToSecondaryReciter = useCallback((): boolean => {
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
         const current = playbackInfoRef.current;
         if (!current || current.playlist.length === 0) return false;
         if (current.activeEditionIdentifier === DEFAULT_SECONDARY_AUDIO_EDITION) return false;

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION, DEFAULT_SECONDARY_AUDIO_EDITION } from '../data/audioEditions';
 import { useSettingsContext } from '../contexts/SettingsContext';
-import { SpeakerWaveIcon, SearchIcon, CheckIcon, XIcon } from './icons';
+import { SpeakerWaveIcon, SearchIcon, CheckIcon, XIcon, DownloadIcon } from './icons';
+import { audioCacheService, AudioStorageStats } from '../services/audioCacheService';
 
 interface RecitersModalProps {
     isOpen: boolean;
@@ -13,6 +14,12 @@ interface RecitersModalProps {
 const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelectReciter }) => {
     const { selectedAudioEdition, setSelectedAudioEdition } = useSettingsContext();
     const [searchQuery, setSearchQuery] = useState('');
+    const [stats, setStats] = useState<AudioStorageStats | null>(null);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        audioCacheService.getStorageStats().then(setStats).catch(() => {});
+    }, [isOpen]);
 
     if (!isOpen) return null;
 
@@ -95,6 +102,7 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                             const isSelected = selectedAudioEdition === reciter.identifier;
                             const isPrimaryDefault = reciter.identifier === DEFAULT_PRIMARY_AUDIO_EDITION;
                             const isSecondaryDefault = reciter.identifier === DEFAULT_SECONDARY_AUDIO_EDITION;
+                            const cachedCount = stats?.byReciter[reciter.identifier]?.completedSurahsCount || 0;
                             return (
                                 <button
                                     key={reciter.identifier}
@@ -112,24 +120,28 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                                         }`}>
                                             <SpeakerWaveIcon className="w-3.5 h-3.5" />
                                         </div>
-                                        <span className="text-xs sm:text-sm font-bold truncate">
-                                            {reciter.name}
-                                        </span>
-                                        {isPrimaryDefault && (
-                                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-primary/12 text-primary border border-primary/25 shrink-0">
-                                                الافتراضي
-                                            </span>
-                                        )}
-                                        {isSecondaryDefault && (
-                                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 shrink-0">
-                                                البديل
-                                            </span>
-                                        )}
-                                        {reciter.playbackScope === 'surah' && (
-                                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 shrink-0">
-                                                سورة كاملة
-                                            </span>
-                                        )}
+                                        <div className="min-w-0">
+                                            <div className="text-xs sm:text-sm font-bold truncate">{reciter.name}</div>
+                                            <div className="text-[10px] text-text-muted flex items-center gap-1.5 flex-wrap">
+                                                <span>
+                                                    {isPrimaryDefault
+                                                        ? 'الافتراضي'
+                                                        : isSecondaryDefault
+                                                        ? 'البديل'
+                                                        : reciter.playbackScope === 'surah'
+                                                        ? 'سورة كاملة'
+                                                        : 'آية بآية'}
+                                                </span>
+                                                {cachedCount > 0 && (
+                                                    <>
+                                                        <span>·</span>
+                                                        <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                                            {cachedCount >= 114 ? 'محفوظ بالكامل' : `محفوظ ${cachedCount} سورة`}
+                                                        </span>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
                                     </div>
                                     {isSelected && (
                                         <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center flex-shrink-0">
@@ -143,11 +155,22 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                 </div>
 
                 {/* Footer */}
-                <div className="pt-2.5 border-t border-border-default flex-shrink-0 text-center">
+                <div className="pt-2.5 border-t border-border-default flex-shrink-0 flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onClose();
+                            window.location.hash = '#/settings?tab=audio';
+                        }}
+                        className="flex-1 py-2 px-3 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                        <DownloadIcon className="w-3.5 h-3.5" />
+                        <span>إدارة التحميل بدون إنترنت</span>
+                    </button>
                     <button
                         type="button"
                         onClick={onClose}
-                        className="w-full py-2 rounded-xl bg-surface-subtle border border-border-default font-semibold text-xs text-text-secondary hover:bg-surface-hover transition-colors cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-surface-subtle border border-border-default font-semibold text-xs text-text-secondary hover:bg-surface-hover transition-colors cursor-pointer"
                     >
                         إغلاق
                     </button>
