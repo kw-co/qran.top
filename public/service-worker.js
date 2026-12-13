@@ -1,6 +1,6 @@
 // service-worker.js
 
-const STATIC_CACHE_NAME = 'qran-top-static-v39'; // Auto-stamped on every build by vite.config.ts
+const STATIC_CACHE_NAME = 'qran-top-static-v42'; // Auto-stamped on every build by vite.config.ts
 const DATA_CACHE_NAME = 'qran-top-data-v23'; // Persistent cache for Quran texts & Mushaf fonts (never deleted on UI updates)
 
 const IS_PREVIEW_HOST =
@@ -86,9 +86,9 @@ self.addEventListener('activate', event => {
 
   const cacheWhitelist = [STATIC_CACHE_NAME, DATA_CACHE_NAME, 'qran-mushaf-v2-cache-v1'];
   event.waitUntil(
-    caches.keys().then(cacheNames => {
-      return Promise.all(
-        cacheNames.map(cacheName => {
+    caches.keys().then(async cacheNames => {
+      await Promise.all(
+        cacheNames.map(async cacheName => {
           const isPersistentDataOrFont =
             cacheWhitelist.indexOf(cacheName) !== -1 ||
             cacheName.includes('data') ||
@@ -96,6 +96,28 @@ self.addEventListener('activate', event => {
             cacheName.includes('font');
           if (!isPersistentDataOrFont) {
             return caches.delete(cacheName);
+          }
+
+          // Clean up any previously cached audio files from persistent data caches to unblock Android devices
+          if (cacheName.includes('data')) {
+            try {
+              const dataCache = await caches.open(cacheName);
+              const keys = await dataCache.keys();
+              for (const req of keys) {
+                const u = new URL(req.url);
+                if (
+                  u.pathname.endsWith('.mp3') ||
+                  u.pathname.includes('/audio/') ||
+                  u.hostname === 'everyayah.com' ||
+                  u.hostname === 'cdn.islamic.network' ||
+                  u.hostname.includes('mp3quran')
+                ) {
+                  await dataCache.delete(req);
+                }
+              }
+            } catch (e) {
+              console.warn('[SW] Cleanup audio cache notice:', e);
+            }
           }
           return Promise.resolve();
         })
@@ -116,7 +138,29 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(request.url);
 
-  // Never intercept version.json, service-worker.js, or internal/live APIs
+  // 1. CRITICAL: NEVER intercept audio or video media streaming requests!
+  // Android Chrome, iOS, and mobile WebViews strictly require native HTTP 206 Partial Content
+  // range handling directly with the media CDNs.
+  // Intercepting media in Service Worker corrupts range requests and causes severe stuttering,
+  // buffer underruns, and digital distortion ("تقطيع وتغبيش مثل الراديو").
+  if (
+    request.destination === 'audio' ||
+    request.destination === 'video' ||
+    request.headers.has('range') ||
+    url.pathname.endsWith('.mp3') ||
+    url.pathname.endsWith('.ogg') ||
+    url.pathname.endsWith('.m4a') ||
+    url.pathname.endsWith('.wav') ||
+    url.pathname.includes('/audio/') ||
+    url.hostname === 'everyayah.com' ||
+    url.hostname === 'cdn.islamic.network' ||
+    url.hostname.includes('mp3quran.net') ||
+    url.hostname.includes('qurancdn.com')
+  ) {
+    return; // Pass through directly to native browser network engine
+  }
+
+  // 2. Never intercept version.json, service-worker.js, or internal/live APIs
   if (
     url.pathname.endsWith('/version.json') ||
     url.pathname.endsWith('/service-worker.js') ||
@@ -143,8 +187,6 @@ self.addEventListener('fetch', event => {
     url.hostname === 'api.alquran.cloud' ||
     url.hostname === 'api.quran.com' ||
     url.hostname === 'cdn.jsdelivr.net' ||
-    url.hostname === 'everyayah.com' ||
-    url.hostname === 'cdn.islamic.network' ||
     url.hostname.includes('fonts.gstatic.com') ||
     url.hostname.includes('fonts.googleapis.com') ||
     url.hostname.includes('verses.quran.foundation') ||

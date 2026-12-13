@@ -78,6 +78,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     const fallbackAttemptRef = useRef<number>(0);
     const disableSegmentTimingsRef = useRef<boolean>(false);
     const loadWatchdogTimerRef = useRef<number | null>(null);
+    const lastFallbackTimeRef = useRef<number>(0);
     const currentAyah = playlist[currentIndex];
     
     // UI Modals
@@ -131,6 +132,13 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             return;
         }
 
+        // Debounce failovers so mobile network hiccups don't cause rapid audio switching
+        const now = Date.now();
+        if (now - lastFallbackTimeRef.current < 3500) {
+            return;
+        }
+        lastFallbackTimeRef.current = now;
+
         // If active track is a full-surah stream (e.g. Muhammad Al-Faqih) and fails to load,
         // switch seamlessly at the exact current ayah to the secondary default reciter (Muhammad Ayyub).
         if (audioEdition?.playbackScope === 'surah' && onFallbackToSecondaryReciter) {
@@ -151,7 +159,6 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 if (audio) {
                     audio.src = fallbackUrl;
                     audio.playbackRate = playbackSpeed;
-                    audio.load();
                     if (isPlaying) {
                         audio.play().catch(e => {
                             if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
@@ -170,18 +177,19 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
         setAudioErrorNotice("تعذر تحميل الملف الصوتي من جميع المصادر المتاحة، جرب اختيار قارئ آخر أو التحقق من الاتصال.");
         console.error("Audio playback error (all sources failed).");
-    }, [audioEdition?.playbackScope, clearLoadWatchdog, currentAyah?.audioSecondary, isPlaying, onFallbackToSecondaryReciter, playbackSpeed]);
+    }, [audioEdition?.playbackScope, clearLoadWatchdog, currentAyah?.audioSecondary, isPlaying, onFallbackToSecondaryReciter, playbackSpeed, onPause]);
 
     const armLoadWatchdog = useCallback(() => {
         clearLoadWatchdog();
         if (!isPlaying) return;
+        // 18-second generous watchdog for mobile connections
         loadWatchdogTimerRef.current = window.setTimeout(() => {
             const audio = audioRef.current;
             if (audio && isPlaying && audio.readyState < 2) {
                 console.warn('Audio connection stalled/timed out. Triggering failover...');
                 handleAudioError();
             }
-        }, 8500);
+        }, 18000);
     }, [clearLoadWatchdog, handleAudioError, isPlaying]);
 
     useEffect(() => {
@@ -219,7 +227,6 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             skipNextAutoSeekRef.current = false;
             audio.src = primarySrc;
             audio.playbackRate = playbackSpeed;
-            audio.load();
         } else {
             audio.playbackRate = playbackSpeed;
             if (isContinuousTransition) {
@@ -251,8 +258,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             if (!isContinuousTransition || audio.paused) {
                 audio.play().catch(e => {
                     if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
-                        console.error("Audio play failed:", e);
-                        handleAudioError();
+                        console.warn("Audio play promise interrupted or delayed:", e);
                     }
                 });
             }
@@ -274,6 +280,25 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             audioRef.current.playbackRate = playbackSpeed;
         }
     }, [playbackSpeed]);
+
+    // Preload next ayah audio track in background for seamless zero-gap recitation on Android
+    useEffect(() => {
+        if (!isPlaying || !playlist || currentIndex < 0) return;
+        const nextAyah = playlist[currentIndex + 1];
+        if (!nextAyah?.audio || nextAyah.audio === currentAyah?.audio) return;
+        
+        const link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.href = nextAyah.audio;
+        document.head.appendChild(link);
+        return () => {
+            try {
+                if (document.head.contains(link)) {
+                    document.head.removeChild(link);
+                }
+            } catch {}
+        };
+    }, [currentIndex, isPlaying, playlist, currentAyah?.audio]);
 
     // Callback when current audio track ends
     const handleAudioEnded = useCallback(() => {
@@ -500,7 +525,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             <div className="fixed bottom-0 left-0 right-0 bg-surface/95 dark:bg-neutral-900/95 backdrop-blur-md z-40 border-t border-border-default shadow-[0_-4px_20px_rgba(0,0,0,0.12)] animate-fade-in" dir="rtl">
                 <audio 
                     ref={audioRef} 
-                    crossOrigin="anonymous"
+                    crossOrigin={dspConfig.enabled ? "anonymous" : undefined}
                     preload="auto" 
                     onError={handleAudioError}
                     onCanPlay={clearLoadWatchdog}
@@ -591,10 +616,10 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                             {/* Audio DSP Button */}
                             <button
                                 onClick={() => {
-                                    if (audioRef.current) {
+                                    if (dspConfig.enabled && audioRef.current) {
                                         audioDspService.attachAudioElement(audioRef.current);
+                                        audioDspService.ensureContextRunning();
                                     }
-                                    audioDspService.ensureContextRunning();
                                     setIsDspModalOpen(true);
                                 }}
                                 className={`h-7 sm:h-8 px-2 rounded-lg border transition-all flex items-center justify-center gap-1 cursor-pointer ${
