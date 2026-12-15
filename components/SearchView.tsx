@@ -88,7 +88,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   
 
   // Consume Settings from Context
-  const { displayEdition, fontStyle, selectedAudioEdition, setSelectedAudioEdition, fontSize, copyTextFormat, copyCitationFormat } = useSettingsContext();
+  const { displayEdition, fontStyle, selectedAudioEdition, setSelectedAudioEdition, fontSize, copyTextFormat, copyCitationFormat, followPlayingAyah } = useSettingsContext();
 
   const itemRefs = useRef<React.RefObject<HTMLLIElement>[]>([]);
   
@@ -263,9 +263,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
     return map;
   }, [uthmaniData]);
 
-  // Filter current displayedResults by activeJummalCleanWords and inResultsFilter
-  const filteredResults = useMemo(() => {
-    let list = displayedResults;
+  const applyJummalAndInResultsFilter = useCallback((sourceList: Ayah[]) => {
+    let list = sourceList;
 
     if (searchType === 'number' && (jummalMethod || numericMode === 'letter_count') && jummalScope === 'word' && activeJummalCleanWords.length > 0) {
       const targetSet = new Set(activeJummalCleanWords);
@@ -314,34 +313,59 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
       return filterTokens.every(token => (uthmaniNorm.length > 0 && uthmaniNorm.includes(token)) || (simpleNorm.length > 0 && simpleNorm.includes(token)));
     });
-  }, [displayedResults, inResultsFilter, simpleCleanData, searchType, jummalMethod, jummalScope, activeJummalCleanWords, uthmaniAyahLookup]);
+  }, [inResultsFilter, simpleCleanData, searchType, jummalMethod, numericMode, jummalScope, activeJummalCleanWords, uthmaniAyahLookup, targetNumberVal, searchRangeMax, zaytounaWesternTarget]);
+
+  // Filter current displayedResults by activeJummalCleanWords and inResultsFilter
+  const filteredResults = useMemo(() => {
+    return applyJummalAndInResultsFilter(displayedResults);
+  }, [displayedResults, applyJummalAndInResultsFilter]);
 
   const paginatedResults = useMemo(() => {
     return filteredResults.slice(0, visibleCount);
   }, [filteredResults, visibleCount]);
 
-  // Muqatta'at statistics calculation for 29 surahs
+  const numberWordTargetSet = useMemo(() => {
+    if (searchType !== 'number' || jummalScope !== 'word' || (!jummalMethod && numericMode !== 'letter_count')) {
+      return undefined;
+    }
+    if (activeJummalCleanWords.length > 0) {
+      return new Set(activeJummalCleanWords);
+    }
+    if (jummalMatchedWords && jummalMatchedWords.length > 0) {
+      return new Set(jummalMatchedWords.map(w => w.cleanWord));
+    }
+    return undefined;
+  }, [searchType, jummalScope, jummalMethod, numericMode, activeJummalCleanWords, jummalMatchedWords]);
+
+  // Muqatta'at statistics calculation for 29 surahs (supports both text and number searches)
   const allMuqattaatStats = useMemo(() => {
+    const sourceForMap = applyJummalAndInResultsFilter(muqattaatSourceResults || displayedResults);
     return computeMuqattaatStats(
-      muqattaatSourceResults || displayedResults,
-      displayedResults,
+      sourceForMap,
+      filteredResults,
       correctedQuery || query,
       exactMatch,
       activeMuqattaatFilter,
       activePhraseFilter,
       activeDiacriticFilter,
-      effectiveEditionData
+      effectiveEditionData,
+      numberWordTargetSet,
+      uthmaniAyahLookup
     );
   }, [
-    muqattaatSourceResults, 
-    displayedResults, 
+    muqattaatSourceResults,
+    displayedResults,
+    filteredResults,
+    applyJummalAndInResultsFilter,
     correctedQuery, 
     query, 
     exactMatch, 
     activeMuqattaatFilter, 
     activePhraseFilter, 
     activeDiacriticFilter, 
-    effectiveEditionData
+    effectiveEditionData,
+    numberWordTargetSet,
+    uthmaniAyahLookup
   ]);
 
   // Infinite scroll trigger via IntersectionObserver
@@ -394,7 +418,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   const lastScrolledPlayingAyahRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!currentlyPlayingAyahGlobalNumber) {
+    if (!currentlyPlayingAyahGlobalNumber || !followPlayingAyah) {
       lastScrolledPlayingAyahRef.current = null;
       return;
     }
@@ -418,7 +442,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
         }, 100);
       }
     }
-  }, [currentlyPlayingAyahGlobalNumber, filteredResults, visibleCount]);
+  }, [currentlyPlayingAyahGlobalNumber, followPlayingAyah, filteredResults, visibleCount]);
 
   const handleSaveSearch = () => {
     const queryToSave = correctedQuery || query;

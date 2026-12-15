@@ -68,6 +68,8 @@ interface SettingsContextType {
     setShowJummal: (show: boolean) => void;
     jummalMethod: JummalMethod;
     setJummalMethod: (method: JummalMethod) => void;
+    followPlayingAyah: boolean;
+    setFollowPlayingAyah: (follow: boolean) => void;
 }
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);

@@ -523,8 +523,8 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
             </button>
           )}
 
-          {/* Noorani Surahs 29-Map Button - Icon ONLY, no caption */}
-          {searchType === 'text' && allMuqattaatStats && allMuqattaatStats.length > 0 && (
+          {/* Noorani Surahs 29-Map Button - Icon ONLY, works in both text & number search */}
+          {allMuqattaatStats && allMuqattaatStats.length > 0 && (
             <button
               type="button"
               onClick={toggleMuqattaat}
@@ -718,11 +718,13 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
                   </span>
                   {hoveredSurah.isMentioned ? (
                     <span className="text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.2 rounded text-[11px] sm:text-xs">
-                      وردت {hoveredSurah.count} مرة في {hoveredSurah.ayahsCount} آية
+                      {searchType === 'number' && hoveredSurah.count === hoveredSurah.ayahsCount
+                        ? `${hoveredSurah.ayahsCount} ${hoveredSurah.ayahsCount === 1 ? 'آية مطابقة' : hoveredSurah.ayahsCount <= 10 ? 'آيات مطابقة' : 'آية مطابقة'}`
+                        : `وردت ${hoveredSurah.count} مرة في ${hoveredSurah.ayahsCount} آية`}
                     </span>
                   ) : (
                     <span className="text-text-muted text-[11px]">
-                      لم ترد في هذه السورة
+                      {searchType === 'number' ? 'لا توجد نتائج مطابقة في هذه السورة' : 'لم ترد في هذه السورة'}
                     </span>
                   )}
                 </>

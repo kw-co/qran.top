@@ -31,6 +31,7 @@ const HIGHLIGHT_NOORANI_INCLUDE_WAW_KEY = 'qran_app_highlight_noorani_include_wa
 const HIGHLIGHT_NOORANI_INCLUDE_TAA_MARBUTA_KEY = 'qran_app_highlight_noorani_include_taa_marbuta';
 const SHOW_JUMMAL_KEY = 'qran_app_show_jummal';
 const JUMMAL_METHOD_KEY = 'qran_app_jummal_method';
+const FOLLOW_PLAYING_AYAH_KEY = 'qran_app_follow_playing_ayah';
 
 const DEFAULT_EDITIONS: QuranEdition[] = [
     { identifier: "quran-simple-clean", language: "ar", name: "المصحف المبسط", englishName: "Simple Clean", format: "text", type: "quran", direction: "rtl", sourceApi: "alquran.cloud" },
@@ -178,6 +179,9 @@ export const useSettings = () => {
         if (stored === 'western' || stored === 'zaytouna') return stored;
         return 'eastern';
     });
+    const [followPlayingAyah, setFollowPlayingAyah] = useState<boolean>(
+        () => safeGetItem(FOLLOW_PLAYING_AYAH_KEY, 'true') !== 'false'
+    );
 
     // Madinah Font Download State
     const [fontDownloadProgress, setFontDownloadProgress] = useState(-1);
@@ -301,6 +305,7 @@ export const useSettings = () => {
     useEffect(() => { safeSetItem(MUSHAF_FRAME_STYLE_KEY, mushafFrameStyle); }, [mushafFrameStyle]);
     useEffect(() => { safeSetItem(HIDE_MUSHAF_FRAMES_KEY, String(hideMushafFrames)); }, [hideMushafFrames]);
     useEffect(() => { safeSetItem(AYAH_HIGHLIGHT_DURATION_KEY, ayahHighlightDuration); }, [ayahHighlightDuration]);
+    useEffect(() => { safeSetItem(FOLLOW_PLAYING_AYAH_KEY, String(followPlayingAyah)); }, [followPlayingAyah]);
 
     const displayEdition = useMemo(() => {
         const found = activeEditions.find(e => e.identifier === selectedEdition) || DEFAULT_EDITIONS[0];
@@ -356,6 +361,7 @@ export const useSettings = () => {
         highlightNooraniIncludeWaw, setHighlightNooraniIncludeWaw,
         highlightNooraniIncludeTaaMarbuta, setHighlightNooraniIncludeTaaMarbuta,
         showJummal, setShowJummal,
-        jummalMethod, setJummalMethod
+        jummalMethod, setJummalMethod,
+        followPlayingAyah, setFollowPlayingAyah
     };
 };

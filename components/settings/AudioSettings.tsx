@@ -2,8 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSettingsContext } from '../../contexts/SettingsContext';
 import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION } from '../../data/audioEditions';
 import { QURAN_INDEX } from '../../quranIndex';
-import { CheckIcon, DownloadIcon, TrashIcon, SpinnerIcon, SparklesIcon, SpeakerWaveIcon } from '../icons';
-import { AudioDspModal } from '../AudioDspModal';
+import { CheckIcon, DownloadIcon, TrashIcon, SpinnerIcon, SpeakerWaveIcon } from '../icons';
 import {
     audioCacheService,
     AudioStorageStats,
@@ -47,7 +46,6 @@ const AudioSettings: React.FC = () => {
     const [confirmClearAll, setConfirmClearAll] = useState(false);
     const [confirmClearReciter, setConfirmClearReciter] = useState(false);
     const [statusNotice, setStatusNotice] = useState<string | null>(null);
-    const [isDspModalOpen, setIsDspModalOpen] = useState(false);
 
     const refreshStats = useCallback(async () => {
         const s = await audioCacheService.getStorageStats();
@@ -240,16 +238,16 @@ const AudioSettings: React.FC = () => {
                 </div>
             </section>
 
-            {/* Section 2: Storage Freedom & Audio DSP */}
+            {/* Section 2: Storage Freedom */}
             <section className="space-y-3 pt-6 border-t border-border-default">
                 <div>
-                    <h2 className="text-lg font-bold text-text-primary">٢. التحكم في حفظ الإنترنت والصوت</h2>
+                    <h2 className="text-lg font-bold text-text-primary">٢. التحكم في حفظ الإنترنت</h2>
                     <p className="text-xs text-text-muted mt-0.5">
                         اختر بين الحفظ التلقائي للاستماع بدون إنترنت لاحقاً، أو الاستماع المباشر دون تخزين على الذاكرة.
                     </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3">
                     <button
                         type="button"
                         role="switch"
@@ -274,20 +272,6 @@ const AudioSettings: React.FC = () => {
                         <div className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors ${autoCacheEnabled ? 'bg-primary' : 'bg-surface-hover border border-border-default'}`}>
                             <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${autoCacheEnabled ? '-translate-x-5' : '-translate-x-1'}`} />
                         </div>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => setIsDspModalOpen(true)}
-                        className="min-h-[68px] p-4 rounded-xl border border-border-default bg-surface hover:bg-surface-hover/60 text-right transition-all flex items-center justify-between gap-3 cursor-pointer"
-                    >
-                        <div>
-                            <div className="font-bold text-sm text-text-primary">الهندسة الصوتية للتلاوة</div>
-                            <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
-                                تحسين وضوح الصوت، الصدى الخفيف، ومستويات الترددات حسب راحتك.
-                            </p>
-                        </div>
-                        <SparklesIcon className="w-5 h-5 text-primary shrink-0" />
                     </button>
                 </div>
             </section>
@@ -581,7 +565,6 @@ const AudioSettings: React.FC = () => {
                 )}
             </section>
 
-            <AudioDspModal isOpen={isDspModalOpen} onClose={() => setIsDspModalOpen(false)} />
         </div>
     );
 };

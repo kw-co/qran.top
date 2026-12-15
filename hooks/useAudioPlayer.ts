@@ -26,6 +26,9 @@ export interface PlaybackOptions {
     repeatAyahTarget?: number;
     repeatPlaylistTarget?: number;
     delaySeconds?: number;
+    targetSurahNumber?: number;
+    targetAyahInSurah?: number;
+    resetRepeat?: boolean;
 }
 
 export const useAudioPlayer = (
@@ -99,15 +102,21 @@ export const useAudioPlayer = (
             }
         }
 
-        // Apply Dhikr options if provided
-        if (options?.repeatAyahTarget !== undefined) {
-            setRepeatAyahTarget(options.repeatAyahTarget);
-        }
-        if (options?.repeatPlaylistTarget !== undefined) {
-            setRepeatPlaylistTarget(options.repeatPlaylistTarget);
-        }
-        if (options?.delaySeconds !== undefined) {
-            setDelaySeconds(options.delaySeconds);
+        // Apply Dhikr options (or cleanly reset back to normal 1x reading when requested)
+        if (options?.resetRepeat) {
+            setRepeatAyahTarget(options.repeatAyahTarget ?? 1);
+            setRepeatPlaylistTarget(options.repeatPlaylistTarget ?? 1);
+            setDelaySeconds(options.delaySeconds ?? 0);
+        } else {
+            if (options?.repeatAyahTarget !== undefined) {
+                setRepeatAyahTarget(options.repeatAyahTarget);
+            }
+            if (options?.repeatPlaylistTarget !== undefined) {
+                setRepeatPlaylistTarget(options.repeatPlaylistTarget);
+            }
+            if (options?.delaySeconds !== undefined) {
+                setDelaySeconds(options.delaySeconds);
+            }
         }
         setCurrentAyahRepeatCount(1);
         setCurrentPlaylistCycle(1);
@@ -115,10 +124,10 @@ export const useAudioPlayer = (
         // Full-Surah single-file mode (e.g., MP3Quran reciters like Sheikh Muhammad Al-Faqih)
         if (effectiveEdition.playbackScope === 'surah') {
             const startSurahPlaybackWithTimings = (getSurahAyahTimingsFn: GetSurahAyahTimingsFn) => {
-                let targetSurahNumber: number | null = null;
-                let targetAyahInSurah: number | null = null;
+                let targetSurahNumber: number | null = options?.targetSurahNumber ?? null;
+                let targetAyahInSurah: number | null = options?.targetAyahInSurah ?? null;
 
-                if (pathParts[0] === 'surah' && pathParts[1]) {
+                if (!targetSurahNumber && pathParts[0] === 'surah' && pathParts[1]) {
                     const parsed = parseInt(pathParts[1], 10);
                     if (!isNaN(parsed) && parsed >= 1 && parsed <= 114) {
                         targetSurahNumber = parsed;
@@ -134,10 +143,10 @@ export const useAudioPlayer = (
                             targetSurahNumber = getSurahAndAyahFromGlobalNumber(refAyah.number).surahNumber;
                         }
                     }
-                    if (refAyah?.numberInSurah) {
+                    if (targetAyahInSurah === null && refAyah?.numberInSurah) {
                         targetAyahInSurah = refAyah.numberInSurah;
                     }
-                } else if (startIndex > 0) {
+                } else if (targetAyahInSurah === null && startIndex > 0 && pathParts[0] === 'surah') {
                     targetAyahInSurah = startIndex + 1;
                 }
 
@@ -286,6 +295,16 @@ export const useAudioPlayer = (
                 }))
             );
 
+            // Case 0: Explicit DOM Surah+Ayah position (continuous through end of Mushaf)
+            if (options?.targetSurahNumber && options?.targetAyahInSurah) {
+                const exactIndex = allAyahsContinuous.findIndex(
+                    a => a.surah?.number === options.targetSurahNumber && a.numberInSurah === options.targetAyahInSurah
+                );
+                if (exactIndex !== -1) {
+                    return allAyahsContinuous.slice(exactIndex);
+                }
+            }
+
             // Case 1: Surah Playback
             if (pathParts[0] === 'surah' && pathParts[1]) {
                 const surahNumber = parseInt(pathParts[1], 10);
@@ -428,6 +447,9 @@ export const useAudioPlayer = (
 
     const handleClosePlayback = useCallback(() => {
         setPlaybackInfo(null);
+        setRepeatAyahTarget(1);
+        setRepeatPlaylistTarget(1);
+        setDelaySeconds(0);
         setCurrentAyahRepeatCount(1);
         setCurrentPlaylistCycle(1);
     }, []);
@@ -656,7 +678,7 @@ export const useAudioPlayer = (
     }, [allQuranData]);
 
     const currentPlayingItem = playbackInfo?.playlist[playbackInfo.currentIndex];
-    const currentlyPlayingAyahGlobalNumber = currentPlayingItem && currentPlayingItem.number > 0 ? currentPlayingItem.number : undefined;
+    const currentlyPlayingAyahGlobalNumber = currentPlayingItem && currentPlayingItem.number > 0 ? currentPlayingItem.number : null;
     const selectedAudioEditionDetails = useMemo(() => {
         const activeId = playbackInfo?.activeEditionIdentifier || selectedAudioEdition;
         return ALL_AUDIO_EDITIONS.find(e => e.identifier === activeId) || ALL_AUDIO_EDITIONS.find(e => e.identifier === selectedAudioEdition);

@@ -110,7 +110,9 @@ const SidePanel: React.FC<SidePanelProps> = ({
         currentPath.startsWith('#/fingerprint') ||
         currentPath.startsWith('#/letter-matrix') ||
         currentPath.startsWith('#/alphabet-scanner') ||
-        currentPath.startsWith('#/syllable-cluster');
+        currentPath.startsWith('#/syllable-cluster') ||
+        currentPath.startsWith('#/fawatih-numbers') ||
+        currentPath.startsWith('#/numbers-fawatih');
 
     return (
         <>
@@ -158,7 +160,6 @@ const SidePanel: React.FC<SidePanelProps> = ({
                             <NavLink href="#/history" icon={<BookmarkIcon className="w-5 h-5 text-primary" />} label="الدفتر وسجل القراءة" onNavigate={onNavigate} isActive={currentPath.startsWith('#/history') || currentPath.startsWith('#/saved')} />
                             <NavLink href="#/khatmah" icon={<BookOpenIcon className="w-5 h-5 text-emerald-500" />} label="الختمة الجماعية" onNavigate={onNavigate} isActive={currentPath.startsWith('#/khatmah') || currentPath.startsWith('#/khatmiyah')} />
                             <NavLink href="#/analysis" icon={<ChartBarIcon className="w-5 h-5" />} label="تحليل مفردة" onNavigate={onNavigate} isActive={currentPath.startsWith('#/analysis')} />
-                            <NavLink href="#/manual" icon={<BookOpenIcon className="w-5 h-5 text-sky-600 dark:text-sky-400" />} label="دليل الاستخدام والأسرار" onNavigate={onNavigate} isActive={currentPath.startsWith('#/manual')} />
                             <NavLink href="#/settings" icon={<CogIcon className="w-5 h-5" />} label="الإعدادات" onNavigate={onNavigate} isActive={currentPath.startsWith('#/settings')} />
 
                             {/* Direct 1-Click PWA Install Button inside the Menu */}

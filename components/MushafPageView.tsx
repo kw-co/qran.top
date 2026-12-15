@@ -40,7 +40,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
   const [verses, setVerses] = useState<QuranV4Verse[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCopyPageModalOpen, setIsCopyPageModalOpen] = useState(false);
-  const { fontStyle, mushafFrameStyle, highlightHaMeem, highlightNoorani, highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta, hideMushafFrames, ayahHighlightDuration } = useSettingsContext();
+  const { fontStyle, mushafFrameStyle, highlightHaMeem, highlightNoorani, highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta, hideMushafFrames, ayahHighlightDuration, followPlayingAyah } = useSettingsContext();
   const [isFontReady, setIsFontReady] = useState(false);
   const [liveSearchQuery, setLiveSearchQuery] = useState<string>('');
 
@@ -118,36 +118,10 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
     return () => { isMounted = false; };
   }, [pageNumber]);
 
-  const lastAutoScrolledPlayingRef = useRef<number | null>(null);
-  const userScrolledAwayRef = useRef<boolean>(false);
-  const programmaticScrollUntilRef = useRef<number>(0);
-  const lastScrollTopRef = useRef<number>(typeof window !== 'undefined' ? window.scrollY : 0);
-
-  useEffect(() => {
-    const markUserScrolled = () => {
-      if (Date.now() < programmaticScrollUntilRef.current) return;
-      userScrolledAwayRef.current = true;
-    };
-    const handleScroll = () => {
-      const curY = window.pageYOffset || document.documentElement.scrollTop || 0;
-      if (Date.now() >= programmaticScrollUntilRef.current && curY < lastScrollTopRef.current - 12) {
-        userScrolledAwayRef.current = true;
-      }
-      lastScrollTopRef.current = curY;
-    };
-    window.addEventListener('wheel', markUserScrolled, { passive: true });
-    window.addEventListener('touchmove', markUserScrolled, { passive: true });
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener('wheel', markUserScrolled);
-      window.removeEventListener('touchmove', markUserScrolled);
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, []);
+  const lastAutoScrolledPlayingRef = useRef<string | null>(null);
 
   const scrollElementToCenter = (element: HTMLElement) => {
     if (typeof document !== 'undefined' && document.hidden) return;
-    programmaticScrollUntilRef.current = Date.now() + 900;
     try {
       const rect = element.getBoundingClientRect();
       const scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
@@ -192,31 +166,39 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
     }
   }, [loading, highlightAyahNumber, targetSurahNumber, pageNumber, verses]);
 
-  // Scroll to playing ayah during audio playback without fighting manual upward scroll
+  // Scroll smoothly to playing ayah when followPlayingAyah is enabled
   useEffect(() => {
-    if (!currentlyPlayingAyahGlobalNumber) {
+    if (!currentlyPlayingAyahGlobalNumber || !followPlayingAyah) {
       lastAutoScrolledPlayingRef.current = null;
-      userScrolledAwayRef.current = false;
       return;
     }
-    if (!loading && verses.length > 0 && lastAutoScrolledPlayingRef.current !== currentlyPlayingAyahGlobalNumber) {
-      const isFirstTarget = lastAutoScrolledPlayingRef.current === null;
-      lastAutoScrolledPlayingRef.current = currentlyPlayingAyahGlobalNumber;
+    const scrollKey = `${pageNumber}:${currentlyPlayingAyahGlobalNumber}`;
+    if (!loading && verses.length > 0 && lastAutoScrolledPlayingRef.current !== scrollKey) {
       const playingVerse = verses.find(v => v.id === currentlyPlayingAyahGlobalNumber);
-      if (playingVerse && (isFirstTarget || !userScrolledAwayRef.current)) {
+      if (playingVerse) {
         const sNum = parseInt(playingVerse.verse_key.split(':')[0], 10);
         const elementId = `ayah-${sNum}-${playingVerse.verse_number}`;
-        const element = document.getElementById(elementId);
-        if (element) {
+        const tryScroll = (): boolean => {
+          const element = document.getElementById(elementId);
+          if (!element) return false;
+          lastAutoScrolledPlayingRef.current = scrollKey;
           const rect = element.getBoundingClientRect();
-          const isComfortablyVisible = rect.top >= 70 && rect.bottom <= window.innerHeight - 130;
-          if (isFirstTarget || !isComfortablyVisible) {
+          const isComfortablyVisible = rect.top >= 70 && rect.bottom <= window.innerHeight - 135;
+          if (!isComfortablyVisible) {
             scrollElementToCenter(element);
           }
+          return true;
+        };
+
+        if (!tryScroll()) {
+          const rafId = requestAnimationFrame(() => {
+            tryScroll();
+          });
+          return () => cancelAnimationFrame(rafId);
         }
       }
     }
-  }, [currentlyPlayingAyahGlobalNumber, loading, verses]);
+  }, [currentlyPlayingAyahGlobalNumber, followPlayingAyah, pageNumber, loading, verses]);
 
   const mainRef = useRef<HTMLElement>(null);
 

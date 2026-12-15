@@ -5,7 +5,7 @@ import { useSettingsContext } from '../contexts/SettingsContext';
 
 interface ToolboxProps {
     isAudioPlayerVisible: boolean;
-    onStartPlayback?: (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number) => void;
+    onStartPlayback?: (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number, options?: any) => void;
     isPlaybackLoading?: boolean;
     currentPath?: string;
 }
@@ -80,6 +80,8 @@ const Toolbox: React.FC<ToolboxProps> = ({
         }
 
         let startIndex = 0;
+        let targetSurahNumber: number | undefined;
+        let targetAyahInSurah: number | undefined;
         const elements = document.querySelectorAll('[id^="ayah-"]');
         if (elements.length > 0) {
             let closestElement: Element | null = null;
@@ -101,7 +103,12 @@ const Toolbox: React.FC<ToolboxProps> = ({
                 const id = (closestElement as HTMLElement).id;
                 const parts = id.split('-');
                 if (parts.length === 3) {
+                    const sNum = parseInt(parts[1], 10);
                     const aNum = parseInt(parts[2], 10);
+                    if (!isNaN(sNum) && !isNaN(aNum)) {
+                        targetSurahNumber = sNum;
+                        targetAyahInSurah = aNum;
+                    }
 
                     if (pathParts[0] === 'surah') {
                         startIndex = Math.max(0, aNum - 1);
@@ -117,7 +124,11 @@ const Toolbox: React.FC<ToolboxProps> = ({
         }
 
         if (onStartPlayback) {
-            onStartPlayback([], selectedAudioEdition, startIndex);
+            onStartPlayback([], selectedAudioEdition, startIndex, {
+                targetSurahNumber,
+                targetAyahInSurah,
+                resetRepeat: true,
+            });
         }
     };
 

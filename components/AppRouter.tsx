@@ -29,6 +29,7 @@ const WordSurahGeometryView = lazyRetry(() => import('./WordSurahGeometryView'))
 const NooraniCipherLabView = lazyRetry(() => import('./NooraniCipherLabView'));
 const MizanWawView = lazyRetry(() => import('./MizanWawView'));
 const HijaziCalligraphyView = lazyRetry(() => import('./HijaziCalligraphyView'));
+const FawatihNumbersView = lazyRetry(() => import('./FawatihNumbersView'));
 
 import { QURAN_INDEX } from '../quranIndex';
 import { JUZ_INDEX, HIZB_INDEX } from '../quranPartitions';
@@ -82,61 +83,83 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
     } = props;
 
     // Use Context for AudioEditions and selections
-    const { selectedAudioEdition, setSelectedAudioEdition } = useSettingsContext();
+    const { selectedAudioEdition, followPlayingAyah } = useSettingsContext();
 
     // Prepare route info for memoized computations at top level (Rules of Hooks)
     
-    const prevPlayingAyahRef = React.useRef<number | null>(currentlyPlayingAyahGlobalNumber);
+    const prevPlayingLocationRef = React.useRef<{ page: number; surah: number } | null>(null);
+    const prevFollowPlayingRef = React.useRef<boolean>(followPlayingAyah);
 
     React.useEffect(() => {
-        const prevPlayingAyah = prevPlayingAyahRef.current;
-        if (currentlyPlayingAyahGlobalNumber !== prevPlayingAyah) {
-             prevPlayingAyahRef.current = currentlyPlayingAyahGlobalNumber;
-             
-             console.log('AppRouter play tracking:', { currentlyPlayingAyahGlobalNumber, prevPlayingAyah, isPlaying: playbackInfo?.isPlaying });
-             if (currentlyPlayingAyahGlobalNumber !== null && prevPlayingAyah !== null && playbackInfo?.isPlaying) {
-                 const simpleData = allQuranData?.['quran-simple-clean'];
-                 if (simpleData) {
-                     let playingPage: number | undefined;
-                     let playingSurah: number | undefined;
-                     let prevPage: number | undefined;
-                     let prevSurah: number | undefined;
-                     
-                     for (const s of simpleData) {
-                         if (playingPage === undefined || playingSurah === undefined) {
-                             const ayah = s.ayahs.find(a => a.number === currentlyPlayingAyahGlobalNumber);
-                             if (ayah) {
-                                 playingPage = ayah.page;
-                                 playingSurah = s.number;
-                             }
-                         }
-                         if (prevPage === undefined || prevSurah === undefined) {
-                             const prevA = s.ayahs.find(a => a.number === prevPlayingAyah);
-                             if (prevA) {
-                                 prevPage = prevA.page;
-                                 prevSurah = s.number;
-                             }
-                         }
-                         if (playingPage !== undefined && prevPage !== undefined) break;
-                     }
+        const wasFollowing = prevFollowPlayingRef.current;
+        const justEnabledFollow = followPlayingAyah && !wasFollowing;
+        prevFollowPlayingRef.current = followPlayingAyah;
 
-                     console.log('AppRouter page bounds:', { playingPage, prevPage, pathParts });
-                     if (pathParts[0] === 'page' && playingPage !== undefined && prevPage !== undefined) {
-                         const currentPage = parseInt(pathParts[1], 10);
-                         console.log('AppRouter page change triggered:', { currentPage, prevPage, playingPage });
-                         if (currentPage === prevPage && playingPage !== prevPage) {
-                             window.location.hash = `#/page/${playingPage}`;
-                         }
-                     } else if (pathParts[0] === 'surah' && playingSurah !== undefined && prevSurah !== undefined) {
-                         const currentSurah = parseInt(pathParts[1], 10);
-                         if (currentSurah === prevSurah && playingSurah !== prevSurah) {
-                             window.location.hash = `#/surah/${playingSurah}`;
-                         }
-                     }
-                 }
-             }
+        if (!playbackInfo?.isPlaying) {
+            if (!playbackInfo) {
+                prevPlayingLocationRef.current = null;
+            }
+            return;
         }
-    }, [currentlyPlayingAyahGlobalNumber, playbackInfo?.isPlaying, pathParts, allQuranData]);
+
+        if (!followPlayingAyah) {
+            return;
+        }
+
+        const currentItem = playbackInfo.playlist?.[playbackInfo.currentIndex];
+        const refData = allQuranData?.['quran-simple-clean'] || allQuranData?.['quran-uthmani-quran-academy'] || quranData;
+        if (!refData) return;
+
+        let playingPage: number | undefined;
+        let playingSurah: number | undefined;
+
+        if (currentlyPlayingAyahGlobalNumber !== null && currentlyPlayingAyahGlobalNumber > 0) {
+            for (const s of refData) {
+                const ayah = s.ayahs.find(a => a.number === currentlyPlayingAyahGlobalNumber);
+                if (ayah) {
+                    playingPage = ayah.page;
+                    playingSurah = s.number;
+                    break;
+                }
+            }
+        } else if (currentItem?.surah?.number) {
+            const s = refData.find(sr => sr.number === currentItem.surah.number);
+            if (s && s.ayahs.length > 0) {
+                const targetAyah = currentItem.numberInSurah > 0
+                    ? s.ayahs.find(a => a.numberInSurah === currentItem.numberInSurah)
+                    : s.ayahs[0];
+                const resolvedAyah = targetAyah || s.ayahs[0];
+                playingPage = resolvedAyah?.page;
+                playingSurah = s.number;
+            }
+        }
+
+        if (playingPage === undefined || playingSurah === undefined) {
+            return;
+        }
+
+        const prevLoc = prevPlayingLocationRef.current;
+
+        if (pathParts[0] === 'page' && pathParts[1]) {
+            const currentPage = parseInt(pathParts[1], 10);
+            if (
+                currentPage !== playingPage &&
+                (justEnabledFollow || prevLoc === null || prevLoc.page === currentPage)
+            ) {
+                window.location.hash = `#/page/${playingPage}`;
+            }
+        } else if (pathParts[0] === 'surah' && pathParts[1]) {
+            const currentSurah = parseInt(pathParts[1], 10);
+            if (
+                currentSurah !== playingSurah &&
+                (justEnabledFollow || prevLoc === null || prevLoc.surah === currentSurah)
+            ) {
+                window.location.hash = `#/surah/${playingSurah}`;
+            }
+        }
+
+        prevPlayingLocationRef.current = { page: playingPage, surah: playingSurah };
+    }, [currentlyPlayingAyahGlobalNumber, playbackInfo, pathParts, allQuranData, quranData, followPlayingAyah]);
 
     const isSearchPage = pathParts[0] === 'search';
     const rawSearchArg1 = pathParts[1] ? safeDecodeURIComponent(pathParts[1]) : "";
@@ -319,7 +342,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         } else if (route === 'settings') {
             title = '⚙️ الإعدادات';
         } else if (route === 'manual') {
-            title = '📘 دليل الاستخدام والمزايا الخفية';
+            title = '📘 دليل الاستخدام';
         } else if (route === 'about') {
             title = 'ℹ️ عن التطبيق';
         } else if (route === 'history') {
@@ -458,6 +481,18 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
             return (
                 <QuranStructureView 
                     simpleCleanData={allQuranData?.['quran-simple-clean'] || (Array.isArray(quranData) ? quranData : [])} 
+                    onSearch={handleSearch}
+                />
+            );
+        }
+        if (pathParts[0] === 'fawatih-numbers' || pathParts[0] === 'numbers-fawatih') {
+            const initialNumberParam = pathParts[1] || queryParams.get('n') || queryParams.get('number');
+            const parsedNum = initialNumberParam ? parseInt(initialNumberParam, 10) : undefined;
+            return (
+                <FawatihNumbersView 
+                    initialNumber={parsedNum && !isNaN(parsedNum) ? parsedNum : undefined}
+                    simpleCleanData={allQuranData?.['quran-simple-clean'] || (Array.isArray(quranData) ? quranData : [])}
+                    uthmaniData={allQuranData?.['quran-uthmani-quran-academy'] || allQuranData?.['quran-uthmani'] || (Array.isArray(quranData) ? quranData : [])}
                     onSearch={handleSearch}
                 />
             );

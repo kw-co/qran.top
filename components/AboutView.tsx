@@ -91,10 +91,10 @@ const AboutView: React.FC = () => {
                     <div className="space-y-1.5">
                         <h2 className="text-xl font-bold text-text-primary flex items-center gap-2">
                             <BookOpenIcon className="w-6 h-6 text-primary" />
-                            <span>دليل استخدام البرنامج والمزايا الخفية</span>
+                            <span>دليل استخدام البرنامج</span>
                         </h2>
                         <p className="text-sm text-text-secondary leading-relaxed">
-                            اطّلع على الدليل التفاعلي المحدّث لشرح الأيقونات الموحدة، التحديد المتعدد، أوامر البحث الرقمي، الدفتر والتصدير لـ Word، والاختصارات المخفية داخل البرنامج.
+                            اطّلع على الدليل التفاعلي لشرح الأيقونات الموحدة، التحديد المتعدد، أوامر البحث الرقمي، والدفتر والتصدير لـ Word.
                         </p>
                     </div>
                     <a

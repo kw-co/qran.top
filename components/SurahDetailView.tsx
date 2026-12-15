@@ -27,7 +27,7 @@ interface SurahDetailViewProps {
   onSearchByAyahNumber: (ayahNumber: number) => void;
   // --- Props for audio playback ---
   currentlyPlayingAyahGlobalNumber: number | null;
-  onStartPlayback: (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number) => void;
+  onStartPlayback: (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number, options?: any) => void;
   selectedAudioEdition: string;
   // --- Prop for word popover ---
   simpleCleanData: SurahData[];
@@ -210,7 +210,7 @@ ${fullText}`;
   const prevHighlightAyahNumber = useRef<number | null>(null);
 
   // Consume Settings from Context
-  const { displayEdition, fontSize, fontStyle, setFontStyle, setSelectedEdition, copyTextFormat, copyCitationFormat, copyMultiFormat, showBottomNavBar, mushafFrameStyle, setMushafType, hideMushafFrames, ayahHighlightDuration, showJummal, setShowJummal, jummalMethod, setJummalMethod } = useSettingsContext();
+  const { displayEdition, fontSize, fontStyle, setFontStyle, setSelectedEdition, copyTextFormat, copyCitationFormat, copyMultiFormat, showBottomNavBar, mushafFrameStyle, setMushafType, hideMushafFrames, ayahHighlightDuration, showJummal, setShowJummal, jummalMethod, setJummalMethod, followPlayingAyah } = useSettingsContext();
   const researchData = useResearchData();
 
   // Manage temporary or permanent ayah highlight based on settings
@@ -263,64 +263,29 @@ ${fullText}`;
 
   useEffect(() => {
     let targetPage: number | undefined;
+    const playingAyah = followPlayingAyah && currentlyPlayingAyahGlobalNumber
+      ? surah.ayahs.find(a => a.number === currentlyPlayingAyahGlobalNumber)
+      : undefined;
 
-    if (forcedPageNumber) {
+    if (pageSurahs && forcedPageNumber) {
+        targetPage = forcedPageNumber;
+    } else if (playingAyah) {
+        targetPage = getPageForAyahNumber(playingAyah.numberInSurah);
+    } else if (forcedPageNumber) {
         targetPage = forcedPageNumber;
     } else if (highlightAyahNumber) {
         targetPage = getPageForAyahNumber(highlightAyahNumber);
-    } else if (currentlyPlayingAyahGlobalNumber) {
-        // Find which surah/ayah is playing
-        const playingAyah = surah.ayahs.find(a => a.number === currentlyPlayingAyahGlobalNumber);
-        if (playingAyah) {
-            targetPage = getPageForAyahNumber(playingAyah.numberInSurah);
-        }
     }
 
     setCurrentPage(targetPage || firstPage);
-  }, [surah.number, highlightAyahNumber, currentlyPlayingAyahGlobalNumber, getPageForAyahNumber, firstPage, forcedPageNumber]);
+  }, [surah.number, highlightAyahNumber, currentlyPlayingAyahGlobalNumber, followPlayingAyah, getPageForAyahNumber, firstPage, forcedPageNumber, pageSurahs, surah.ayahs]);
 
 
   const lastScrolledKeyRef = useRef<string | null>(null);
-  const lastAutoScrolledPlayingAyahRef = useRef<number | null>(null);
-  const userScrolledAwayRef = useRef<boolean>(false);
-  const programmaticScrollUntilRef = useRef<number>(0);
-  const lastScrollTopRef = useRef<number>(typeof window !== 'undefined' ? window.scrollY : 0);
-
-  useEffect(() => {
-    const markUserScrolledAway = () => {
-      if (Date.now() < programmaticScrollUntilRef.current) return;
-      userScrolledAwayRef.current = true;
-    };
-
-    const handleScroll = () => {
-      const curY = window.pageYOffset || document.documentElement.scrollTop || 0;
-      const isProgrammatic = Date.now() < programmaticScrollUntilRef.current;
-      if (!isProgrammatic && curY < lastScrollTopRef.current - 12) {
-        // User intentionally scrolled upward: unlock from auto-scroll
-        userScrolledAwayRef.current = true;
-      } else if (!isProgrammatic && userScrolledAwayRef.current && playingAyahRef.current) {
-        // Re-engage auto-follow automatically if user manually scrolls back to the active ayah
-        const rect = playingAyahRef.current.getBoundingClientRect();
-        if (rect.top >= 60 && rect.bottom <= window.innerHeight - 100) {
-          userScrolledAwayRef.current = false;
-        }
-      }
-      lastScrollTopRef.current = curY;
-    };
-
-    window.addEventListener('wheel', markUserScrolledAway, { passive: true });
-    window.addEventListener('touchmove', markUserScrolledAway, { passive: true });
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener('wheel', markUserScrolledAway);
-      window.removeEventListener('touchmove', markUserScrolledAway);
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, []);
+  const lastAutoScrolledPlayingKeyRef = useRef<string | null>(null);
 
   const scrollElementToCenter = (element: HTMLElement) => {
     if (typeof document !== 'undefined' && document.hidden) return;
-    programmaticScrollUntilRef.current = Date.now() + 900;
     try {
       const rect = element.getBoundingClientRect();
       const scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
@@ -343,37 +308,58 @@ ${fullText}`;
   }, [highlightAyahNumber]);
 
   useEffect(() => {
-    if (currentlyPlayingAyahGlobalNumber === null) {
-      lastAutoScrolledPlayingAyahRef.current = null;
-      userScrolledAwayRef.current = false;
+    if (!currentlyPlayingAyahGlobalNumber || !followPlayingAyah) {
+      lastAutoScrolledPlayingKeyRef.current = null;
     }
-  }, [currentlyPlayingAyahGlobalNumber]);
+  }, [currentlyPlayingAyahGlobalNumber, followPlayingAyah]);
 
   useEffect(() => {
     const isNewPageOrSurah = prevSurahNumber.current !== surah.number || prevPageNumber.current !== forcedPageNumber;
 
-    // --- PRIORITY 1: Follow audio playback without fighting manual user scroll ---
-    const isPlayingInView = pageSurahs 
-        ? pageSurahs.some(s => s.ayahs.some(a => a.number === currentlyPlayingAyahGlobalNumber))
-        : surah.ayahs.some(a => a.number === currentlyPlayingAyahGlobalNumber);
+    // --- PRIORITY 1: Follow audio playback when followPlayingAyah is active (Uthmani mode; MushafPageView handles Mushaf mode) ---
+    if (followPlayingAyah && currentlyPlayingAyahGlobalNumber !== null && fontStyle !== 'mushaf') {
+        const renderedSegments = pageSurahs || (ayahsByPage.get(currentPage) ? [{ ...surah, ayahs: ayahsByPage.get(currentPage)! }] : []);
+        const isPlayingOnVisiblePage = renderedSegments.some(s =>
+            s.ayahs.some(a => a.number === currentlyPlayingAyahGlobalNumber)
+        );
 
-    if (currentlyPlayingAyahGlobalNumber !== null && isPlayingInView) {
-        const isFirstPlayTarget = lastAutoScrolledPlayingAyahRef.current === null;
-        const ayahChanged = lastAutoScrolledPlayingAyahRef.current !== currentlyPlayingAyahGlobalNumber;
+        if (isPlayingOnVisiblePage) {
+            const scrollTargetKey = `${currentPage}:${currentlyPlayingAyahGlobalNumber}`;
+            if (lastAutoScrolledPlayingKeyRef.current !== scrollTargetKey) {
+                const tryScrollToPlaying = (): boolean => {
+                    const targetEl = playingAyahRef.current || (() => {
+                        for (const seg of renderedSegments) {
+                            const found = seg.ayahs.find(a => a.number === currentlyPlayingAyahGlobalNumber);
+                            if (found) {
+                                return document.getElementById(`ayah-${seg.number}-${found.numberInSurah}`);
+                            }
+                        }
+                        return null;
+                    })();
 
-        if (ayahChanged && playingAyahRef.current) {
-            lastAutoScrolledPlayingAyahRef.current = currentlyPlayingAyahGlobalNumber;
-            if (isFirstPlayTarget || !userScrolledAwayRef.current) {
-                const rect = playingAyahRef.current.getBoundingClientRect();
-                const isComfortablyVisible = rect.top >= 75 && rect.bottom <= window.innerHeight - 130;
-                if (isFirstPlayTarget || !isComfortablyVisible) {
-                    scrollElementToCenter(playingAyahRef.current);
+                    if (!targetEl) return false;
+                    lastAutoScrolledPlayingKeyRef.current = scrollTargetKey;
+                    const rect = targetEl.getBoundingClientRect();
+                    const isComfortablyVisible = rect.top >= 75 && rect.bottom <= window.innerHeight - 135;
+                    if (!isComfortablyVisible) {
+                        scrollElementToCenter(targetEl);
+                    }
+                    return true;
+                };
+
+                if (!tryScrollToPlaying()) {
+                    const rafId = requestAnimationFrame(() => {
+                        tryScrollToPlaying();
+                    });
+                    prevSurahNumber.current = surah.number;
+                    prevPageNumber.current = forcedPageNumber;
+                    return () => cancelAnimationFrame(rafId);
                 }
             }
+            prevSurahNumber.current = surah.number;
+            prevPageNumber.current = forcedPageNumber;
+            return;
         }
-        prevSurahNumber.current = surah.number;
-        prevPageNumber.current = forcedPageNumber;
-        return;
     }
 
     // --- PRIORITY 2: Scroll to highlighted ayah from search / navigation ---
@@ -433,7 +419,7 @@ ${fullText}`;
 
     prevSurahNumber.current = surah.number;
     prevPageNumber.current = forcedPageNumber;
-  }, [highlightAyahNumber, currentlyPlayingAyahGlobalNumber, surah.number, forcedPageNumber, currentPage, getPageForAyahNumber, pageSurahs, surah.ayahs]);
+  }, [highlightAyahNumber, currentlyPlayingAyahGlobalNumber, followPlayingAyah, fontStyle, surah.number, forcedPageNumber, currentPage, getPageForAyahNumber, pageSurahs, ayahsByPage, surah]);
 
   
   useEffect(() => {
@@ -838,7 +824,11 @@ ${fullText}`;
     const playlistToUse = continuousPlaylist || ayahsWithSurahInfo;
     const startIndex = playlistToUse.findIndex(a => a.number === ayah.number);
     if (startIndex !== -1) {
-        onStartPlayback(playlistToUse, selectedAudioEdition, startIndex);
+        onStartPlayback(playlistToUse, selectedAudioEdition, startIndex, {
+            targetSurahNumber: ayah.surah?.number || surah.number,
+            targetAyahInSurah: ayah.numberInSurah,
+            resetRepeat: true,
+        });
     }
     setActivePopover(null);
   };

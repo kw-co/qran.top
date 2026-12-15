@@ -1,5 +1,6 @@
 import type { Ayah, SurahData } from '../types';
 import { normalizeArabicText } from './text';
+import { stripForUthmaniJummal } from './jummalEngine';
 import { FULL_29_MUQATTAAT_LIST } from '../components/search/SearchResultsHeader';
 
 export interface MuqattaatSurahStat {
@@ -23,7 +24,9 @@ export const computeMuqattaatStats = (
   activeMuqattaatFilter: string = '',
   activePhraseFilter?: string,
   activeDiacriticFilter?: string,
-  displayEditionData?: SurahData[]
+  displayEditionData?: SurahData[],
+  numberWordTargetSet?: Set<string>,
+  uthmaniAyahLookup?: Map<number, string>
 ): MuqattaatSurahStat[] => {
   const currentFilteredNumbers = new Set(displayedResults.map(a => a.surah?.number).filter((n): n is number => !!n));
   const activeFiltersList = activeMuqattaatFilter.split(',').map(f => f.trim()).filter(Boolean);
@@ -43,7 +46,20 @@ export const computeMuqattaatStats = (
 
     let occurrences = 0;
     if (ayahsCount > 0) {
-      if (hasDiacriticFilter && dFilters.length > 0) {
+      if (numberWordTargetSet && numberWordTargetSet.size > 0) {
+        for (const ayah of surahAyahs) {
+          const uText = uthmaniAyahLookup?.get(ayah.number) || ayah.text || '';
+          const tokens = uText.replace(/<[^>]*>/g, '').replace(/([۞۩])/g, ' $1 ').split(/\s+/).filter(Boolean);
+          let matchedInAyah = 0;
+          for (const tok of tokens) {
+            const cleanTok = stripForUthmaniJummal(tok);
+            if (cleanTok && numberWordTargetSet.has(cleanTok)) {
+              matchedInAyah++;
+            }
+          }
+          occurrences += (matchedInAyah > 0 ? matchedInAyah : 1);
+        }
+      } else if (hasDiacriticFilter && dFilters.length > 0) {
         for (const ayah of surahAyahs) {
           const displaySurah = displayEditionData?.find(s => s.number === ayah.surah?.number);
           const displayAyah = displaySurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);

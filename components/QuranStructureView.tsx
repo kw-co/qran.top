@@ -139,6 +139,22 @@ export const QuranStructureView: React.FC<QuranStructureViewProps> = () => {
             buttonText: "دخول القسم ⟵"
         },
         {
+            id: 'fawatih-numbers',
+            title: "تمثيل الأعداد بفواتح السور",
+            description: "فحص أولية العدد وقواسمه ومقابلاته النورانية، وتمثيله بفواتح السور مرتّبة بترتيب المصحف بدون تكرار أو بتكرار «حم» وما بعدها وفق الزيتونة والمشرقي والمغربي.",
+            icon: <span className="font-quran text-2xl font-bold text-amber-600 dark:text-amber-400">طسم 🫒</span>,
+            href: "#/fawatih-numbers",
+            category: 'fawatih',
+            categoryName: 'فواتح السور',
+            badge: "رياضيات الفواتح 🫒",
+            highlights: ["أولي وقواسمه", "الترتيب المصحفي", "الزيتونة والمشرقي والمغربي"],
+            bg: "bg-amber-500/5 dark:bg-amber-900/10",
+            borderColor: "border-amber-500/25 dark:border-amber-700/40",
+            hoverBorder: "hover:border-amber-500/60",
+            accentColor: "text-amber-700 dark:text-amber-300",
+            buttonText: "دخول القسم ⟵"
+        },
+        {
             id: 'alm-differences',
             title: "الم (الفروق القرآنية وبصمة الفواتح)",
             description: "تحليل ومقارنة المواضع المتشابهة في كتاب الله عبر استنباط البصمة الدلالية لحروف الفواتح الم وحذف المفردات المشتركة.",

@@ -2,16 +2,15 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import type { Ayah, QuranEdition } from '../types';
 import { 
     PlayIcon, PauseIcon, XIcon, SpinnerIcon, 
-    SpeakerWaveIcon, SparklesIcon, DhikrIcon, ArrowsPointingOutIcon,
-    CheckIcon, DownloadIcon, WifiIcon
+    SpeakerWaveIcon, DhikrIcon, ArrowsPointingOutIcon,
+    CheckIcon, DownloadIcon, WifiIcon, EyeIcon, EyeSlashIcon
 } from './icons';
 import { formatSurahNameForDisplay } from '../utils/text';
 import RecitersModal from './RecitersModal';
 import DhikrModal from './DhikrModal';
-import { AudioDspModal } from './AudioDspModal';
 import { AudioFocusOverlay } from './AudioFocusOverlay';
-import { audioDspService, AudioDspConfig } from '../services/audioDspService';
 import { audioCacheService, AudioDownloadProgress, normalizeAudioCacheUrl } from '../services/audioCacheService';
+import { useSettingsContext } from '../contexts/SettingsContext';
 
 export interface AudioPlayerBarProps {
     playlist: Ayah[];
@@ -82,68 +81,35 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     const disableSegmentTimingsRef = useRef<boolean>(false);
     const loadWatchdogTimerRef = useRef<number | null>(null);
     const lastFallbackTimeRef = useRef<number>(0);
-    const loadedWithCorsRef = useRef<boolean>(false);
-    const hasAttachedDspRef = useRef<boolean>(false);
-    const dspTransitionResumeSecRef = useRef<number | null>(null);
     const primaryRetryCountRef = useRef<number>(0);
     const activeLogicalPrimaryUrlRef = useRef<string>('');
+    const lastSyncedKeyRef = useRef<string>('');
+    const lastEndedKeyRef = useRef<string>('');
+    const lastEndedAtRef = useRef<number>(0);
+    const isPlayingRef = useRef<boolean>(isPlaying);
+    const playbackSpeedRef = useRef<number>(playbackSpeed);
     const autoCacheAbortRef = useRef<AbortController | null>(null);
     const autoCacheTimerRef = useRef<number | null>(null);
     const currentAyah = playlist[currentIndex];
+    const { followPlayingAyah, setFollowPlayingAyah } = useSettingsContext();
+
+    useEffect(() => {
+        isPlayingRef.current = isPlaying;
+    }, [isPlaying]);
+
+    useEffect(() => {
+        playbackSpeedRef.current = playbackSpeed;
+    }, [playbackSpeed]);
     
     // UI Modals
     const [isRecitersModalOpen, setIsRecitersModalOpen] = useState(false);
     const [isDhikrModalOpen, setIsDhikrModalOpen] = useState(false);
-    const [isDspModalOpen, setIsDspModalOpen] = useState(false);
     const [isFocusModeOpen, setIsFocusModeOpen] = useState(false);
     const handleCloseFocusMode = useCallback(() => setIsFocusModeOpen(false), []);
-    const [dspConfig, setDspConfig] = useState<AudioDspConfig>(audioDspService.getConfig());
-    const [isDspAttached, setIsDspAttached] = useState<boolean>(false);
-    const prevDspEnabledRef = useRef<boolean>(dspConfig.enabled);
 
     // Offline / Local Audio Cache UI State
     const [sourceMode, setSourceMode] = useState<'offline' | 'online'>('online');
     const [downloadProgress, setDownloadProgress] = useState<AudioDownloadProgress | null>(null);
-
-    // Subscribe to DSP updates and snapshot playback position before <audio> switches native <-> dsp
-    useEffect(() => {
-        return audioDspService.subscribe((cfg) => {
-            if (cfg.enabled !== prevDspEnabledRef.current) {
-                const audio = audioRef.current;
-                if (audio && audio.currentTime > 0.05) {
-                    dspTransitionResumeSecRef.current = audio.currentTime;
-                }
-                activeLogicalPrimaryUrlRef.current = '';
-                prevDspEnabledRef.current = cfg.enabled;
-            }
-            setDspConfig(cfg);
-        });
-    }, []);
-
-    // Attach audio element to DSP audio graph when DSP is activated, or detach cleanly for pure hardware native playback when off
-    useEffect(() => {
-        const audio = audioRef.current;
-        if (!dspConfig.enabled) {
-            audioDspService.detachAudioElement();
-            hasAttachedDspRef.current = false;
-            loadedWithCorsRef.current = false;
-            setIsDspAttached(false);
-            return;
-        }
-        if (!audio) return;
-
-        const targetSrc = currentAyah?.audio || audio.currentSrc || audio.getAttribute('src') || '';
-        const isLocalBlob = (audio.currentSrc || '').startsWith('blob:');
-        if (!isLocalBlob && targetSrc.includes('islamic.network')) {
-            // Non-CORS host: avoid attaching Web Audio which would mute non-CORS streams
-            return;
-        }
-
-        audioDspService.ensureContextRunning();
-        audioDspService.attachAudioElement(audio);
-        hasAttachedDspRef.current = true;
-        setIsDspAttached(true);
-    }, [dspConfig.enabled, currentAyah?.audio]);
 
     // Audio playback state
     const [currentTime, setCurrentTime] = useState<number>(0);
@@ -241,12 +207,10 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 if (resumeSec !== null) {
                     pendingSeekSecRef.current = resumeSec;
                 }
-                audio.removeAttribute('crossorigin');
-                loadedWithCorsRef.current = false;
                 audio.src = cached.blobUrl;
                 setSourceMode('offline');
                 audio.load();
-                if (isPlaying) {
+                if (isPlayingRef.current) {
                     audio.play().catch(() => {});
                 }
                 return;
@@ -272,8 +236,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         }
         lastFallbackTimeRef.current = now;
 
-        // Retry the primary stream once (especially for large full-surah MP3 mid-file seeks like Surah 40:28
-        // or CORS disk-cache mismatches) before switching to secondary reciter
+        // Retry the primary stream once before switching to secondary reciter
         if (audio && currentAyah?.audio && primaryRetryCountRef.current < 1) {
             primaryRetryCountRef.current += 1;
             const resumeSec =
@@ -283,19 +246,9 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             if (resumeSec !== null) {
                 pendingSeekSecRef.current = resumeSec;
             }
-            const needsCors = (dspConfig.enabled || hasAttachedDspRef.current || audioDspService.isElementAttached(audio)) && !currentAyah.audio.includes('islamic.network');
-            const retryUrl = needsCors && !currentAyah.audio.includes('?')
-                ? `${currentAyah.audio}?cors=1`
-                : currentAyah.audio;
-            if (needsCors) {
-                audio.crossOrigin = 'anonymous';
-            } else {
-                audio.removeAttribute('crossorigin');
-            }
-            loadedWithCorsRef.current = needsCors;
-            audio.src = retryUrl;
+            audio.src = currentAyah.audio;
             audio.load();
-            if (isPlaying) {
+            if (isPlayingRef.current) {
                 audio.play().catch(e => {
                     if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
                         console.warn('Primary stream retry notice:', e);
@@ -325,25 +278,16 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 if (audio) {
                     const cachedFallback = await audioCacheService.getCachedBlobUrl(fallbackUrl);
                     if (cachedFallback) {
-                        audio.removeAttribute('crossorigin');
-                        loadedWithCorsRef.current = false;
                         audio.src = cachedFallback.blobUrl;
                         setSourceMode('offline');
                     } else {
-                        const needsCors = (dspConfig.enabled || hasAttachedDspRef.current || audioDspService.isElementAttached(audio)) && !fallbackUrl.includes('islamic.network');
-                        if (needsCors) {
-                            audio.crossOrigin = 'anonymous';
-                        } else {
-                            audio.removeAttribute('crossorigin');
-                        }
-                        loadedWithCorsRef.current = needsCors;
                         audio.src = fallbackUrl;
                         setSourceMode('online');
                     }
-                    if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
-                        audio.playbackRate = playbackSpeed;
+                    if (Math.abs(audio.playbackRate - playbackSpeedRef.current) > 0.001) {
+                        audio.playbackRate = playbackSpeedRef.current;
                     }
-                    if (isPlaying) {
+                    if (isPlayingRef.current) {
                         audio.play().catch(e => {
                             if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
                                 handleAudioError();
@@ -361,7 +305,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
         setAudioErrorNotice("تعذر تحميل الملف الصوتي من جميع المصادر المتاحة، جرب اختيار قارئ آخر أو التحقق من الاتصال.");
         console.error("Audio playback error (all sources failed).");
-    }, [audioEdition?.playbackScope, clearLoadWatchdog, currentAyah?.audio, currentAyah?.audioSecondary, currentAyah?.startMs, dspConfig.enabled, isPlaying, onFallbackToSecondaryReciter, playbackSpeed, onPause]);
+    }, [audioEdition?.playbackScope, clearLoadWatchdog, currentAyah?.audio, currentAyah?.audioSecondary, currentAyah?.startMs, onFallbackToSecondaryReciter, onPause]);
 
     const armLoadWatchdog = useCallback(() => {
         clearLoadWatchdog();
@@ -420,26 +364,32 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         }, 900);
     }, [audioEdition?.identifier, audioEdition?.playbackScope, clearAutoCacheTimers]);
 
-    // Synchronize audio element source on track change (Local Offline Blob First -> Online Stream Fallback)
+    // Synchronize audio element ONLY when the active index, cycle, or track URL changes
+    // (Never re-seek when toggling pause/play or changing playbackSpeed!)
     useEffect(() => {
         const audio = audioRef.current;
         if (!audio || !currentAyah?.audio) return;
+
+        const primarySrc = currentAyah.audio;
+        const cleanPrimarySrc = normalizeAudioCacheUrl(primarySrc);
+        const syncKey = `${currentIndex}::${currentPlaylistCycle}::${cleanPrimarySrc}`;
+
+        if (lastSyncedKeyRef.current === syncKey && Boolean(audio.getAttribute('src'))) {
+            return;
+        }
+        lastSyncedKeyRef.current = syncKey;
+        lastEndedKeyRef.current = '';
 
         let cancelled = false;
         setAudioErrorNotice(null);
         lastSegmentEndTriggerRef.current = -1;
 
-        const primarySrc = currentAyah.audio;
-        const cleanPrimarySrc = normalizeAudioCacheUrl(primarySrc);
         const isSameLogicalTrack = activeLogicalPrimaryUrlRef.current === cleanPrimarySrc && Boolean(audio.getAttribute('src'));
         const isContinuousTransition = isSameLogicalTrack && skipNextAutoSeekRef.current;
 
         const playIfActive = (continuous: boolean) => {
             if (cancelled) return;
-            if (isPlaying) {
-                if (dspConfig.enabled) {
-                    audioDspService.ensureContextRunning();
-                }
+            if (isPlayingRef.current) {
                 if (audio.readyState < 2) {
                     armLoadWatchdog();
                 } else {
@@ -465,8 +415,8 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         };
 
         if (isSameLogicalTrack) {
-            if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
-                audio.playbackRate = playbackSpeed;
+            if (Math.abs(audio.playbackRate - playbackSpeedRef.current) > 0.001) {
+                audio.playbackRate = playbackSpeedRef.current;
             }
             if (isContinuousTransition) {
                 skipNextAutoSeekRef.current = false;
@@ -490,26 +440,20 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         fallbackAttemptRef.current = 0;
         primaryRetryCountRef.current = 0;
         disableSegmentTimingsRef.current = false;
-        const dspResumeSec = dspTransitionResumeSecRef.current;
-        dspTransitionResumeSecRef.current = null;
         pendingSeekSecRef.current =
-            dspResumeSec !== null && dspResumeSec > 0.05
-                ? dspResumeSec
-                : (currentAyah.startMs !== undefined && currentAyah.startMs > 200
-                    ? currentAyah.startMs / 1000
-                    : null);
+            currentAyah.startMs !== undefined && currentAyah.startMs > 200
+                ? currentAyah.startMs / 1000
+                : null;
         skipNextAutoSeekRef.current = false;
 
         // Fast synchronous check for already-warmed blob URL
         const syncBlobUrl = audioCacheService.getCachedBlobUrlSync(cleanPrimarySrc);
         if (syncBlobUrl) {
             clearAutoCacheTimers();
-            audio.removeAttribute('crossorigin');
-            loadedWithCorsRef.current = false;
             audio.src = syncBlobUrl;
             setSourceMode('offline');
-            if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
-                audio.playbackRate = playbackSpeed;
+            if (Math.abs(audio.playbackRate - playbackSpeedRef.current) > 0.001) {
+                audio.playbackRate = playbackSpeedRef.current;
             }
             playIfActive(false);
             return;
@@ -522,12 +466,10 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
             if (cached) {
                 clearAutoCacheTimers();
-                audio.removeAttribute('crossorigin');
-                loadedWithCorsRef.current = false;
                 audio.src = cached.blobUrl;
                 setSourceMode('offline');
-                if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
-                    audio.playbackRate = playbackSpeed;
+                if (Math.abs(audio.playbackRate - playbackSpeedRef.current) > 0.001) {
+                    audio.playbackRate = playbackSpeedRef.current;
                 }
                 playIfActive(false);
                 return;
@@ -547,21 +489,13 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 return;
             }
 
-            const needsCors = (dspConfig.enabled || hasAttachedDspRef.current || audioDspService.isElementAttached(audio)) && !primarySrc.includes('islamic.network');
-            const effectivePrimarySrc = needsCors && !primarySrc.includes('?') ? `${primarySrc}?cors=1` : primarySrc;
-            if (needsCors) {
-                audio.crossOrigin = 'anonymous';
-            } else {
-                audio.removeAttribute('crossorigin');
-            }
-            loadedWithCorsRef.current = needsCors;
-            audio.src = effectivePrimarySrc;
+            audio.src = primarySrc;
             setSourceMode('online');
-            if (Math.abs(audio.playbackRate - playbackSpeed) > 0.001) {
-                audio.playbackRate = playbackSpeed;
+            if (Math.abs(audio.playbackRate - playbackSpeedRef.current) > 0.001) {
+                audio.playbackRate = playbackSpeedRef.current;
             }
             playIfActive(false);
-            if (isPlaying) {
+            if (isPlayingRef.current) {
                 scheduleBackgroundAutoCache(primarySrc, currentAyah);
             }
         })();
@@ -569,7 +503,39 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         return () => {
             cancelled = true;
         };
-    }, [currentIndex, isPlaying, playlist, currentAyah, playbackSpeed, dspConfig.enabled, armLoadWatchdog, clearLoadWatchdog, clearAutoCacheTimers, scheduleBackgroundAutoCache, onPause]);
+    }, [currentIndex, currentPlaylistCycle, currentAyah?.audio, currentAyah?.startMs, currentAyah?.audioSecondary, armLoadWatchdog, clearLoadWatchdog, clearAutoCacheTimers, scheduleBackgroundAutoCache, onPause]);
+
+    // Dedicated Play / Pause synchronization (never alters currentTime)
+    useEffect(() => {
+        const audio = audioRef.current;
+        if (!audio || !audio.getAttribute('src')) return;
+
+        if (isPlaying) {
+            if (audio.readyState < 2) {
+                armLoadWatchdog();
+            } else {
+                clearLoadWatchdog();
+            }
+            if (audio.paused) {
+                audio.play().catch(e => {
+                    if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') {
+                        console.warn("Audio play promise interrupted or delayed:", e);
+                    }
+                });
+            }
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.playbackState = 'playing';
+            }
+        } else {
+            clearLoadWatchdog();
+            if (!audio.paused) {
+                audio.pause();
+            }
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.playbackState = 'paused';
+            }
+        }
+    }, [isPlaying, armLoadWatchdog, clearLoadWatchdog]);
 
     // Handle playback rate changes
     useEffect(() => {
@@ -598,15 +564,29 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         };
     }, [currentIndex, isPlaying, playlist, currentAyah?.audio]);
 
-    // Callback when current audio track ends
+    // Callback when current audio track ends (with duplicate-fire guard between segment check & native onEnded)
     const handleAudioEnded = useCallback(() => {
+        const currentSyncKey = lastSyncedKeyRef.current;
+        const now = Date.now();
+        if (
+            currentSyncKey &&
+            lastEndedKeyRef.current === currentSyncKey &&
+            now - lastEndedAtRef.current < 1800
+        ) {
+            return;
+        }
+        lastEndedKeyRef.current = currentSyncKey;
+        lastEndedAtRef.current = now;
+
         clearLoadWatchdog();
         const audio = audioRef.current;
         
         // Define repeat callback for Dhikr mode
         const replaySame = () => {
+            lastEndedKeyRef.current = '';
+            lastEndedAtRef.current = 0;
+            lastSegmentEndTriggerRef.current = -1;
             if (audio) {
-                lastSegmentEndTriggerRef.current = -1;
                 audio.currentTime = (!disableSegmentTimingsRef.current && currentAyah?.startMs !== undefined) ? currentAyah.startMs / 1000 : 0;
                 audio.play().catch(e => console.error("Error replaying same ayah:", e));
             }
@@ -859,9 +839,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         <>
             <div className="fixed bottom-0 left-0 right-0 bg-surface/95 dark:bg-neutral-900/95 backdrop-blur-md z-40 border-t border-border-default shadow-[0_-4px_20px_rgba(0,0,0,0.12)] animate-fade-in" dir="rtl">
                 <audio 
-                    key={dspConfig.enabled ? 'dsp' : 'native'}
                     ref={audioRef} 
-                    crossOrigin={(dspConfig.enabled || isDspAttached) && sourceMode !== 'offline' && !currentAyah?.audio?.includes('islamic.network') ? "anonymous" : undefined}
                     preload="auto" 
                     onError={handleAudioError}
                     onCanPlay={clearLoadWatchdog}
@@ -961,14 +939,24 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                 </button>
                             )}
 
-                            {audioEdition?.playbackScope === 'surah' && currentAyah?.surah?.name && (
+                            {currentAyah?.surah?.name && (
                                 <div className="hidden md:flex items-center gap-1.5 text-[11px] text-text-secondary font-medium truncate">
-                                    <span className="px-2 py-0.5 rounded-md bg-surface-subtle text-text-primary border border-border-subtle font-bold truncate max-w-[140px]">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const sNum = currentAyah.surah?.number;
+                                            if (!sNum) return;
+                                            const aNum = currentAyah.numberInSurah > 0 ? currentAyah.numberInSurah : 1;
+                                            window.location.hash = `#/surah/${sNum}?ayah=${aNum}`;
+                                        }}
+                                        className="px-2 py-0.5 rounded-md bg-surface-subtle hover:bg-surface-hover text-text-primary border border-border-subtle font-bold truncate max-w-[155px] cursor-pointer transition-colors"
+                                        title="الانتقال إلى الآية الحالية في المصحف"
+                                    >
                                         سورة {getSurahName()}
-                                        {currentAyah.startMs !== undefined && currentAyah.numberInSurah > 0
+                                        {currentAyah.numberInSurah > 0
                                             ? ` • الآية ${currentAyah.numberInSurah}`
                                             : ''}
-                                    </span>
+                                    </button>
                                     {duration > 0 && (
                                         <span className="hidden lg:inline font-mono text-[10px] text-text-muted">
                                             {formatTime(currentTime)} / {formatTime(duration)}
@@ -978,27 +966,32 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                             )}
                         </div>
 
-                        {/* Left Side: DSP, Dhikr, Speed & Close */}
+                        {/* Left Side: Follow Ayah, Dhikr, Speed & Close */}
                         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                            {/* Audio DSP Button */}
+                            {/* Follow Playing Ayah Toggle */}
                             <button
-                                onClick={() => {
-                                    if (dspConfig.enabled && audioRef.current) {
-                                        audioDspService.attachAudioElement(audioRef.current);
-                                        audioDspService.ensureContextRunning();
-                                    }
-                                    setIsDspModalOpen(true);
-                                }}
+                                type="button"
+                                role="switch"
+                                aria-checked={followPlayingAyah}
+                                onClick={() => setFollowPlayingAyah(!followPlayingAyah)}
                                 className={`h-7 sm:h-8 px-2 rounded-lg border transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                                    dspConfig.enabled
-                                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-400 font-bold shadow-2xs'
-                                        : 'border-border-default text-text-secondary hover:text-amber-500 hover:bg-surface-subtle'
+                                    followPlayingAyah
+                                        ? 'bg-primary/12 border-primary/45 text-primary font-bold shadow-2xs'
+                                        : 'border-border-default bg-surface-subtle/60 text-text-muted hover:text-text-primary hover:bg-surface-subtle'
                                 }`}
-                                title="الهندسة الصوتية للتلاوة"
+                                title={
+                                    followPlayingAyah
+                                        ? 'تتبع الآيات مفعّل: انتقال وتمرير تلقائي مع القراءة — اضغط للفصل أثناء التصفح أو البحث'
+                                        : 'بدون تتبع: التلاوة مستمرة في الخلفية ويمكنك التصفح والبحث بحرية — اضغط لتفعيل التتبع'
+                                }
                             >
-                                <SparklesIcon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${dspConfig.enabled ? 'animate-pulse text-amber-500' : ''}`} />
-                                <span className="text-[11px] hidden md:inline font-semibold">
-                                    {dspConfig.enabled ? 'صدى ونقاء' : 'هندسة الصوت'}
+                                {followPlayingAyah ? (
+                                    <EyeIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                                ) : (
+                                    <EyeSlashIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                                )}
+                                <span className="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">
+                                    {followPlayingAyah ? 'تتبع الآيات' : 'بدون تتبع'}
                                 </span>
                             </button>
 
@@ -1076,11 +1069,6 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                     playlistLength={playlist.length}
                 />
             )}
-
-            <AudioDspModal
-                isOpen={isDspModalOpen}
-                onClose={() => setIsDspModalOpen(false)}
-            />
 
             <AudioFocusOverlay
                 isOpen={isFocusModeOpen}

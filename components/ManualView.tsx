@@ -4,7 +4,6 @@ import {
   BookmarkIcon,
   ChartBarIcon,
   CogIcon,
-  LightBulbIcon,
   SearchIcon,
   SparklesIcon,
   SpeakerWaveIcon,
@@ -34,10 +33,9 @@ const ManualView: React.FC = () => {
 
   const sections = [
     { id: 'unified-icons', label: 'دليل الأيقونات الموحدة' },
-    { id: 'reading-secrets', label: 'أسرار القراءة والتفاعل' },
-    { id: 'search-commands', label: 'حيل وأوامر البحث' },
+    { id: 'reading-secrets', label: 'القراءة والتفاعل' },
+    { id: 'search-commands', label: 'أوامر البحث' },
     { id: 'notebook-export', label: 'الدفتر والطباعة وWord' },
-    { id: 'structure-labs', label: 'مختبرات بنية المصحف' },
     { id: 'audio-khatmah-shortcuts', label: 'التلاوة والختمة والاختصارات' },
   ];
 
@@ -49,10 +47,10 @@ const ManualView: React.FC = () => {
           <BookOpenIcon className="w-8 h-8" />
         </div>
         <h1 className="text-2xl sm:text-4xl font-extrabold text-text-primary">
-          دليل استخدام البرنامج والمزايا الخفية
+          دليل استخدام البرنامج
         </h1>
         <p className="text-sm sm:text-base text-text-secondary max-w-2xl mx-auto leading-relaxed">
-          مرجع عملي مختصر يشرح كيف تستخدم أدوات «الباحث» كافةً، ويكشف لك الاختصارات والمزايا المتقدمة داخل الآيات ومحرك البحث والدفتر.
+          مرجع عملي مختصر يشرح كيفية استخدام أدوات «الباحث» داخل الآيات ومحرك البحث والدفتر.
         </p>
 
         {/* Quick Section Jump Bar */}
@@ -149,7 +147,7 @@ const ManualView: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <SparklesIcon className="w-6 h-6 text-primary shrink-0" />
             <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
-              2. أسرار القراءة والتفاعل المخفية داخل الآيات
+              2. القراءة والتفاعل داخل الآيات
             </h2>
           </div>
 
@@ -206,7 +204,7 @@ const ManualView: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <SearchIcon className="w-6 h-6 text-primary shrink-0" />
             <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
-              3. أسرار محرك البحث والأوامر السريعة
+              3. محرك البحث والأوامر السريعة
             </h2>
           </div>
 
@@ -322,60 +320,7 @@ const ManualView: React.FC = () => {
           </div>
         </section>
 
-        {/* 5. Quran Structure & Research Labs */}
-        <section
-          id="structure-labs"
-          className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-4 scroll-mt-20"
-        >
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2.5">
-              <LightBulbIcon className="w-6 h-6 text-primary shrink-0" />
-              <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
-                5. مختبرات بنية المصحف والتحليل الرقمي
-              </h2>
-            </div>
-            <a
-              href="#/structure"
-              onClick={(e) => navigateHash(e, '#/structure')}
-              className="text-xs font-bold text-primary hover:underline"
-            >
-              دخول فهرس البنية (أيقونة 💡) ←
-            </a>
-          </div>
-
-          <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-            في أسفل القائمة الجانبية توجد أيقونة المصباح (<LightBulbIcon className="w-4 h-4 inline text-primary mx-0.5" />) التي تفتح بوابة مختبرات التحليل القرآني داخل التطبيق:
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs sm:text-sm">
-            <a href="#/hijazi" onClick={(e) => navigateHash(e, '#/hijazi')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
-              <h3 className="font-bold text-text-primary">محاكي الخط الحجازي والمخطوطات</h3>
-              <p className="text-xs text-text-secondary">استعراض الآيات بالخط الحجازي المبكر والمجرد من النقط والتشكيل.</p>
-            </a>
-            <a href="#/letter-matrix" onClick={(e) => navigateHash(e, '#/letter-matrix')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
-              <h3 className="font-bold text-text-primary">المصفوفة الأبجدية الشاملة</h3>
-              <p className="text-xs text-text-secondary">تتبع حضور الحروف الـ 28 وتوزعها عبر سور وآيات المصحف.</p>
-            </a>
-            <a href="#/alm" onClick={(e) => navigateHash(e, '#/alm')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
-              <h3 className="font-bold text-text-primary">الفواتح المقطعة وأزواج السور</h3>
-              <p className="text-xs text-text-secondary">تقاطع الحروف النورانية ومعجمها ودراسة اقتران السور وتماثلها.</p>
-            </a>
-            <a href="#/word-geometry" onClick={(e) => navigateHash(e, '#/word-geometry')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
-              <h3 className="font-bold text-text-primary">مركز ثقل المفردة وهندسة السور</h3>
-              <p className="text-xs text-text-secondary">قياس التموضع الهندسي ومراكز الثقل الرقمي للكلمات والسور.</p>
-            </a>
-            <a href="#/cipher-lab" onClick={(e) => navigateHash(e, '#/cipher-lab')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
-              <h3 className="font-bold text-text-primary">مختبر التشفير النوراني وميزان الواو</h3>
-              <p className="text-xs text-text-secondary">فحص الشيفرات النورانية العكسية وميزان حرف الواو في الجذور الثلاثية.</p>
-            </a>
-            <a href="#/fingerprint" onClick={(e) => navigateHash(e, '#/fingerprint')} className="p-3.5 rounded-xl bg-surface-subtle border border-border-default hover:border-primary/40 transition-colors block space-y-1">
-              <h3 className="font-bold text-text-primary">البصمة الثنائية 01 وتحليل المفردة</h3>
-              <p className="text-xs text-text-secondary">تحويل حضور الحروف لبصمة 01 رقمية واستخراج بطاقات إحصاء المفردة.</p>
-            </a>
-          </div>
-        </section>
-
-        {/* 6. Audio, Group Khatmah & Power Shortcuts */}
+        {/* 5. Audio, Group Khatmah & Shortcuts */}
         <section
           id="audio-khatmah-shortcuts"
           className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-4 scroll-mt-20"
@@ -383,7 +328,7 @@ const ManualView: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <CogIcon className="w-6 h-6 text-primary shrink-0" />
             <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
-              6. التلاوة الصوتية، الختمات الجماعية، واختصارات خفية مهمة
+              5. التلاوة الصوتية، الختمات الجماعية، والاختصارات
             </h2>
           </div>
 
