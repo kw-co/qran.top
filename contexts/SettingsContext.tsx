@@ -64,6 +64,8 @@ interface SettingsContextType {
     setHighlightNooraniIncludeWaw: (enabled: boolean) => void;
     highlightNooraniIncludeTaaMarbuta: boolean;
     setHighlightNooraniIncludeTaaMarbuta: (enabled: boolean) => void;
+    enableJummal: boolean;
+    setEnableJummal: (enabled: boolean) => void;
     showJummal: boolean;
     setShowJummal: (show: boolean) => void;
     jummalMethod: JummalMethod;

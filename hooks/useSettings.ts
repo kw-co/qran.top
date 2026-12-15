@@ -30,6 +30,7 @@ const HIGHLIGHT_NOORANI_KEY = 'qran_app_highlight_noorani';
 const HIGHLIGHT_NOORANI_INCLUDE_WAW_KEY = 'qran_app_highlight_noorani_include_waw';
 const HIGHLIGHT_NOORANI_INCLUDE_TAA_MARBUTA_KEY = 'qran_app_highlight_noorani_include_taa_marbuta';
 const SHOW_JUMMAL_KEY = 'qran_app_show_jummal';
+const ENABLE_JUMMAL_KEY = 'qran_app_enable_jummal';
 const JUMMAL_METHOD_KEY = 'qran_app_jummal_method';
 const FOLLOW_PLAYING_AYAH_KEY = 'qran_app_follow_playing_ayah';
 
@@ -171,9 +172,25 @@ export const useSettings = () => {
     const [highlightNooraniIncludeTaaMarbuta, setHighlightNooraniIncludeTaaMarbuta] = useState<boolean>(
         () => safeGetItem(HIGHLIGHT_NOORANI_INCLUDE_TAA_MARBUTA_KEY, 'false') === 'true'
     );
+    const [enableJummal, setEnableJummalState] = useState<boolean>(() => {
+        try {
+            const explicit = localStorage.getItem(ENABLE_JUMMAL_KEY);
+            if (explicit === 'true') return true;
+            if (explicit === 'false') return false;
+            return localStorage.getItem(SHOW_JUMMAL_KEY) === 'true';
+        } catch {
+            return false;
+        }
+    });
     const [showJummal, setShowJummal] = useState<boolean>(
         () => safeGetItem(SHOW_JUMMAL_KEY, 'false') === 'true'
     );
+    const setEnableJummal = useCallback((enabled: boolean) => {
+        setEnableJummalState(enabled);
+        if (!enabled) {
+            setShowJummal(false);
+        }
+    }, []);
     const [jummalMethod, setJummalMethod] = useState<JummalMethod>(() => {
         const stored = safeGetItem(JUMMAL_METHOD_KEY, 'eastern');
         if (stored === 'western' || stored === 'zaytouna') return stored;
@@ -300,6 +317,7 @@ export const useSettings = () => {
     useEffect(() => { safeSetItem(HIGHLIGHT_NOORANI_KEY, String(highlightNoorani)); }, [highlightNoorani]);
     useEffect(() => { safeSetItem(HIGHLIGHT_NOORANI_INCLUDE_WAW_KEY, String(highlightNooraniIncludeWaw)); }, [highlightNooraniIncludeWaw]);
     useEffect(() => { safeSetItem(HIGHLIGHT_NOORANI_INCLUDE_TAA_MARBUTA_KEY, String(highlightNooraniIncludeTaaMarbuta)); }, [highlightNooraniIncludeTaaMarbuta]);
+    useEffect(() => { safeSetItem(ENABLE_JUMMAL_KEY, String(enableJummal)); }, [enableJummal]);
     useEffect(() => { safeSetItem(SHOW_JUMMAL_KEY, String(showJummal)); }, [showJummal]);
     useEffect(() => { safeSetItem(JUMMAL_METHOD_KEY, jummalMethod); }, [jummalMethod]);
     useEffect(() => { safeSetItem(MUSHAF_FRAME_STYLE_KEY, mushafFrameStyle); }, [mushafFrameStyle]);
@@ -360,6 +378,7 @@ export const useSettings = () => {
         highlightNoorani, setHighlightNoorani,
         highlightNooraniIncludeWaw, setHighlightNooraniIncludeWaw,
         highlightNooraniIncludeTaaMarbuta, setHighlightNooraniIncludeTaaMarbuta,
+        enableJummal, setEnableJummal,
         showJummal, setShowJummal,
         jummalMethod, setJummalMethod,
         followPlayingAyah, setFollowPlayingAyah

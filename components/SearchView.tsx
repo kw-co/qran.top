@@ -3,15 +3,7 @@ import type { Ayah, SurahData, SavedAyahItem, SavedSearchItem, JummalMethod, Num
 import type { JummalMatchedWordVariant } from '../hooks/useSearch';
 import { SearchIcon, ClearIcon, DocumentDuplicateIcon } from './icons';
 import { normalizeArabicText, formatSurahNameForDisplay, formatAyahForCopy, copyToClipboard, normalizeDigits } from '../utils/text';
-import {
-  stripForUthmaniJummal,
-  calculateWordJummal,
-  countUthmaniWordLetters,
-  resolveJummalDirection,
-  findZaytounaPivotTokenIndex,
-  ZAYTOUNA_PIVOT_SURAH,
-  ZAYTOUNA_PIVOT_AYAH
-} from '../utils/jummalEngine';
+import { useJummalEngine } from '../utils/jummalLoader';
 import { useSearchLogic } from '../hooks/useSearchLogic';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { ALL_AUDIO_EDITIONS } from '../data/audioEditions';
@@ -89,6 +81,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
   // Consume Settings from Context
   const { displayEdition, fontStyle, selectedAudioEdition, setSelectedAudioEdition, fontSize, copyTextFormat, copyCitationFormat, followPlayingAyah } = useSettingsContext();
+  const jummalEngine = useJummalEngine(Boolean(searchType === 'number' && (jummalMethod || numericMode === 'letter_count')));
 
   const itemRefs = useRef<React.RefObject<HTMLLIElement>[]>([]);
   
@@ -266,30 +259,30 @@ export const SearchView: React.FC<SearchViewProps> = ({
   const applyJummalAndInResultsFilter = useCallback((sourceList: Ayah[]) => {
     let list = sourceList;
 
-    if (searchType === 'number' && (jummalMethod || numericMode === 'letter_count') && jummalScope === 'word' && activeJummalCleanWords.length > 0) {
+    if (jummalEngine && searchType === 'number' && (jummalMethod || numericMode === 'letter_count') && jummalScope === 'word' && activeJummalCleanWords.length > 0) {
       const targetSet = new Set(activeJummalCleanWords);
       list = list.filter(ayah => {
         const uText = uthmaniAyahLookup.get(ayah.number) || ayah.text || '';
         const tokens = uText.replace(/<[^>]*>/g, '').replace(/([۞۩])/g, ' $1 ').split(/\s+/).filter(Boolean);
-        const isPivot = jummalMethod === 'zaytouna' && ayah.surah?.number === ZAYTOUNA_PIVOT_SURAH && ayah.numberInSurah === ZAYTOUNA_PIVOT_AYAH;
-        const pivotIdx = isPivot ? findZaytounaPivotTokenIndex(tokens) : -1;
+        const isPivot = jummalMethod === 'zaytouna' && ayah.surah?.number === jummalEngine.ZAYTOUNA_PIVOT_SURAH && ayah.numberInSurah === jummalEngine.ZAYTOUNA_PIVOT_AYAH;
+        const pivotIdx = isPivot ? jummalEngine.findZaytounaPivotTokenIndex(tokens) : -1;
         return tokens.some((tok, tIdx) => {
-          const cleanTok = stripForUthmaniJummal(tok);
+          const cleanTok = jummalEngine.stripForUthmaniJummal(tok);
           if (!cleanTok || !targetSet.has(cleanTok)) return false;
           if (numericMode === 'letter_count' && targetNumberVal) {
             const maxVal = searchRangeMax && searchRangeMax > targetNumberVal ? searchRangeMax : targetNumberVal;
-            const lCount = countUthmaniWordLetters(cleanTok);
+            const lCount = jummalEngine.countUthmaniWordLetters(cleanTok);
             return lCount >= targetNumberVal && lCount <= maxVal;
           }
           if (jummalMethod === 'zaytouna' && zaytounaWesternTarget && targetNumberVal) {
-            const dir = resolveJummalDirection('zaytouna', {
+            const dir = jummalEngine.resolveJummalDirection('zaytouna', {
               surahNumber: ayah.surah?.number,
               ayahNumberInSurah: ayah.numberInSurah,
               wordIndex: tIdx,
               zaytounaWordIndex: pivotIdx,
             });
             const expectedVal = dir === 'western' ? zaytounaWesternTarget : targetNumberVal;
-            return calculateWordJummal(cleanTok, dir).total === expectedVal;
+            return jummalEngine.calculateWordJummal(cleanTok, dir).total === expectedVal;
           }
           return true;
         });
@@ -313,7 +306,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
       return filterTokens.every(token => (uthmaniNorm.length > 0 && uthmaniNorm.includes(token)) || (simpleNorm.length > 0 && simpleNorm.includes(token)));
     });
-  }, [inResultsFilter, simpleCleanData, searchType, jummalMethod, numericMode, jummalScope, activeJummalCleanWords, uthmaniAyahLookup, targetNumberVal, searchRangeMax, zaytounaWesternTarget]);
+  }, [jummalEngine, inResultsFilter, simpleCleanData, searchType, jummalMethod, numericMode, jummalScope, activeJummalCleanWords, uthmaniAyahLookup, targetNumberVal, searchRangeMax, zaytounaWesternTarget]);
 
   // Filter current displayedResults by activeJummalCleanWords and inResultsFilter
   const filteredResults = useMemo(() => {

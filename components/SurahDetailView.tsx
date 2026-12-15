@@ -15,8 +15,10 @@ import { IslamicSectionDivider } from './IslamicDecorations';
 import { openQuranSymbolModal } from '../data/quranSymbolsData';
 import { CopyPageModal, PageAyahForCopy } from './CopyPageModal';
 import { SurahHeaderBanner } from './SurahHeaderBanner';
-import { calculateWordJummal, countUthmaniAyahStats } from '../utils/jummalEngine';
-import { UnifiedJuzBadge, UnifiedPageBadge, UnifiedAyahBadge, UnifiedSurahBadge } from './QuranUnifiedBadges';
+import { useJummalEngine } from '../utils/jummalLoader';
+import { useWakeLock } from '../hooks/useWakeLock';
+import { navigateWithViewTransition } from '../utils/navigation';
+import { UnifiedJuzBadge, UnifiedPageBadge, UnifiedAyahBadge } from './QuranUnifiedBadges';
 
 interface SurahDetailViewProps {
   surah: SurahData;
@@ -69,8 +71,13 @@ const SurahDetailView: React.FC<SurahDetailViewProps> = ({
   const [showResearchModal, setShowResearchModal] = useState<{ surahNum: number, ayahNum: number } | null>(null);
   const selectedAyahKeys = useMemo(() => selectedAyahs.map(a => `${a.surahNum}:${a.ayahNum}`), [selectedAyahs]);
 
+  // Consume Settings from Context
+  const { displayEdition, fontSize, fontStyle, setFontStyle, setSelectedEdition, copyTextFormat, copyCitationFormat, copyMultiFormat, showBottomNavBar, mushafFrameStyle, setMushafType, hideMushafFrames, ayahHighlightDuration, enableJummal, showJummal, setShowJummal, jummalMethod, setJummalMethod, followPlayingAyah } = useSettingsContext();
+  useWakeLock(true);
+  const jummalEngine = useJummalEngine(Boolean((enableJummal && showJummal) || (isSelectionMode && selectedAyahs.length > 0)));
+
   const { totalSelectedWords, totalSelectedLetters } = useMemo(() => {
-    if (selectedAyahs.length === 0) return { totalSelectedWords: 0, totalSelectedLetters: 0 };
+    if (selectedAyahs.length === 0 || !jummalEngine) return { totalSelectedWords: 0, totalSelectedLetters: 0 };
     return selectedAyahs.reduce(
       (acc, item) => {
         let textForCount = '';
@@ -97,14 +104,14 @@ const SurahDetailView: React.FC<SurahDetailViewProps> = ({
             textForCount = tokens.slice(4).join(' ');
           }
         }
-        const stats = countUthmaniAyahStats(textForCount);
+        const stats = jummalEngine.countUthmaniAyahStats(textForCount);
         acc.totalSelectedWords += stats.wordCount;
         acc.totalSelectedLetters += stats.letterCount;
         return acc;
       },
       { totalSelectedWords: 0, totalSelectedLetters: 0 }
     );
-  }, [selectedAyahs, uthmaniData, surah, pageSurahs]);
+  }, [selectedAyahs, uthmaniData, surah, pageSurahs, jummalEngine]);
 
   const handleAyahSelection = (e: React.MouseEvent, surahNum: number, ayahNum: number, text: string, surahName: string) => {
       e.preventDefault();
@@ -209,8 +216,6 @@ ${fullText}`;
   const prevPageNumber = useRef<number | undefined>(undefined);
   const prevHighlightAyahNumber = useRef<number | null>(null);
 
-  // Consume Settings from Context
-  const { displayEdition, fontSize, fontStyle, setFontStyle, setSelectedEdition, copyTextFormat, copyCitationFormat, copyMultiFormat, showBottomNavBar, mushafFrameStyle, setMushafType, hideMushafFrames, ayahHighlightDuration, showJummal, setShowJummal, jummalMethod, setJummalMethod, followPlayingAyah } = useSettingsContext();
   const researchData = useResearchData();
 
   // Manage temporary or permanent ayah highlight based on settings
@@ -440,9 +445,9 @@ ${fullText}`;
     };
   }, []);
   
-  // Navigation functions using global Routing (Hash)
+  // Navigation functions using global Routing (Hash) with smooth View Transitions
   const navigateToPage = (pageNum: number) => {
-      window.location.hash = `#/page/${pageNum}`;
+      navigateWithViewTransition(`#/page/${pageNum}`);
   };
   
   // Prepare content to render
@@ -884,7 +889,7 @@ ${fullText}`;
         </div>
 
         {/* Quick Jummal Toggle & Eastern/Western Switcher (Uthmani Script Only) */}
-        {isUthmaniActive && (
+        {enableJummal && isUthmaniActive && (
           <div className="inline-flex items-center bg-surface-subtle p-1 rounded-xl border border-border-default/80 shadow-xs gap-1 mr-1.5">
             <button
               type="button"
@@ -987,39 +992,21 @@ ${fullText}`;
              <div>
                 <div className="mushaf-page frame-none minimal-margins shadow-none border-none relative p-0 sm:p-2">
                     {/* Unified Single-Line Top Bar - Lightweight, Native App Font */}
-                    <header className="mushaf-header flex items-center justify-between gap-1 px-1.5 sm:px-2 py-1 mb-1 border-b border-border-subtle/50 select-none">
-                        {/* Right: أيقونة الجزء الموحدة وبداخلها رقم الجزء */}
-                        <div className="flex items-center gap-1 text-xs text-text-muted flex-shrink-0">
+                    <header className="mushaf-header flex items-center justify-between gap-2 px-1.5 sm:px-2 py-1 mb-1 border-b border-border-subtle/50 select-none">
+                        {/* Right Corner: أيقونة الجزء الموحدة وبجانبها اسم السورة بدون كلمة سورة */}
+                        <div className="flex items-center gap-2 min-w-0">
                             {pageInfo?.juzNumber && (
                                 <UnifiedJuzBadge
                                     juzNumber={pageInfo.juzNumber}
                                     onClick={() => openQuranSymbolModal({ type: 'juz', juzNumber: pageInfo.juzNumber })}
                                 />
                             )}
-                        </div>
-
-                        {/* Center: اسم السورة من دون تشكيل مع توضيح ترتيبها وعدد آياتها */}
-                        <div className="flex items-center justify-center px-1 min-w-0">
-                            <a 
+                            <a
                                 href={`#/surah/${activeHeaderSurah.number}`}
-                                className="inline-flex items-center justify-center flex-wrap gap-1.5 sm:gap-2.5 text-sm sm:text-lg font-bold text-primary-text-strong hover:text-primary transition-colors whitespace-nowrap"
-                                title={`سورة ${activeHeaderSurah.cleanTitle} • ترتيبها: ${activeHeaderSurah.number} • آياتها: ${activeHeaderSurah.numberOfAyahs}`}
+                                className="text-sm sm:text-base font-bold text-primary-text-strong hover:text-primary transition-colors truncate"
+                                title={`سورة ${activeHeaderSurah.cleanTitle}`}
                             >
-                                <span>سورة {activeHeaderSurah.cleanTitle}</span>
-                                <span
-                                    className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-text-secondary"
-                                    title={`ترتيب السورة في المصحف: ${activeHeaderSurah.number}`}
-                                >
-                                    <span className="text-text-muted">ترتيبها</span>
-                                    <UnifiedSurahBadge surahNumber={activeHeaderSurah.number} asSpan size="sm" />
-                                </span>
-                                <span
-                                    className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-text-secondary"
-                                    title={`عدد آيات السورة: ${activeHeaderSurah.numberOfAyahs} آية`}
-                                >
-                                    <UnifiedAyahBadge ayahNumber={activeHeaderSurah.numberOfAyahs} asSpan size="sm" />
-                                    <span className="text-text-muted">آياتها</span>
-                                </span>
+                                {activeHeaderSurah.cleanTitle}
                             </a>
                         </div>
 
@@ -1112,10 +1099,10 @@ ${fullText}`;
 
                                     {/* Bismillah - Compact (with Jummal when active) */}
                                     {showBismillah && (
-                                        showJummal ? (
+                                        enableJummal && showJummal && jummalEngine ? (
                                             <div className="flex flex-wrap items-end justify-center gap-2 sm:gap-3 my-2 py-1.5 px-2 rounded-xl bg-surface-subtle/50 border border-border-default/50 select-none" dir="rtl">
                                                 {['بِسۡمِ', 'ٱللَّهِ', 'ٱلرَّحۡمَٰنِ', 'ٱلرَّحِيمِ'].map((bWord, bIdx) => {
-                                                    const bVal = calculateWordJummal(bWord, jummalMethod).total;
+                                                    const bVal = jummalEngine.calculateWordJummal(bWord, jummalMethod).total;
                                                     return (
                                                         <span key={bIdx} className="inline-flex flex-col items-center">
                                                             <span className="font-bismillah text-xl sm:text-2xl text-primary-text-strong leading-normal">
@@ -1130,7 +1117,7 @@ ${fullText}`;
                                                 <span className="inline-flex flex-col items-center mr-1">
                                                     <span className="text-[10px] text-text-muted font-bold">مجموع البسملة</span>
                                                     <span className="text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
-                                                        {['بِسۡمِ', 'ٱللَّهِ', 'ٱلرَّحۡمَٰنِ', 'ٱلرَّحِيمِ'].reduce((acc, w) => acc + calculateWordJummal(w, jummalMethod).total, 0)}
+                                                        {['بِسۡمِ', 'ٱللَّهِ', 'ٱلرَّحۡمَٰنِ', 'ٱلرَّحِيمِ'].reduce((acc, w) => acc + jummalEngine.calculateWordJummal(w, jummalMethod).total, 0)}
                                                     </span>
                                                 </span>
                                             </div>

@@ -352,7 +352,7 @@ const HistoryView: React.FC<HistoryViewProps> = ({
                                 return (
                                     <div 
                                         key={`history-stop-${index}-${stop.timestamp}`}
-                                        className="group relative bg-surface border border-border-default/80 hover:border-primary/50 rounded-xl p-2.5 sm:p-3 transition-all duration-200 shadow-xs hover:shadow-sm"
+                                        className="cv-auto-item group relative bg-surface border border-border-default/80 hover:border-primary/50 rounded-xl p-2.5 sm:p-3 transition-all duration-200 shadow-xs hover:shadow-sm"
                                     >
                                         {/* Top Meta & Action Row */}
                                         <div className="flex items-center justify-between gap-2">

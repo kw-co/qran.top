@@ -18,8 +18,10 @@ import { lazyRetry } from './utils/lazyRetry';
 
 import { RefreshIcon, WifiOffIcon, ArrowRightIcon, HomeIcon, CheckIcon } from './components/icons';
 import Header from './components/Header';
-import { OpenQuranSymbolModalOptions, findSajdahByAyah } from './data/quranSymbolsData';
+import type { OpenQuranSymbolModalOptions } from './utils/symbolModal';
 import { parseNumericSearchIntent, normalizeDigits, cleanAyahSearchQuery } from './utils/text';
+import { useWakeLock } from './hooks/useWakeLock';
+import { navigateWithViewTransition } from './utils/navigation';
 
 const AudioPlayerBar = lazyRetry(() => import('./components/AudioPlayerBar'));
 const Toolbox = lazyRetry(() => import('./components/Toolbox'));
@@ -44,11 +46,11 @@ const App: React.FC = () => {
     const { 
         simpleSearchableAyahs, 
         tryParseAyahReference, 
-        performSearch, 
-        performSearchByAyahNumber,
-        performSearchByJummal,
-        performSearchByUthmaniStat
-    } = useSearch(allQuranData);
+        performSearchAsync, 
+        performSearchByAyahNumberAsync,
+        performSearchByJummalAsync,
+        performSearchByUthmaniStatAsync
+    } = useSearch(allQuranData, settings.enableJummal, true);
 
     const {
         playbackInfo, currentlyPlayingAyahGlobalNumber, selectedAudioEditionDetails,
@@ -58,6 +60,8 @@ const App: React.FC = () => {
         repeatPlaylistTarget, setRepeatPlaylistTarget, currentPlaylistCycle,
         delaySeconds, setDelaySeconds, playbackSpeed, setPlaybackSpeed
     } = useAudioPlayer(currentPath, allQuranData, selectedAudioEdition, setSelectedAudioEdition, fetchCustomEditionData);
+
+    useWakeLock(Boolean(playbackInfo?.isPlaying));
 
     const {
         collections, handleSaveItem,
@@ -138,14 +142,21 @@ const App: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        const handleOpenSymbolModal = (e: Event) => {
+        let isMounted = true;
+        const handleOpenSymbolModal = async (e: Event) => {
             const customEvent = e as CustomEvent<OpenQuranSymbolModalOptions>;
             const detail = customEvent.detail || {};
             let sajdahNum = detail.sajdahNumber;
             if (!sajdahNum && detail.surahNumber && detail.ayahNumberInSurah) {
-                const sInfo = findSajdahByAyah(detail.surahNumber, detail.ayahNumberInSurah);
-                if (sInfo) sajdahNum = sInfo.sajdahNumber;
+                try {
+                    const { findSajdahByAyah } = await import('./data/quranSymbolsData');
+                    const sInfo = findSajdahByAyah(detail.surahNumber, detail.ayahNumberInSurah);
+                    if (sInfo) sajdahNum = sInfo.sajdahNumber;
+                } catch {
+                    // ignore
+                }
             }
+            if (!isMounted) return;
             setSymbolModalState({
                 isOpen: true,
                 initialType: detail.type || 'sajdah',
@@ -156,7 +167,10 @@ const App: React.FC = () => {
             });
         };
         window.addEventListener('open-quran-symbol-modal', handleOpenSymbolModal);
-        return () => window.removeEventListener('open-quran-symbol-modal', handleOpenSymbolModal);
+        return () => {
+            isMounted = false;
+            window.removeEventListener('open-quran-symbol-modal', handleOpenSymbolModal);
+        };
     }, []);
     
     // --- UI Effects ---
@@ -365,10 +379,7 @@ const App: React.FC = () => {
                         onClose={() => setIsSidePanelOpen(false)}
                         currentPath={currentPath}
                         onNavigate={(path) => {
-                            const currentHash = window.location.hash || '#/';
-                            if (currentHash !== path) {
-                                window.location.hash = path;
-                            }
+                            navigateWithViewTransition(path);
                             setIsSidePanelOpen(false);
                         }}
                     />
@@ -411,10 +422,10 @@ const App: React.FC = () => {
                             handleStartPlayback={handleStartPlayback as (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number, options?: any) => void}
                             hizbQuarterStartMap={hizbQuarterStartMap}
                             setIsSearching={setIsSearching}
-                            performSearchByAyahNumber={performSearchByAyahNumber}
-                            performSearchByJummal={performSearchByJummal}
-                            performSearchByUthmaniStat={performSearchByUthmaniStat}
-                            performSearch={performSearch}
+                            performSearchByAyahNumberAsync={performSearchByAyahNumberAsync}
+                            performSearchByJummalAsync={performSearchByJummalAsync}
+                            performSearchByUthmaniStatAsync={performSearchByUthmaniStatAsync}
+                            performSearchAsync={performSearchAsync}
                             setIsSidePanelOpen={setIsSidePanelOpen}
                         />
                     </main>

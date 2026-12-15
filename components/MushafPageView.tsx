@@ -9,7 +9,7 @@ import { openQuranSymbolModal } from '../data/quranSymbolsData';
 import { CopyPageModal, PageAyahForCopy } from './CopyPageModal';
 import { CopyIcon } from './icons';
 import { normalizeArabicText, formatSurahNameForDisplay } from '../utils/text';
-import { UnifiedJuzBadge, UnifiedPageBadge, UnifiedAyahBadge, UnifiedSurahBadge } from './QuranUnifiedBadges';
+import { UnifiedJuzBadge, UnifiedPageBadge } from './QuranUnifiedBadges';
 import { SurahHeaderBanner } from './SurahHeaderBanner';
 
 interface MushafPageViewProps {
@@ -346,19 +346,15 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
   const firstVerse = verses[0];
   let surahName = '';
   let surahId = 1;
-  let surahAyahsCount = 0;
   let juzNumber = 1;
   if (firstVerse) {
     surahId = parseInt(firstVerse.verse_key.split(':')[0], 10) || 1;
     const surahInfo = QURAN_INDEX.find(s => s.number === surahId);
     if (surahInfo) {
       surahName = formatSurahNameForDisplay(surahInfo.name);
-      surahAyahsCount = surahInfo.numberOfAyahs;
     }
     if (firstVerse.juz_number) juzNumber = firstVerse.juz_number;
   }
-
-  const isOddPage = pageNumber % 2 !== 0;
 
   const isFirstLineChapterHeader = () => {
       const line1 = linesMap[1];
@@ -379,28 +375,16 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
     />
   );
 
-  const renderSurahNameWithNumber = () =>
+  const renderSurahNameCorner = () =>
     showSurahName && surahName ? (
-      <span
-        className="inline-flex items-center flex-wrap gap-1.5 sm:gap-2.5 font-bold text-text-primary"
-        title={`سورة ${surahName} • ترتيبها: ${surahId} • آياتها: ${surahAyahsCount}`}
+      <a
+        href={`#/surah/${surahId}`}
+        className="font-bold text-primary-text-strong hover:text-primary transition-colors truncate"
+        title={`سورة ${surahName}`}
       >
-        <span>سورة {surahName}</span>
-        <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-text-secondary">
-          <span className="text-text-muted">ترتيبها</span>
-          <UnifiedSurahBadge surahNumber={surahId} asSpan size="sm" />
-        </span>
-        <span
-          className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-text-secondary"
-          title={`عدد آيات السورة: ${surahAyahsCount} آية`}
-        >
-          <UnifiedAyahBadge ayahNumber={surahAyahsCount} asSpan size="sm" />
-          <span className="text-text-muted">آياتها</span>
-        </span>
-      </span>
-    ) : (
-      <span />
-    );
+        {surahName}
+      </a>
+    ) : null;
 
   const renderInlineChapterHeader = (sNum: number, keyVal: string | number) => {
     const info = QURAN_INDEX.find(s => s.number === sNum);
@@ -421,18 +405,9 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
       dir="rtl"
     >
       {/* Header */}
-      <header className="mushaf-header flex items-center justify-between px-1.5 sm:px-2 font-bold text-text-secondary text-xs sm:text-sm pb-1 mb-1">
-        {isOddPage ? (
-            <>
-                {renderSurahNameWithNumber()}
-                {renderJuzBadgeButton()}
-            </>
-        ) : (
-            <>
-                {renderJuzBadgeButton()}
-                {renderSurahNameWithNumber()}
-            </>
-        )}
+      <header className="mushaf-header flex items-center justify-start gap-2 px-1.5 sm:px-2 font-bold text-text-secondary text-xs sm:text-sm pb-1 mb-1">
+        {renderJuzBadgeButton()}
+        {renderSurahNameCorner()}
       </header>
 
       {/* Main 15 Lines */}

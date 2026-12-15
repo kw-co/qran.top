@@ -2,7 +2,8 @@ import React, { useState, useRef, useMemo } from 'react';
 import type { SurahData } from '../types';
 import { MicrophoneIcon, SearchIcon } from './icons';
 import { extractNumericSearchInput } from '../utils/text';
-import { calculateQueryUthmaniJummal } from '../utils/jummalEngine';
+import { useSettingsContext } from '../contexts/SettingsContext';
+import { useJummalEngine } from '../utils/jummalLoader';
 
 interface SearchFormProps {
     onSearch: (query: string) => void;
@@ -39,6 +40,9 @@ const SearchForm: React.FC<SearchFormProps> = ({
     const [dropdownScope, setDropdownScope] = useState<'word' | 'ayah'>('word');
     const dropdownRef = useRef<HTMLDivElement>(null);
 
+    const { enableJummal } = useSettingsContext();
+    const jummalEngine = useJummalEngine(enableJummal);
+
     const detectedNumericInput = useMemo(() => extractNumericSearchInput(query), [query]);
     const detectedNumber = detectedNumericInput ? detectedNumericInput.number : null;
     const detectedRangeEnd = detectedNumericInput?.rangeEnd;
@@ -48,9 +52,9 @@ const SearchForm: React.FC<SearchFormProps> = ({
         : '';
 
     const textJummalHint = useMemo(() => {
-        if (detectedNumber !== null) return null;
-        return calculateQueryUthmaniJummal(query, uthmaniData, simpleCleanData);
-    }, [detectedNumber, query, uthmaniData, simpleCleanData]);
+        if (!enableJummal || !jummalEngine || detectedNumber !== null) return null;
+        return jummalEngine.calculateQueryUthmaniJummal(query, uthmaniData, simpleCleanData);
+    }, [enableJummal, jummalEngine, detectedNumber, query, uthmaniData, simpleCleanData]);
 
     React.useEffect(() => {
         try {
@@ -78,7 +82,10 @@ const SearchForm: React.FC<SearchFormProps> = ({
 
     const handleInputChange = (val: string) => {
         setQuery(val);
-        if (extractNumericSearchInput(val) !== null || calculateQueryUthmaniJummal(val, uthmaniData, simpleCleanData) !== null) {
+        const hasJummalMatch = enableJummal && jummalEngine
+            ? jummalEngine.calculateQueryUthmaniJummal(val, uthmaniData, simpleCleanData) !== null
+            : false;
+        if (extractNumericSearchInput(val) !== null || hasJummalMatch) {
             setShowDropdown(true);
         }
         window.dispatchEvent(new CustomEvent('quran-live-search', { detail: { query: val } }));
@@ -472,7 +479,7 @@ const SearchForm: React.FC<SearchFormProps> = ({
                                     </button>
 
                                     {/* Jummal row (single numbers only; 3 clean buttons on 1 row adapting to dropdownScope) */}
-                                    {!isRangeInput && (
+                                    {enableJummal && !isRangeInput && (
                                         <div className="px-2.5 py-1.5 rounded-lg bg-surface-subtle/60 flex items-center justify-between gap-2 flex-wrap">
                                             <span className="flex items-center gap-2 text-xs font-semibold text-text-secondary">
                                                 <span>🔢</span>

@@ -7,7 +7,8 @@ import {
 import { QURAN_INDEX } from '../../quranIndex';
 import { FULL_29_MUQATTAAT_LIST } from './SearchResultsHeader';
 import type { JummalMethod, NumericSearchMode, SurahData } from '../../types';
-import { calculateQueryUthmaniJummal } from '../../utils/jummalEngine';
+import { useSettingsContext } from '../../contexts/SettingsContext';
+import { useJummalEngine } from '../../utils/jummalLoader';
 import { UnifiedAyahIcon } from '../QuranUnifiedBadges';
 
 interface MuqattaatStatItem {
@@ -123,13 +124,15 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
       return false;
     }
   });
+  const { enableJummal } = useSettingsContext();
+  const jummalEngine = useJummalEngine(enableJummal && searchType === 'text');
   const [hoveredSurah, setHoveredSurah] = useState<MuqattaatStatItem | null>(null);
 
   const wordJummalHint = useMemo(() => {
-    if (searchType !== 'text') return null;
+    if (!enableJummal || !jummalEngine || searchType !== 'text') return null;
     const effectiveText = !isRootSearch && correctedQuery ? correctedQuery : query;
-    return calculateQueryUthmaniJummal(effectiveText, uthmaniData, simpleCleanData);
-  }, [searchType, isRootSearch, correctedQuery, query, uthmaniData, simpleCleanData]);
+    return jummalEngine.calculateQueryUthmaniJummal(effectiveText, uthmaniData, simpleCleanData);
+  }, [enableJummal, jummalEngine, searchType, isRootSearch, correctedQuery, query, uthmaniData, simpleCleanData]);
 
   const [isWordJummalOpen, setIsWordJummalOpen] = useState(false);
   const [jummalPopoverScope, setJummalPopoverScope] = useState<'word' | 'ayah'>('word');
@@ -310,23 +313,25 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
                 <UnifiedAyahIcon className="w-3.5 h-3.5" />
                 <span>رقم الآية</span>
               </button>
-              <button
-                type="button"
-                onClick={() => onChangeNumberMode(jummalMethod ? (`jummal_${jummalMethod}` as NumericSearchMode) : 'jummal_eastern')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  jummalMethod
-                    ? (jummalMethod === 'zaytouna'
-                        ? 'bg-teal-600 text-white shadow-2xs'
-                        : jummalMethod === 'western'
-                        ? 'bg-amber-600 text-white shadow-2xs'
-                        : 'bg-emerald-600 text-white shadow-2xs')
-                    : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
-                }`}
-                title="البحث في الكلمات والآيات بحساب الجُمَّل العثماني (شرقي / غربي / زيتونة)"
-              >
-                <span>{jummalMethod === 'zaytouna' ? '🫒' : '🔢'}</span>
-                <span>الجُمَّل</span>
-              </button>
+              {(enableJummal || Boolean(jummalMethod)) && (
+                <button
+                  type="button"
+                  onClick={() => onChangeNumberMode(jummalMethod ? (`jummal_${jummalMethod}` as NumericSearchMode) : 'jummal_eastern')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    jummalMethod
+                      ? (jummalMethod === 'zaytouna'
+                          ? 'bg-teal-600 text-white shadow-2xs'
+                          : jummalMethod === 'western'
+                          ? 'bg-amber-600 text-white shadow-2xs'
+                          : 'bg-emerald-600 text-white shadow-2xs')
+                      : 'bg-surface-subtle text-text-secondary border border-border-default hover:text-text-primary hover:bg-surface-hover'
+                  }`}
+                  title="البحث في الكلمات والآيات بحساب الجُمَّل العثماني (شرقي / غربي / زيتونة)"
+                >
+                  <span>{jummalMethod === 'zaytouna' ? '🫒' : '🔢'}</span>
+                  <span>الجُمَّل</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onChangeNumberMode('word_count')}

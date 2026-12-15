@@ -1,11 +1,9 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import type { Collections, SavedItem, SurahData } from '../types';
 import { UnifiedSavedItemCard } from './saved/UnifiedSavedItemCard';
-import { TadabburPrintPage } from './saved/TadabburPrintPage';
 import { generateAndDownloadWordDoc } from './saved/exportToWord';
 import { QURAN_INDEX } from '../quranIndex';
 import {
-  PrinterIcon,
   SearchIcon,
   TrashIcon,
   CopyIcon,
@@ -23,7 +21,6 @@ interface SavedViewProps {
   collectionId?: string | null;
   items?: SavedItem[];
   allQuranData?: { [key: string]: SurahData[] } | null;
-  initialViewMode?: 'notebook' | 'print';
   onDeleteCollection?: (collectionId: string) => void;
   onDeleteSavedItem?: (collectionId: string, itemId: string) => void;
   onUpdateNotes?: (collectionId: string, itemId: string, notes: string) => void;
@@ -39,10 +36,8 @@ type SortOption = 'custom' | 'quran' | 'newest' | 'oldest';
 
 const SavedView: React.FC<SavedViewProps> = ({
   collections,
-  collectionId,
   items: propsItems,
   allQuranData,
-  initialViewMode,
   onDeleteSavedItem,
   onUpdateNotes,
   onUpdateItem,
@@ -52,16 +47,6 @@ const SavedView: React.FC<SavedViewProps> = ({
   onReorderItems,
   onMoveItem,
 }) => {
-  // View mode: standard notebook list vs full dedicated print page
-  const [viewMode, setViewMode] = useState<'notebook' | 'print'>(
-    initialViewMode === 'print' || collectionId === 'print' ? 'print' : 'notebook'
-  );
-
-  useEffect(() => {
-    if (initialViewMode === 'print' || collectionId === 'print') {
-      setViewMode('print');
-    }
-  }, [initialViewMode, collectionId]);
   // Unified items list extracted from props or collections
   const rawItems: SavedItem[] = useMemo(() => {
     if (Array.isArray(propsItems)) return propsItems;
@@ -249,23 +234,6 @@ const SavedView: React.FC<SavedViewProps> = ({
     );
   };
 
-  // If in dedicated print page mode, render TadabburPrintPage directly as a standard full page
-  if (viewMode === 'print') {
-    return (
-      <TadabburPrintPage
-        items={filteredItems.length > 0 ? filteredItems : rawItems}
-        allQuranData={allQuranData}
-        onUpdateItem={handleUpdateItem}
-        onBack={() => {
-          setViewMode('notebook');
-          if (window.location.hash.includes('saved/print')) {
-            window.location.hash = '#/saved';
-          }
-        }}
-      />
-    );
-  }
-
   return (
     <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-8 animate-fade-in">
       
@@ -290,21 +258,6 @@ const SavedView: React.FC<SavedViewProps> = ({
 
           {/* Header Action Buttons */}
           <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
-            {/* Print Studio Page Button */}
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode('print');
-                window.location.hash = '#/saved/print';
-              }}
-              disabled={rawItems.length === 0}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white font-bold text-xs sm:text-sm hover:bg-primary-hover shadow-md active:scale-95 transition-all cursor-pointer disabled:opacity-40"
-              title="الانتقال لصفحة إعداد الطباعة والتصدير"
-            >
-              <PrinterIcon className="w-4 h-4" />
-              <span>طباعة وتصدير</span>
-            </button>
-
             {/* Save as Word (.doc) Button */}
             <button
               type="button"

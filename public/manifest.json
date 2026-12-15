@@ -36,6 +36,36 @@
   "display": "standalone",
   "orientation": "any",
   "categories": ["books", "education"],
+  "shortcuts": [
+    {
+      "name": "المصحف الشريف",
+      "short_name": "المصحف",
+      "description": "فتح فهرس السور والصفحات",
+      "url": "./#/",
+      "icons": [{ "src": "./icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "البحث في القرآن",
+      "short_name": "البحث",
+      "description": "البحث في آيات وكلمات المصحف",
+      "url": "./#/search",
+      "icons": [{ "src": "./icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "الدفتر والمحفوظات",
+      "short_name": "الدفتر",
+      "description": "عرض الآيات والفوائد المحفوظة",
+      "url": "./#/saved",
+      "icons": [{ "src": "./icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "سجل التصفح",
+      "short_name": "السجل",
+      "description": "استئناف القراءة من آخر المواضع",
+      "url": "./#/history",
+      "icons": [{ "src": "./icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "prefer_related_applications": false,
   "theme_color": "#166534",
   "background_color": "#FAF7F2"

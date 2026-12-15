@@ -1,7 +1,15 @@
 import type { Ayah, SurahData } from '../types';
 import { normalizeArabicText } from './text';
-import { stripForUthmaniJummal } from './jummalEngine';
 import { FULL_29_MUQATTAAT_LIST } from '../components/search/SearchResultsHeader';
+
+const stripForUthmaniJummal = (rawWord: string): string => {
+  if (!rawWord) return '';
+  return String(rawWord)
+    .replace(/<[^>]*>/g, '')
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u200A\u2060\u200B\u0640]/g, '')
+    .replace(/[۝۞۩*٭★☆✪✦✧𖣔܍֍«»﴿﴾\(\)\[\]"'0-9٠-٩۰-۹]/g, '')
+    .trim();
+};
 
 export interface MuqattaatSurahStat {
   surah: number;

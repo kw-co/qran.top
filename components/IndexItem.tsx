@@ -1,7 +1,7 @@
 import React from 'react';
 import { formatSurahNameForDisplay } from '../utils/text';
 import { useSettingsContext } from '../contexts/SettingsContext';
-import { openQuranSymbolModal } from '../data/quranSymbolsData';
+import { openQuranSymbolModal } from '../utils/symbolModal';
 import { UnifiedJuzBadge, UnifiedHizbBadge, UnifiedJuzIcon, UnifiedHizbIcon } from './QuranUnifiedBadges';
 
 interface IndexItemProps {

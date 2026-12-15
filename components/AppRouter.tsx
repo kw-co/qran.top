@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Ayah, SurahData, Collections, SavedItem, JummalMethod, NumericSearchMode } from '../types';
-import type { JummalSearchResponse, UthmaniStatSearchResponse } from '../hooks/useSearch';
+import type { JummalSearchResponse, UthmaniStatSearchResponse, TextSearchResponse } from '../hooks/useSearch';
 
 import HomeView from './HomeView';
 import { lazyRetry } from '../utils/lazyRetry';
@@ -62,12 +62,20 @@ interface AppRouterProps {
     handleStartPlayback: (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number) => void;
     hizbQuarterStartMap: Map<number, number>;
     setIsSearching: (isSearching: boolean) => void;
-    performSearchByAyahNumber: (num: number, hawameemOnly?: boolean, includeDigitSum?: boolean) => Ayah[];
-    performSearchByJummal: (targetNumber: number | string, method?: JummalMethod, hawameemOnly?: boolean, westernTargetNumber?: number | string) => JummalSearchResponse;
-    performSearchByUthmaniStat: (stat: 'words' | 'letters', targetMin: number | string, targetMax?: number | string, hawameemOnly?: boolean) => UthmaniStatSearchResponse;
-    performSearch: (query: string, isRootSearch?: boolean, overrideTargetSurah?: number, targetMuqattaat?: string, hawameemOnly?: boolean) => { results: Ayah[], finalSearchEdition: string, correctedQuery?: string, targetSurahNumber?: number, parsedQuery?: string };
+    performSearchByAyahNumberAsync: (num: number, hawameemOnly?: boolean, includeDigitSum?: boolean) => Promise<Ayah[]>;
+    performSearchByJummalAsync: (targetNumber: number | string, method?: JummalMethod, hawameemOnly?: boolean, westernTargetNumber?: number | string) => Promise<JummalSearchResponse>;
+    performSearchByUthmaniStatAsync: (stat: 'words' | 'letters', targetMin: number | string, targetMax?: number | string, hawameemOnly?: boolean) => Promise<UthmaniStatSearchResponse>;
+    performSearchAsync: (query: string, isRootSearch?: boolean, overrideTargetSurah?: number, targetMuqattaat?: string, hawameemOnly?: boolean) => Promise<TextSearchResponse>;
     setIsSidePanelOpen?: (open: boolean) => void;
 }
+
+const EMPTY_TEXT_SEARCH_RESULT: TextSearchResponse = {
+    results: [],
+    finalSearchEdition: 'quran-simple-clean',
+    correctedQuery: undefined,
+    targetSurahNumber: undefined,
+    parsedQuery: undefined,
+};
 
 const AppRouter: React.FC<AppRouterProps> = (props) => {
     const {
@@ -78,7 +86,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         handleExportNotebook,
         handleImportNotebook, handleSearch, handleSaveItem,
         handleSearchByAyahNumber, currentlyPlayingAyahGlobalNumber, playbackInfo, handleStartPlayback,
-        hizbQuarterStartMap, setIsSearching, performSearchByAyahNumber, performSearchByJummal, performSearchByUthmaniStat, performSearch,
+        hizbQuarterStartMap, setIsSearching, performSearchByAyahNumberAsync, performSearchByJummalAsync, performSearchByUthmaniStatAsync, performSearchAsync,
         setIsSidePanelOpen
     } = props;
 
@@ -197,15 +205,37 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
     const parsedZw = jummalMethod === 'zaytouna' && zwParamRaw ? parseInt(normalizeDigits(zwParamRaw), 10) : NaN;
     const zaytounaWesternVal = !isNaN(parsedZw) && parsedZw > 0 && parsedZw !== searchNumberVal ? parsedZw : undefined;
 
-    const jummalSearchResult = React.useMemo(() => {
-        if (!isSearchNumber || !searchNumberVal || !jummalMethod) return null;
-        return performSearchByJummal(searchNumberVal, jummalMethod, false, zaytounaWesternVal);
-    }, [performSearchByJummal, isSearchNumber, searchNumberVal, jummalMethod, zaytounaWesternVal]);
+    const [jummalSearchResult, setJummalSearchResult] = React.useState<JummalSearchResponse | null>(null);
+    React.useEffect(() => {
+        if (!isSearchNumber || !searchNumberVal || !jummalMethod) {
+            setJummalSearchResult(null);
+            return;
+        }
+        let cancelled = false;
+        performSearchByJummalAsync(searchNumberVal, jummalMethod, false, zaytounaWesternVal).then((res) => {
+            if (!cancelled) {
+                setJummalSearchResult(res);
+                setIsSearching(false);
+            }
+        });
+        return () => { cancelled = true; };
+    }, [performSearchByJummalAsync, isSearchNumber, searchNumberVal, jummalMethod, zaytounaWesternVal, setIsSearching]);
 
-    const statSearchResult = React.useMemo(() => {
-        if (!isSearchNumber || !searchNumberVal || !uthmaniStatType) return null;
-        return performSearchByUthmaniStat(uthmaniStatType, searchNumberVal, searchRangeMax, false);
-    }, [performSearchByUthmaniStat, isSearchNumber, searchNumberVal, uthmaniStatType, searchRangeMax]);
+    const [statSearchResult, setStatSearchResult] = React.useState<UthmaniStatSearchResponse | null>(null);
+    React.useEffect(() => {
+        if (!isSearchNumber || !searchNumberVal || !uthmaniStatType) {
+            setStatSearchResult(null);
+            return;
+        }
+        let cancelled = false;
+        performSearchByUthmaniStatAsync(uthmaniStatType, searchNumberVal, searchRangeMax, false).then((res) => {
+            if (!cancelled) {
+                setStatSearchResult(res);
+                setIsSearching(false);
+            }
+        });
+        return () => { cancelled = true; };
+    }, [performSearchByUthmaniStatAsync, isSearchNumber, searchNumberVal, uthmaniStatType, searchRangeMax, setIsSearching]);
 
     const effectiveJummalScope: 'word' | 'ayah' = React.useMemo(() => {
         if (uthmaniStatType === 'words') return 'ayah';
@@ -237,25 +267,54 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         ? 'digit_sum'
         : 'ayah_number';
 
+    const [plainNumberResults, setPlainNumberResults] = React.useState<Ayah[]>([]);
+    React.useEffect(() => {
+        if (!isSearchNumber || !searchNumberVal || uthmaniStatType || jummalMethod) {
+            setPlainNumberResults([]);
+            return;
+        }
+        let cancelled = false;
+        performSearchByAyahNumberAsync(searchNumberVal, false, isDigitSumRoute).then((res) => {
+            if (!cancelled) {
+                setPlainNumberResults(res);
+                setIsSearching(false);
+            }
+        });
+        return () => { cancelled = true; };
+    }, [performSearchByAyahNumberAsync, isSearchNumber, searchNumberVal, isDigitSumRoute, uthmaniStatType, jummalMethod, setIsSearching]);
+
     const searchNumberResults = React.useMemo(() => {
         if (!isSearchNumber || !searchNumberVal) return [] as Ayah[];
-        if (uthmaniStatType && statSearchResult) {
+        if (uthmaniStatType) {
+            if (!statSearchResult) return [] as Ayah[];
             return effectiveJummalScope === 'ayah' || uthmaniStatType === 'words'
                 ? statSearchResult.ayahResults
                 : statSearchResult.wordResults;
         }
-        if (jummalMethod && jummalSearchResult) {
+        if (jummalMethod) {
+            if (!jummalSearchResult) return [] as Ayah[];
             return effectiveJummalScope === 'ayah'
                 ? jummalSearchResult.ayahResults
                 : jummalSearchResult.wordResults;
         }
-        return performSearchByAyahNumber(searchNumberVal, false, isDigitSumRoute);
-    }, [performSearchByAyahNumber, isSearchNumber, searchNumberVal, isDigitSumRoute, jummalMethod, jummalSearchResult, uthmaniStatType, statSearchResult, effectiveJummalScope]);
+        return plainNumberResults;
+    }, [isSearchNumber, searchNumberVal, uthmaniStatType, statSearchResult, jummalMethod, jummalSearchResult, effectiveJummalScope, plainNumberResults]);
 
-    const searchTextResult = React.useMemo(() => {
-        if (!isSearchPage || isSearchNumber) return { results: [] as Ayah[], finalSearchEdition: '', correctedQuery: undefined, targetSurahNumber: undefined as number | undefined, parsedQuery: undefined as string | undefined };
-        return performSearch(searchQueryVal, isRootSearchVal, targetSurahNumberVal);
-    }, [performSearch, isSearchPage, isSearchNumber, searchQueryVal, isRootSearchVal, targetSurahNumberVal]);
+    const [searchTextResult, setSearchTextResult] = React.useState<TextSearchResponse>(EMPTY_TEXT_SEARCH_RESULT);
+    React.useEffect(() => {
+        if (!isSearchPage || isSearchNumber) {
+            setSearchTextResult(EMPTY_TEXT_SEARCH_RESULT);
+            return;
+        }
+        let cancelled = false;
+        performSearchAsync(searchQueryVal, isRootSearchVal, targetSurahNumberVal).then((res) => {
+            if (!cancelled) {
+                setSearchTextResult(res);
+                setIsSearching(false);
+            }
+        });
+        return () => { cancelled = true; };
+    }, [performSearchAsync, isSearchPage, isSearchNumber, searchQueryVal, isRootSearchVal, targetSurahNumberVal, setIsSearching]);
 
     // Hawameem ("حم") search route handling
     const isHmPage = pathParts[0] === 'hm' || pathParts[0] === 'hawameem';
@@ -271,15 +330,37 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         ? parseInt(normalizeDigits(queryParams.get('ts') || queryParams.get('surah')!), 10) 
         : undefined;
 
-    const hmNumberResults = React.useMemo(() => {
-        if (!isHmNumber) return [] as Ayah[];
-        return performSearchByAyahNumber(hmNumberVal, true, isDigitSumRoute);
-    }, [performSearchByAyahNumber, isHmNumber, hmNumberVal, isDigitSumRoute]);
+    const [hmNumberResults, setHmNumberResults] = React.useState<Ayah[]>([]);
+    React.useEffect(() => {
+        if (!isHmNumber || !hmNumberVal) {
+            setHmNumberResults([]);
+            return;
+        }
+        let cancelled = false;
+        performSearchByAyahNumberAsync(hmNumberVal, true, isDigitSumRoute).then((res) => {
+            if (!cancelled) {
+                setHmNumberResults(res);
+                setIsSearching(false);
+            }
+        });
+        return () => { cancelled = true; };
+    }, [performSearchByAyahNumberAsync, isHmNumber, hmNumberVal, isDigitSumRoute, setIsSearching]);
 
-    const hmTextResult = React.useMemo(() => {
-        if (!isHmPage || isHmNumber) return { results: [] as Ayah[], finalSearchEdition: '', correctedQuery: undefined, targetSurahNumber: undefined as number | undefined, parsedQuery: undefined as string | undefined };
-        return performSearch(hmQueryVal, isHmRootSearchVal, targetHmSurahNumberVal, undefined, true);
-    }, [performSearch, isHmPage, isHmNumber, hmQueryVal, isHmRootSearchVal, targetHmSurahNumberVal]);
+    const [hmTextResult, setHmTextResult] = React.useState<TextSearchResponse>(EMPTY_TEXT_SEARCH_RESULT);
+    React.useEffect(() => {
+        if (!isHmPage || isHmNumber) {
+            setHmTextResult(EMPTY_TEXT_SEARCH_RESULT);
+            return;
+        }
+        let cancelled = false;
+        performSearchAsync(hmQueryVal, isHmRootSearchVal, targetHmSurahNumberVal, undefined, true).then((res) => {
+            if (!cancelled) {
+                setHmTextResult(res);
+                setIsSearching(false);
+            }
+        });
+        return () => { cancelled = true; };
+    }, [performSearchAsync, isHmPage, isHmNumber, hmQueryVal, isHmRootSearchVal, targetHmSurahNumberVal, setIsSearching]);
 
     // Dynamic Title Management
     React.useEffect(() => {
@@ -333,7 +414,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         } else if (route === 'khatmah' || route === 'khatmiyah') {
             title = '🤝 الختمة الجماعية';
         } else if (route === 'saved') {
-            title = pathParts[1] === 'print' ? '🖨️ طباعة الدفتر' : '📝 الدفتر';
+            title = '📝 الدفتر';
         } else if (route === 'analysis') {
             const query = pathParts[1] ? decodeURIComponent(pathParts[1]) : '';
             title = query.trim() ? `📊 ${query}` : '📊 تحليل';

@@ -11,14 +11,22 @@ import {
 } from './icons';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { normalizeArabicText, formatSurahNameForDisplay, normalizeDigits } from '../utils/text';
-import { ALL_604_PAGES_METADATA } from '../data/madinahPagesData';
-import { 
-  ALL_15_SAJDAHS, 
-  SAJDAH_DUAA, 
-  JUZ_NAMES, 
-  JUZ_PAGE_RANGES, 
-  SajdahInfo 
-} from '../data/quranSymbolsData';
+import type { PageMetadata } from '../data/madinahPagesData';
+import type { SajdahInfo } from '../data/quranSymbolsData';
+
+interface HomeTabBundleData {
+  allPages: PageMetadata[];
+  allSajdahs: SajdahInfo[];
+  sajdahDuaa: {
+    primary: string;
+    primarySource: string;
+    secondary: string;
+    secondarySource: string;
+    ruling: string;
+  };
+  juzNames: Record<number, { title: string; commonName: string; summary: string }>;
+  juzPageRanges: Record<number, { madinahStart: number; madinahEnd: number; surahs: string[] }>;
+}
 import {
   UnifiedPageBadge,
   UnifiedJuzBadge,
@@ -102,6 +110,27 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
   const [copiedDuaaSecondary, setCopiedDuaaSecondary] = useState(false);
 
   const { setFontStyle, setSelectedEdition } = useSettingsContext();
+  const [tabBundleData, setTabBundleData] = useState<HomeTabBundleData | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'pages' && activeTab !== 'juz' && activeTab !== 'symbols') return;
+    if (tabBundleData) return;
+    let isMounted = true;
+    Promise.all([
+      import('../data/madinahPagesData'),
+      import('../data/quranSymbolsData'),
+    ]).then(([pagesMod, symbolsMod]) => {
+      if (!isMounted) return;
+      setTabBundleData({
+        allPages: pagesMod.ALL_604_PAGES_METADATA,
+        allSajdahs: symbolsMod.ALL_15_SAJDAHS,
+        sajdahDuaa: symbolsMod.SAJDAH_DUAA,
+        juzNames: symbolsMod.JUZ_NAMES,
+        juzPageRanges: symbolsMod.JUZ_PAGE_RANGES,
+      });
+    }).catch(() => {});
+    return () => { isMounted = false; };
+  }, [activeTab, tabBundleData]);
 
   // Listen to live typing from search bar
   useEffect(() => {
@@ -186,7 +215,8 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
 
   // Filtered pages for Pages tab
   const filteredPages = useMemo(() => {
-    let result = ALL_604_PAGES_METADATA;
+    if (!tabBundleData) return [];
+    let result = tabBundleData.allPages;
 
     if (pageQuickFilter === 'sajdah') {
       result = result.filter(p => !!p.sajdah);
@@ -206,7 +236,7 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
     }
 
     return result;
-  }, [pageQuickFilter, pageSearchQuery]);
+  }, [tabBundleData, pageQuickFilter, pageSearchQuery]);
 
   const TabButton: React.FC<{ tab: ActiveTab; label: string; icon?: React.ReactNode; badge?: string | number }> = ({ 
     tab, label, icon, badge 
@@ -457,9 +487,9 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
 
           <div className="grid gap-3 sm:gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
             {juzList.map(juz => {
-              const nameInfo = JUZ_NAMES[juz.number] || { title: `الجزء ${juz.number}`, commonName: `الجزء ${juz.number}`, summary: '' };
-              const pageRange = JUZ_PAGE_RANGES[juz.number] || { madinahStart: 1, madinahEnd: 21, surahs: [] };
-              const sajdahsInJuz = ALL_15_SAJDAHS.filter(s => s.juz === juz.number);
+              const nameInfo = tabBundleData?.juzNames[juz.number] || { title: `الجزء ${juz.number}`, commonName: `الجزء ${juz.number}`, summary: '' };
+              const pageRange = tabBundleData?.juzPageRanges[juz.number] || { madinahStart: 1, madinahEnd: 21, surahs: [] };
+              const sajdahsInJuz = tabBundleData ? tabBundleData.allSajdahs.filter(s => s.juz === juz.number) : [];
 
               return (
                 <div
@@ -662,7 +692,7 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                     <span className="text-xs font-bold text-primary">الدعاء المأثور الأول (الأشهر)</span>
                     <button
                       type="button"
-                      onClick={() => handleCopyDuaa(SAJDAH_DUAA.primary, true)}
+                      onClick={() => tabBundleData && handleCopyDuaa(tabBundleData.sajdahDuaa.primary, true)}
                       className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-primary transition-colors cursor-pointer"
                     >
                       {copiedDuaaPrimary ? <CheckIcon className="w-3.5 h-3.5 text-emerald-500" /> : <CopyIcon className="w-3.5 h-3.5" />}
@@ -670,11 +700,11 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                     </button>
                   </div>
                   <p className="text-sm font-uthmani text-text-primary leading-relaxed">
-                    «{SAJDAH_DUAA.primary}»
+                    «{tabBundleData?.sajdahDuaa.primary || ''}»
                   </p>
                 </div>
                 <span className="text-[11px] text-text-muted block pt-1 border-t border-border-subtle">
-                  {SAJDAH_DUAA.primarySource}
+                  {tabBundleData?.sajdahDuaa.primarySource || ''}
                 </span>
               </div>
 
@@ -685,7 +715,7 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                     <span className="text-xs font-bold text-primary">الدعاء المأثور الثاني (دعاء داود عليه السلام)</span>
                     <button
                       type="button"
-                      onClick={() => handleCopyDuaa(SAJDAH_DUAA.secondary, false)}
+                      onClick={() => tabBundleData && handleCopyDuaa(tabBundleData.sajdahDuaa.secondary, false)}
                       className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-primary transition-colors cursor-pointer"
                     >
                       {copiedDuaaSecondary ? <CheckIcon className="w-3.5 h-3.5 text-emerald-500" /> : <CopyIcon className="w-3.5 h-3.5" />}
@@ -693,11 +723,11 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                     </button>
                   </div>
                   <p className="text-sm font-uthmani text-text-primary leading-relaxed">
-                    «{SAJDAH_DUAA.secondary}»
+                    «{tabBundleData?.sajdahDuaa.secondary || ''}»
                   </p>
                 </div>
                 <span className="text-[11px] text-text-muted block pt-1 border-t border-border-subtle">
-                  {SAJDAH_DUAA.secondarySource}
+                  {tabBundleData?.sajdahDuaa.secondarySource || ''}
                 </span>
               </div>
             </div>
@@ -705,7 +735,7 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
             {/* Ruling */}
             <p className="text-xs text-text-secondary leading-relaxed bg-surface/70 p-3 rounded-xl border border-border-subtle">
               <strong className="text-text-primary font-bold">الحكم الفقهي: </strong>
-              {SAJDAH_DUAA.ruling}
+              {tabBundleData?.sajdahDuaa.ruling || ''}
             </p>
           </section>
 
@@ -726,7 +756,7 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
             </div>
 
             <div className="grid gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-              {ALL_15_SAJDAHS.map((sajdah: SajdahInfo) => (
+              {(tabBundleData?.allSajdahs || []).map((sajdah: SajdahInfo) => (
                 <div 
                   key={`sajdah-card-${sajdah.sajdahNumber}`}
                   className="bg-surface rounded-2xl border border-border-default hover:border-amber-500/40 p-4 transition-all duration-200 shadow-xs hover:shadow-md flex flex-col justify-between space-y-3"

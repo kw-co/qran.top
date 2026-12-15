@@ -3,7 +3,7 @@ import { useSettingsContext } from '../../contexts/SettingsContext';
 import type { FontSize, WordClickBehavior } from '../../types';
 import { CheckIcon, DownloadIcon } from '../icons';
 import { renderWordWithNoorani } from '../../utils/nooraniHighlight';
-import { calculateWordJummal } from '../../utils/jummalEngine';
+import { useJummalEngine } from '../../utils/jummalLoader';
 
 const FONT_SIZES: { id: FontSize; label: string; px: string }[] = [
     { id: 'xs', label: 'صغير جداً', px: '16px' },
@@ -77,10 +77,12 @@ const ReadingSettings: React.FC = () => {
         removeMushafFonts,
         setMushafType,
         ayahHighlightDuration, setAyahHighlightDuration,
+        enableJummal, setEnableJummal,
         showJummal, setShowJummal,
         jummalMethod, setJummalMethod
     } = useSettingsContext();
 
+    const jummalEngine = useJummalEngine(enableJummal && showJummal);
     const isUthmaniSelected = fontStyle === 'uthmani';
     const isMadinahSelected = fontStyle === 'mushaf';
 
@@ -230,10 +232,10 @@ const ReadingSettings: React.FC = () => {
                                 ﴿ <span className="text-amber-600 dark:text-amber-400 font-bold">حـٓمٓ</span> ۝ تَنزِيلُ ٱلۡكِتَٰبِ ﴾
                             </p>
                         )}
-                        {showJummal && (
+                        {enableJummal && showJummal && jummalEngine && (
                             <div className="mt-3 pt-3 border-t border-border-subtle flex flex-wrap items-end justify-center gap-3" dir="rtl">
                                 {['بِسْمِ', 'ٱللَّهِ', 'ٱلرَّحْمَٰنِ', 'ٱلرَّحِيمِ'].map((w, idx) => {
-                                    const wJummal = calculateWordJummal(w, jummalMethod);
+                                    const wJummal = jummalEngine.calculateWordJummal(w, jummalMethod);
                                     return (
                                         <span key={idx} className="inline-flex flex-col items-center">
                                             <span className="font-quran-uthmani text-lg text-text-primary">{w}</span>
@@ -301,46 +303,57 @@ const ReadingSettings: React.FC = () => {
                     )}
                 </div>
 
-                {/* Jummal + Method */}
+                {/* Jummal Master Toggle + Sub-options */}
                 <div className="space-y-2">
                     <SwitchRow
-                        id="switch-show-jummal"
-                        title="عرض قيم حساب الجُمَّل تحت الكلمات"
-                        subtitle="يُظهر القيمة العددية لكل كلمة ومجموع الآية تلقائياً في الخط العثماني"
-                        checked={showJummal}
-                        onChange={() => {
-                            const next = !showJummal;
-                            setShowJummal(next);
-                            if (next && fontStyle !== 'uthmani') {
-                                setFontStyle('uthmani');
-                                setSelectedEdition('quran-uthmani-quran-academy');
-                            }
-                        }}
+                        id="switch-enable-jummal"
+                        title="تفعيل نظام الجُمَّل والحسابات الرقمية"
+                        subtitle="إظهار أدوات حساب الجُمَّل (الشرقي والغربي وزيتونة) في البحث وصفحات السور — إيقافه يجعل التطبيق أخف وأسرع"
+                        checked={enableJummal}
+                        onChange={() => setEnableJummal(!enableJummal)}
                     />
-                    {showJummal && (
-                        <div className="mr-4 pr-3 border-r-2 border-emerald-500/40 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            {[
-                                { id: 'eastern' as const, title: 'الجُمَّل الشرقي', sub: 'الترتيب المشرقي القياسي' },
-                                { id: 'western' as const, title: 'الجُمَّل الغربي', sub: 'الترتيب المغربي والأندلسي' },
-                                { id: 'zaytouna' as const, title: 'منهج زيتونة', sub: 'شرقي ثم غربي من آية النور' },
-                            ].map((opt) => (
-                                <button
-                                    key={opt.id}
-                                    type="button"
-                                    onClick={() => setJummalMethod(opt.id)}
-                                    className={`p-3 rounded-xl border text-right transition-all flex items-center justify-between cursor-pointer ${
-                                        jummalMethod === opt.id
-                                            ? 'bg-emerald-500/10 border-emerald-500/50 text-text-primary'
-                                            : 'bg-surface border-border-default hover:bg-surface-hover/50'
-                                    }`}
-                                >
-                                    <div>
-                                        <div className="font-bold text-xs text-text-primary">{opt.title}</div>
-                                        <div className="text-[11px] text-text-muted mt-0.5">{opt.sub}</div>
-                                    </div>
-                                    {jummalMethod === opt.id && <CheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />}
-                                </button>
-                            ))}
+                    {enableJummal && (
+                        <div className="mr-4 pr-3 border-r-2 border-emerald-500/40 space-y-2">
+                            <SwitchRow
+                                id="switch-show-jummal"
+                                title="عرض قيم حساب الجُمَّل تحت الكلمات"
+                                subtitle="يُظهر القيمة العددية لكل كلمة ومجموع الآية تلقائياً في الخط العثماني"
+                                checked={showJummal}
+                                onChange={() => {
+                                    const next = !showJummal;
+                                    setShowJummal(next);
+                                    if (next && fontStyle !== 'uthmani') {
+                                        setFontStyle('uthmani');
+                                        setSelectedEdition('quran-uthmani-quran-academy');
+                                    }
+                                }}
+                            />
+                            {showJummal && (
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    {[
+                                        { id: 'eastern' as const, title: 'الجُمَّل الشرقي', sub: 'الترتيب المشرقي القياسي' },
+                                        { id: 'western' as const, title: 'الجُمَّل الغربي', sub: 'الترتيب المغربي والأندلسي' },
+                                        { id: 'zaytouna' as const, title: 'منهج زيتونة', sub: 'شرقي ثم غربي من آية النور' },
+                                    ].map((opt) => (
+                                        <button
+                                            key={opt.id}
+                                            type="button"
+                                            onClick={() => setJummalMethod(opt.id)}
+                                            className={`p-3 rounded-xl border text-right transition-all flex items-center justify-between cursor-pointer ${
+                                                jummalMethod === opt.id
+                                                    ? 'bg-emerald-500/10 border-emerald-500/50 text-text-primary'
+                                                    : 'bg-surface border-border-default hover:bg-surface-hover/50'
+                                            }`}
+                                        >
+                                            <div>
+                                                <div className="font-bold text-xs text-text-primary">{opt.title}</div>
+                                                <div className="text-[11px] text-text-muted mt-0.5">{opt.sub}</div>
+                                            </div>
+                                            {jummalMethod === opt.id && <CheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>

@@ -11,15 +11,10 @@ import { renderWordWithNoorani } from '../utils/nooraniHighlight';
 import * as textUtils from '../utils/text';
 import { findSajdahByAyah, getHizbQuarterLabel, openQuranSymbolModal } from '../data/quranSymbolsData';
 import QuranSymbolPopover from './QuranSymbolPopover';
-import {
-    calculateWordJummal,
-    calculateAyahJummal,
-    findZaytounaPivotTokenIndex,
-    resolveJummalDirection,
-    ZAYTOUNA_PIVOT_SURAH,
-    ZAYTOUNA_PIVOT_AYAH,
-} from '../utils/jummalEngine';
-import JummalBreakdownPopover, { JummalBreakdownTarget } from './JummalBreakdownPopover';
+import { lazyRetry } from '../utils/lazyRetry';
+import { useJummalEngine } from '../utils/jummalLoader';
+import type { JummalBreakdownTarget } from './JummalBreakdownPopover';
+const JummalBreakdownPopover = lazyRetry(() => import('./JummalBreakdownPopover'));
 import { UnifiedHizbBadge, UnifiedAyahBadge } from './QuranUnifiedBadges';
 
 interface AyahRendererProps {
@@ -100,6 +95,7 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
         highlightNoorani,
         highlightNooraniIncludeWaw,
         highlightNooraniIncludeTaaMarbuta,
+        enableJummal,
         showJummal,
         jummalMethod,
         setJummalMethod
@@ -110,6 +106,7 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
     const [playingWordKey, setPlayingWordKey] = useState<string | null>(null);
     const [liveSearchQuery, setLiveSearchQuery] = useState<string>('');
     const [activeJummalTarget, setActiveJummalTarget] = useState<JummalBreakdownTarget | null>(null);
+    const jummalEngine = useJummalEngine(Boolean((enableJummal && showJummal && fontStyle !== 'mushaf') || activeJummalTarget));
 
     useEffect(() => {
         if (!activeJummalTarget) return;
@@ -280,13 +277,16 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                 const sajdahInfo = findSajdahByAyah(surah.number, ayah.numberInSurah);
                 const isHizbQuarterStart = ayah.hizbQuarter && hizbQuarterStartMap?.get(ayah.hizbQuarter) === ayah.number;
                 const hizbQuarterInfo = isHizbQuarterStart ? getHizbQuarterLabel(ayah.hizbQuarter) : null;
-                const isJummalActive = showJummal && fontStyle !== 'mushaf';
-                const isZaytounaPivotAyah =
+                const isJummalActive = Boolean(enableJummal && showJummal && fontStyle !== 'mushaf' && jummalEngine);
+                const isZaytounaPivotAyah = Boolean(
+                    isJummalActive &&
+                    jummalEngine &&
                     jummalMethod === 'zaytouna' &&
-                    surah.number === ZAYTOUNA_PIVOT_SURAH &&
-                    ayah.numberInSurah === ZAYTOUNA_PIVOT_AYAH;
-                const ayahJummalTotal = isJummalActive
-                    ? calculateAyahJummal(cleanedTextToDisplay, jummalMethod, {
+                    surah.number === jummalEngine.ZAYTOUNA_PIVOT_SURAH &&
+                    ayah.numberInSurah === jummalEngine.ZAYTOUNA_PIVOT_AYAH
+                );
+                const ayahJummalTotal = isJummalActive && jummalEngine
+                    ? jummalEngine.calculateAyahJummal(cleanedTextToDisplay, jummalMethod, {
                           surahNumber: surah.number,
                           ayahNumberInSurah: ayah.numberInSurah,
                       }).total
@@ -301,13 +301,13 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                           )
                         : null;
                 const tajweedZaytounaPivotIdx =
-                    isJummalActive && isZaytounaPivotAyah && tajweedWords
-                        ? findZaytounaPivotTokenIndex(tajweedWords)
+                    isJummalActive && jummalEngine && isZaytounaPivotAyah && tajweedWords
+                        ? jummalEngine.findZaytounaPivotTokenIndex(tajweedWords)
                         : -1;
                 const plainWords = cleanedTextToDisplay ? cleanedTextToDisplay.split(' ') : [];
                 const plainZaytounaPivotIdx =
-                    isJummalActive && isZaytounaPivotAyah
-                        ? findZaytounaPivotTokenIndex(plainWords)
+                    isJummalActive && jummalEngine && isZaytounaPivotAyah
+                        ? jummalEngine.findZaytounaPivotTokenIndex(plainWords)
                         : -1;
 
                 return (
@@ -403,11 +403,11 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                             wordIndex: wIdx,
                                             zaytounaWordIndex: tajweedZaytounaPivotIdx,
                                         };
-                                        const wordJummalValue = isJummalActive
-                                            ? calculateWordJummal(plainWord, jummalMethod, wordPosCtx).total
+                                        const wordJummalValue = isJummalActive && jummalEngine
+                                            ? jummalEngine.calculateWordJummal(plainWord, jummalMethod, wordPosCtx).total
                                             : 0;
-                                        const wordEffectiveDir = isJummalActive
-                                            ? resolveJummalDirection(jummalMethod, wordPosCtx)
+                                        const wordEffectiveDir = isJummalActive && jummalEngine
+                                            ? jummalEngine.resolveJummalDirection(jummalMethod, wordPosCtx)
                                             : 'eastern';
                                         const wordMethodHint =
                                             jummalMethod === 'zaytouna'
@@ -551,11 +551,11 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                         wordIndex,
                                         zaytounaWordIndex: plainZaytounaPivotIdx,
                                     };
-                                    const wordJummalValue = isJummalActive
-                                        ? calculateWordJummal(word, jummalMethod, wordPosCtx).total
+                                    const wordJummalValue = isJummalActive && jummalEngine
+                                        ? jummalEngine.calculateWordJummal(word, jummalMethod, wordPosCtx).total
                                         : 0;
-                                    const wordEffectiveDir = isJummalActive
-                                        ? resolveJummalDirection(jummalMethod, wordPosCtx)
+                                    const wordEffectiveDir = isJummalActive && jummalEngine
+                                        ? jummalEngine.resolveJummalDirection(jummalMethod, wordPosCtx)
                                         : 'eastern';
                                     const wordMethodHint =
                                         jummalMethod === 'zaytouna'
@@ -666,7 +666,7 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                             ? 'bg-teal-500/15 hover:bg-teal-500/30 text-teal-800 dark:text-teal-300 border-teal-500/35'
                                             : 'bg-amber-500/15 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 border-amber-500/35'
                                     }`}
-                                    title={`المجموع الكامل للآية ${ayah.numberInSurah} (${jummalMethod === 'zaytouna' ? (isZaytounaPivotAyah ? 'زيتونة: شرقي/غربي' : `زيتونة: ${resolveJummalDirection('zaytouna', { surahNumber: surah.number, ayahNumberInSurah: ayah.numberInSurah }) === 'eastern' ? 'شرقي' : 'غربي'}`) : jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}): ${ayahJummalTotal} — اضغط للتفاصيل والنسخ`}
+                                    title={`المجموع الكامل للآية ${ayah.numberInSurah} (${jummalMethod === 'zaytouna' && jummalEngine ? (isZaytounaPivotAyah ? 'زيتونة: شرقي/غربي' : `زيتونة: ${jummalEngine.resolveJummalDirection('zaytouna', { surahNumber: surah.number, ayahNumberInSurah: ayah.numberInSurah }) === 'eastern' ? 'شرقي' : 'غربي'}`) : jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}): ${ayahJummalTotal} — اضغط للتفاصيل والنسخ`}
                                 >
                                     {ayahJummalTotal}
                                 </button>
@@ -678,12 +678,14 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
 
             {/* Jummal Breakdown Popover (Scenario 3 Interactive Tap) */}
             {activeJummalTarget && (
-                <JummalBreakdownPopover
-                    target={activeJummalTarget}
-                    jummalMethod={jummalMethod}
-                    onChangeMethod={setJummalMethod}
-                    onClose={() => setActiveJummalTarget(null)}
-                />
+                <React.Suspense fallback={null}>
+                    <JummalBreakdownPopover
+                        target={activeJummalTarget}
+                        jummalMethod={jummalMethod}
+                        onChangeMethod={setJummalMethod}
+                        onClose={() => setActiveJummalTarget(null)}
+                    />
+                </React.Suspense>
             )}
 
             {/* Word Action Popover */}

@@ -117,7 +117,7 @@ export const UnifiedSavedItemCard: React.FC<UnifiedSavedItemCardProps> = ({
   };
 
   return (
-    <div className="bg-surface rounded-2xl border border-border-default hover:border-primary/40 shadow-sm hover:shadow-md transition-all duration-200 p-4 sm:p-6 flex flex-col gap-4 group">
+    <div className="cv-auto-item bg-surface rounded-2xl border border-border-default hover:border-primary/40 shadow-sm hover:shadow-md transition-all duration-200 p-4 sm:p-6 flex flex-col gap-4 group">
       
       {/* Top Controls Bar */}
       <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-3">
@@ -262,7 +262,7 @@ export const UnifiedSavedItemCard: React.FC<UnifiedSavedItemCardProps> = ({
               onChange={(e) => setNoteText(e.target.value)}
               onKeyDown={handleKeyDownNotes}
               placeholder="اكتب فوائدك، تأملاتك، أو ملاحظاتك حول هذه الآية الكريمة..."
-              className="w-full p-3.5 border border-primary/30 rounded-xl bg-surface-subtle text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all font-sans leading-relaxed"
+              className="field-auto-size w-full p-3.5 border border-primary/30 rounded-xl bg-surface-subtle text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all font-sans leading-relaxed"
               rows={3}
               autoFocus
             />
