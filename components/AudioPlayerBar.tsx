@@ -854,7 +854,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
     return (
         <>
-            <div className="fixed bottom-0 left-0 right-0 bg-surface/95 dark:bg-neutral-900/95 backdrop-blur-md z-40 border-t border-border-default shadow-[0_-4px_20px_rgba(0,0,0,0.12)] animate-fade-in" dir="rtl">
+            <div className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur-md z-40 border-t border-border-default shadow-[0_-4px_20px_rgba(0,0,0,0.14)] animate-fade-in" dir="rtl">
                 <audio 
                     ref={audioRef} 
                     preload="auto" 
@@ -900,14 +900,14 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                         onTouchStart={() => setIsSeeking(true)}
                         onTouchEnd={() => setIsSeeking(false)}
                         onChange={handleSeekChange}
-                        className="block w-full h-1 bg-neutral-200 dark:bg-neutral-700 accent-primary cursor-pointer transition-all hover:h-1.5"
+                        className="block w-full h-1 bg-surface-active accent-primary cursor-pointer transition-all hover:h-1.5"
                         aria-label="التحكم بموضع الصوت"
                     />
                 </div>
 
                 <div className="max-w-4xl mx-auto px-2 py-1 sm:px-4 sm:py-1.5 flex flex-col gap-1">
                     {audioErrorNotice && (
-                        <div className="text-[11px] text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-md text-center font-medium">
+                        <div className="text-[11px] text-accent-text bg-accent/12 px-2 py-0.5 rounded-md text-center font-medium">
                             {audioErrorNotice}
                         </div>
                     )}
@@ -934,7 +934,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
                             <button
                                 onClick={() => setIsRecitersModalOpen(true)}
-                                className="hidden sm:inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary font-bold text-[11px] sm:text-xs transition-colors cursor-pointer min-w-0 border border-primary/20 shrink"
+                                className="hidden sm:inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary-text font-bold text-[11px] sm:text-xs transition-colors cursor-pointer min-w-0 border border-primary/25 shrink"
                                 title="تغيير القارئ (قائمة الأئمة)"
                             >
                                 <SpeakerWaveIcon className="w-3.5 h-3.5 shrink-0" />
@@ -946,7 +946,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                             {/* Live Offline / Online / Download Percentage Indicator (Compact icon on mobile to prevent overlapping) */}
                             {downloadProgress?.status === 'downloading' ? (
                                 <span
-                                    className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-[10px] sm:text-[11px] font-bold shrink-0"
+                                    className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-secondary/14 text-secondary-text border border-secondary/30 text-[10px] sm:text-[11px] font-bold shrink-0"
                                     title={`جاري حفظ التلاوة محلياً (${downloadProgress.percent}%)`}
                                 >
                                     <SpinnerIcon className="w-3 h-3 shrink-0" />
@@ -954,7 +954,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                 </span>
                             ) : sourceMode === 'offline' ? (
                                 <span
-                                    className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] sm:text-[11px] font-bold shrink-0"
+                                    className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-primary/14 text-primary-text border border-primary/25 text-[10px] sm:text-[11px] font-bold shrink-0"
                                     title="التلاوة محفوظة على جهازك وتعمل بدون إنترنت"
                                 >
                                     <CheckIcon className="w-3 h-3 shrink-0" />
@@ -965,7 +965,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                 <button
                                     type="button"
                                     onClick={handleManualCacheCurrent}
-                                    className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                                    className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-accent/12 hover:bg-accent/22 text-accent-text border border-accent/25 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer shrink-0"
                                     title="استماع مباشر عبر الإنترنت — اضغط لحفظ التلاوة محلياً"
                                 >
                                     <WifiIcon className="w-3 h-3 shrink-0" />
@@ -990,7 +990,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                     >
                                         <span className="truncate">{getSurahName()}</span>
                                         {currentAyah.numberInSurah > 0 && (
-                                            <span className="text-[10px] text-primary font-mono shrink-0">
+                                            <span className="text-[10px] text-primary-text font-mono shrink-0">
                                                 :{currentAyah.numberInSurah}
                                             </span>
                                         )}
@@ -1004,7 +1004,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                             )}
                         </div>
 
-                        {/* Left Side: Follow Ayah, Dhikr, Speed & Close */}
+                        {/* Left Side: Follow Ayah, Dhikr & Close */}
                         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                             {/* Follow Playing Ayah Toggle (Icon only on mobile to prevent overflow) */}
                             <button
@@ -1014,7 +1014,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                 onClick={() => setFollowPlayingAyah(!followPlayingAyah)}
                                 className={`h-7 sm:h-8 w-7 sm:w-auto px-1 sm:px-2 rounded-lg border transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0 ${
                                     followPlayingAyah
-                                        ? 'bg-primary/12 border-primary/45 text-primary font-bold shadow-2xs'
+                                        ? 'bg-primary/14 border-primary/45 text-primary-text font-bold shadow-2xs'
                                         : 'border-border-default bg-surface-subtle/60 text-text-muted hover:text-text-primary hover:bg-surface-subtle'
                                 }`}
                                 title={
@@ -1038,8 +1038,8 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                 onClick={() => setIsDhikrModalOpen(true)}
                                 className={`h-7 sm:h-8 px-1.5 sm:px-2 rounded-lg border transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0 ${
                                     isDhikrActive
-                                        ? 'bg-emerald-500/15 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold shadow-2xs'
-                                        : 'border-border-default text-text-secondary hover:text-primary hover:bg-surface-subtle'
+                                        ? 'bg-accent/15 border-accent text-accent-text font-bold shadow-2xs'
+                                        : 'border-border-default text-text-secondary hover:text-primary-text hover:bg-surface-subtle'
                                 }`}
                                 title="وضع الذكر والتكرار"
                             >
@@ -1051,20 +1051,20 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                 )}
                             </button>
 
-                            {/* Fullscreen Black/White Focus Reader Button */}
+                            {/* Fullscreen Focus Reader Button */}
                             <button
                                 onClick={() => setIsFocusModeOpen(true)}
-                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-border-default text-text-secondary hover:text-primary hover:bg-surface-subtle transition-colors cursor-pointer flex items-center justify-center shrink-0"
+                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-border-default text-text-secondary hover:text-primary-text hover:bg-surface-subtle transition-colors cursor-pointer flex items-center justify-center shrink-0"
                                 title="تكبير الآية بملء الشاشة"
                                 aria-label="تكبير الآية بملء الشاشة"
                             >
                                 <ArrowsPointingOutIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </button>
 
-                            {/* Close Player (Distinct Rose/Red Color) */}
+                            {/* Close Player (Harmonized Heritage Crimson) */}
                             <button 
                                 onClick={onClose} 
-                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/45 hover:bg-rose-600 hover:text-white active:scale-95 transition-all cursor-pointer flex items-center justify-center shadow-2xs shrink-0"
+                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-danger/14 text-danger-text border border-danger/40 hover:bg-danger hover:text-white active:scale-95 transition-all cursor-pointer flex items-center justify-center shadow-2xs shrink-0"
                                 title="إغلاق مشغل الصوت"
                                 aria-label="إغلاق مشغل الصوت"
                             >

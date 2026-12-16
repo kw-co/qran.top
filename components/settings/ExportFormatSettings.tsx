@@ -174,7 +174,7 @@ const ExportFormatSettings: React.FC = () => {
                             onClick={handleCopySinglePreview}
                             className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors cursor-pointer"
                         >
-                            {singleCopied ? <CheckIcon className="w-3.5 h-3.5 text-emerald-600" /> : <CopyIcon className="w-3.5 h-3.5" />}
+                            {singleCopied ? <CheckIcon className="w-3.5 h-3.5 text-primary-text" /> : <CopyIcon className="w-3.5 h-3.5" />}
                             <span>{singleCopied ? 'تم النسخ' : 'تجربة'}</span>
                         </button>
                     </div>
@@ -189,9 +189,9 @@ const ExportFormatSettings: React.FC = () => {
                         <button
                             type="button"
                             onClick={handleCopyMultiPreview}
-                            className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors cursor-pointer"
+                            className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary-text rounded-lg transition-colors cursor-pointer"
                         >
-                            {multiCopied ? <CheckIcon className="w-3.5 h-3.5 text-emerald-600" /> : <CopyIcon className="w-3.5 h-3.5" />}
+                            {multiCopied ? <CheckIcon className="w-3.5 h-3.5 text-primary-text" /> : <CopyIcon className="w-3.5 h-3.5" />}
                             <span>{multiCopied ? 'تم النسخ' : 'تجربة'}</span>
                         </button>
                     </div>
@@ -221,7 +221,7 @@ const ExportFormatSettings: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={handleSave}
-                                className="flex-1 min-h-[40px] flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 transition-colors cursor-pointer text-xs"
+                                className="flex-1 min-h-[40px] flex items-center justify-center gap-1.5 px-4 py-2 bg-primary text-white font-bold rounded-xl hover:bg-primary-hover transition-colors cursor-pointer text-xs"
                             >
                                 <CheckIcon className="w-4 h-4" />
                                 <span>حفظ القالب</span>
@@ -230,7 +230,7 @@ const ExportFormatSettings: React.FC = () => {
                                 <button
                                     type="button"
                                     onClick={handleReset}
-                                    className="min-h-[40px] px-3.5 py-2 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 text-xs cursor-pointer"
+                                    className="min-h-[40px] px-3.5 py-2 bg-danger text-white font-bold rounded-xl hover:opacity-90 text-xs cursor-pointer"
                                 >
                                     تأكيد الإرجاع
                                 </button>
@@ -246,7 +246,7 @@ const ExportFormatSettings: React.FC = () => {
                             )}
                         </div>
                         {saveSuccess && (
-                            <p className="text-emerald-600 dark:text-emerald-400 text-xs font-bold text-center">
+                            <p className="text-primary-text text-xs font-bold text-center">
                                 تم تحديث قالب التصدير بنجاح.
                             </p>
                         )}

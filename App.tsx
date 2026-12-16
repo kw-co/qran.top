@@ -355,7 +355,7 @@ const App: React.FC = () => {
         return (
             <div className="flex items-center justify-center min-h-screen bg-background text-text-primary p-4 text-center animate-fade-in" dir="rtl">
                 <div className="max-w-sm w-full mx-auto p-6 rounded-2xl border border-border-default bg-surface shadow-xl flex flex-col items-center">
-                    <div className="p-4 rounded-full bg-amber-500/10 text-amber-500 mb-4">
+                    <div className="p-4 rounded-full bg-accent/12 text-accent-text mb-4">
                         <WifiOffIcon className="w-12 h-12" />
                     </div>
                     <h2 className="text-xl font-bold mb-2 text-text-primary">تعذر تحميل البيانات الأساسية</h2>
@@ -451,11 +451,11 @@ const App: React.FC = () => {
                     {/* Global Floating Toast for 1-Click Saving & Actions */}
                     {appToast && (
                         <div className="fixed bottom-20 sm:bottom-8 right-4 sm:right-8 z-50 animate-fade-in max-w-md pointer-events-none">
-                            <div className="pointer-events-auto flex items-center gap-3 px-4 py-3 bg-neutral-900/95 dark:bg-neutral-800/95 text-white rounded-2xl shadow-2xl border border-neutral-700/60 backdrop-blur-md">
+                            <div className="pointer-events-auto flex items-center gap-3 px-4 py-3 bg-surface/98 text-text-primary rounded-2xl shadow-2xl border border-border-default backdrop-blur-md">
                                 <div className={`p-1.5 rounded-full flex-shrink-0 ${
                                     appToast.type === 'offline'
-                                        ? 'bg-red-500/20 text-red-400'
-                                        : 'bg-emerald-500/20 text-emerald-400'
+                                        ? 'bg-danger/15 text-danger-text'
+                                        : 'bg-primary/15 text-primary-text'
                                 }`}>
                                     {appToast.type === 'offline' ? (
                                         <WifiOffIcon className="w-4 h-4" />

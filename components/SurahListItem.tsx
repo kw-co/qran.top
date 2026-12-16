@@ -35,12 +35,12 @@ const SurahListItem: React.FC<SurahListItemProps> = React.memo(({ surah, surahRe
             {formattedName}
           </span>
           <div className="flex items-center gap-1 text-[11px] text-text-muted mt-0.5">
-            <UnifiedAyahIcon className="w-3.5 h-3.5 text-rose-600/85 dark:text-rose-400/85 flex-shrink-0" />
+            <UnifiedAyahIcon className="w-3.5 h-3.5 text-ayah flex-shrink-0" />
             <span className="font-mono font-semibold tabular-nums">{surah.numberOfAyahs}</span>
             <span>آية</span>
           </div>
           {surahResearch && (
-            <span className="text-[10px] text-orange-600 dark:text-orange-400 truncate block mt-0.5" title={surahResearch.bookName}>
+            <span className="text-[10px] text-accent-text truncate block mt-0.5" title={surahResearch.bookName}>
               {surahResearch.bookName} - {surahResearch.prophet}
             </span>
           )}

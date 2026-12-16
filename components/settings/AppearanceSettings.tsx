@@ -1,16 +1,11 @@
 import React from 'react';
-import { useTheme, Theme } from '../../hooks/useTheme';
+import { useTheme, Theme, THEME_ORDER, THEME_DETAILS } from '../../hooks/useTheme';
 import { useSettingsContext } from '../../contexts/SettingsContext';
 import type { MushafFrameStyle } from '../../types';
 import { CheckIcon } from '../icons';
 import PWAInstallCard from '../PWAInstallButton';
 
-const THEME_OPTIONS: { id: Theme; name: string; desc: string; bgClass: string; textClass: string }[] = [
-    { id: 'light', name: 'ورقي دافئ', desc: 'مريح للقراءة النهارية', bgClass: 'bg-[#FAF7F2]', textClass: 'text-[#2A2521]' },
-    { id: 'dark', name: 'كحلي ليلي', desc: 'مهدئ في الإضاءة الخافتة', bgClass: 'bg-[#0F172A]', textClass: 'text-[#F8FAFC]' },
-    { id: 'duha', name: 'أكاديمي ناصع', desc: 'أبيض بتباين واضح', bgClass: 'bg-[#F8FAFC]', textClass: 'text-[#0F172A]' },
-    { id: 'isha', name: 'زيتي ليلي', desc: 'داكن هادئ للعين', bgClass: 'bg-[#0B130E]', textClass: 'text-[#ECFDF5]' },
-];
+const THEME_OPTIONS = THEME_ORDER.map(id => THEME_DETAILS[id]);
 
 const FRAME_OPTIONS: { id: MushafFrameStyle; name: string; desc: string }[] = [
     { id: 'borderless', name: 'بدون إطار', desc: 'أكبر مساحة ممكنة للنص' },
@@ -20,7 +15,7 @@ const FRAME_OPTIONS: { id: MushafFrameStyle; name: string; desc: string }[] = [
 ];
 
 const AppearanceSettings: React.FC = () => {
-    const { theme } = useTheme();
+    const { theme, setTheme } = useTheme();
     const {
         mushafFrameStyle, setMushafFrameStyle,
         hideMushafFrames, setHideMushafFrames,
@@ -28,17 +23,7 @@ const AppearanceSettings: React.FC = () => {
     } = useSettingsContext();
 
     const handleSelectTheme = (themeId: Theme) => {
-        try {
-            localStorage.setItem('theme', themeId);
-            const themeClassesToRemove = ['dark', 'theme-light', 'theme-dark', 'theme-duha', 'theme-isha'];
-            document.documentElement.classList.remove(...themeClassesToRemove);
-            document.documentElement.classList.add(`theme-${themeId}`);
-            if (themeId === 'dark' || themeId === 'isha') {
-                document.documentElement.classList.add('dark');
-            }
-            window.dispatchEvent(new Event('storage'));
-            window.location.reload();
-        } catch {}
+        setTheme(themeId);
     };
 
     return (
@@ -57,8 +42,10 @@ const AppearanceSettings: React.FC = () => {
             {/* Section 2: Color Themes */}
             <section className="space-y-3 pt-6 border-t border-border-default">
                 <div>
-                    <h2 className="text-lg font-bold text-text-primary">٢. ألوان التطبيق</h2>
-                    <p className="text-xs text-text-muted mt-0.5">اختر المظهر النهاري أو الليلي الأنسب لإضاءة المكان.</p>
+                    <h2 className="text-lg font-bold text-text-primary">٢. ألوان التطبيق (٤ أنماط متناغمة)</h2>
+                    <p className="text-xs text-text-muted mt-0.5">
+                        أنماط مدروسة لراحة العين بترتيب متناوب (ليلي ← نهاري ← ليلي ← نهاري) وثلاثيات لونية متناغمة.
+                    </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -71,17 +58,44 @@ const AppearanceSettings: React.FC = () => {
                                 onClick={() => handleSelectTheme(item.id)}
                                 className={`p-3.5 rounded-xl border text-right transition-all flex flex-col justify-between cursor-pointer ${
                                     isCurrent
-                                        ? 'bg-surface border-primary ring-1 ring-primary/20'
+                                        ? 'bg-surface border-primary ring-2 ring-primary/25'
                                         : 'bg-surface border-border-default hover:bg-surface-hover/50'
                                 }`}
                             >
-                                <div className="flex items-center justify-between gap-2 w-full">
-                                    <span className="font-bold text-sm text-text-primary">{item.name}</span>
-                                    {isCurrent && <CheckIcon className="w-4 h-4 text-primary shrink-0" />}
+                                <div>
+                                    <div className="flex items-center justify-between gap-2 w-full">
+                                        <span className="font-bold text-sm text-text-primary">{item.shortName}</span>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-surface-subtle text-text-muted border border-border-subtle">
+                                                {item.modeLabel}
+                                            </span>
+                                            {isCurrent && <CheckIcon className="w-4 h-4 text-primary" />}
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-text-muted mt-1 leading-relaxed">{item.desc}</p>
                                 </div>
-                                <p className="text-xs text-text-muted mt-1">{item.desc}</p>
-                                <div className={`mt-3 p-2 rounded-lg text-center text-xs font-semibold ${item.bgClass} ${item.textClass} border border-black/10`}>
-                                    ﴿ الحَمْدُ لِلَّهِ ﴾
+
+                                <div className="mt-3 space-y-2">
+                                    {/* Miniature Quranic Preview */}
+                                    <div
+                                        className="p-2 rounded-lg text-center text-xs font-uthmani font-semibold border"
+                                        style={{
+                                            backgroundColor: item.surfaceColor,
+                                            color: item.textColor,
+                                            borderColor: item.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)',
+                                        }}
+                                    >
+                                        <span style={{ color: item.accentColor }}>﴿</span> الحَمْدُ لِلَّهِ <span style={{ color: item.accentColor }}>﴾</span>
+                                    </div>
+                                    {/* Sanzo Wada 3-Color Harmony Triad Swatches */}
+                                    <div className="flex items-center justify-between text-[10px] text-text-muted" title={item.triadLabel}>
+                                        <span className="truncate">{item.triadLabel}</span>
+                                        <span className="inline-flex items-center gap-1 shrink-0 mr-1">
+                                            <span className="w-3 h-3 rounded-full border border-black/15" style={{ backgroundColor: item.bgColor }} />
+                                            <span className="w-3 h-3 rounded-full border border-black/15" style={{ backgroundColor: item.primaryColor }} />
+                                            <span className="w-3 h-3 rounded-full border border-black/15" style={{ backgroundColor: item.accentColor }} />
+                                        </span>
+                                    </div>
                                 </div>
                             </button>
                         );
@@ -120,12 +134,12 @@ const AppearanceSettings: React.FC = () => {
                                 <div className="mt-3 pt-2 border-t border-border-subtle">
                                     <div className={`w-full py-1.5 px-2 text-center text-[11px] font-quran-title ${
                                         item.id === 'classic'
-                                            ? 'border-2 border-amber-600/70 bg-amber-500/5 rounded'
+                                            ? 'border-2 border-accent/70 bg-accent/8 rounded'
                                             : item.id === 'minimal'
                                             ? 'border border-border-default bg-surface rounded-lg'
                                             : item.id === 'borderless'
                                             ? 'border-none bg-surface-subtle/50 rounded'
-                                            : 'border-2 border-dashed border-amber-700/60 bg-amber-500/10 rounded-xl'
+                                            : 'border-2 border-dashed border-accent/60 bg-accent/12 rounded-xl'
                                     }`}>
                                         ﴿ بِسۡمِ ٱللَّهِ ﴾
                                     </div>

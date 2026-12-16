@@ -136,13 +136,13 @@ export const UnifiedJuzBadge: React.FC<{
       : 'w-9 h-8 text-[11px]';
 
   const resolvedTitle = title || `الجزء ${juzNumber} - اضغط لمعرفة التفاصيل`;
-  const baseClass = `group relative inline-flex items-center justify-center ${sizeClasses} text-amber-600 dark:text-amber-400 hover:scale-105 active:scale-95 transition-all ${asSpan ? '' : 'cursor-pointer'} select-none flex-shrink-0 ${className}`;
+  const baseClass = `group relative inline-flex items-center justify-center ${sizeClasses} text-accent-text hover:scale-105 active:scale-95 transition-all ${asSpan ? '' : 'cursor-pointer'} select-none flex-shrink-0 ${className}`;
 
   const content = (
     <>
       <svg
         viewBox="0 0 38 34"
-        className="w-full h-full stroke-current fill-amber-500/12 group-hover:fill-amber-500/22 transition-colors"
+        className="w-full h-full stroke-current fill-accent/12 group-hover:fill-accent/22 transition-colors"
         strokeWidth="1.65"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -223,13 +223,13 @@ export const UnifiedHizbBadge: React.FC<{
 
   const textSizeClass = isThreeDigits ? 'text-[9px] tracking-tighter' : 'text-[10.5px]';
   const resolvedTitle = title || `الحزب / الربع ${displayValue} - اضغط لعرض التفاصيل`;
-  const baseClass = `group relative inline-flex items-center justify-center ${sizeClasses} text-emerald-600 dark:text-emerald-400 hover:scale-105 active:scale-95 transition-all ${asSpan ? '' : 'cursor-pointer'} select-none flex-shrink-0 ${className}`;
+  const baseClass = `group relative inline-flex items-center justify-center ${sizeClasses} text-secondary-text hover:scale-105 active:scale-95 transition-all ${asSpan ? '' : 'cursor-pointer'} select-none flex-shrink-0 ${className}`;
 
   const content = (
     <>
       <svg
         viewBox="0 0 36 36"
-        className="w-full h-full stroke-current fill-emerald-500/12 group-hover:fill-emerald-500/22 transition-colors"
+        className="w-full h-full stroke-current fill-secondary/12 group-hover:fill-secondary/22 transition-colors"
         strokeWidth="1.55"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -321,7 +321,7 @@ export const UnifiedAyahBadge: React.FC<{
       className={
         variant === 'mushaf'
           ? 'ayah-marker-medallion absolute inset-0 w-full h-full text-primary pointer-events-none stroke-current fill-none overflow-visible'
-          : 'w-full h-full stroke-current fill-rose-500/8 group-hover:fill-rose-500/18 transition-colors overflow-visible'
+          : 'w-full h-full stroke-current fill-ayah/10 group-hover:fill-ayah/20 transition-colors overflow-visible'
       }
       aria-hidden="true"
     >
@@ -392,7 +392,7 @@ export const UnifiedAyahBadge: React.FC<{
       : isThreeDigits ? 'text-[8.5px] tracking-tighter' : 'text-[10.5px]';
 
   const resolvedTitle = title || `الآية ${ayahNumber}`;
-  const baseClass = `group relative inline-flex items-center justify-center ${sizeClasses} text-rose-600 dark:text-rose-400 hover:scale-105 active:scale-95 transition-all ${asSpan ? '' : 'cursor-pointer'} select-none flex-shrink-0 ${className}`;
+  const baseClass = `group relative inline-flex items-center justify-center ${sizeClasses} text-ayah hover:scale-105 active:scale-95 transition-all ${asSpan ? '' : 'cursor-pointer'} select-none flex-shrink-0 ${className}`;
 
   const badgeContent = (
     <>
@@ -471,13 +471,13 @@ export const UnifiedSurahBadge: React.FC<{
       : isThreeDigits ? 'text-[9.5px] tracking-tighter' : 'text-[11px]';
 
   const resolvedTitle = title || `ترتيب السورة في المصحف: ${surahNumber}`;
-  const baseClass = `group relative inline-flex items-center justify-center ${sizeClasses} text-violet-600 dark:text-violet-400 hover:scale-105 active:scale-95 transition-all ${asSpan ? '' : 'cursor-pointer'} select-none flex-shrink-0 ${className}`;
+  const baseClass = `group relative inline-flex items-center justify-center ${sizeClasses} text-surah hover:scale-105 active:scale-95 transition-all ${asSpan ? '' : 'cursor-pointer'} select-none flex-shrink-0 ${className}`;
 
   const content = (
     <>
       <svg
         viewBox="0 0 36 36"
-        className="w-full h-full stroke-current fill-violet-500/12 group-hover:fill-violet-500/22 transition-colors"
+        className="w-full h-full stroke-current fill-surah/12 group-hover:fill-surah/22 transition-colors"
         strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -534,22 +534,22 @@ export const UnifiedIconsLegend: React.FC<{ className?: string }> = ({ className
     </span>
     <span className="text-border-default hidden sm:inline" aria-hidden="true">·</span>
     <span className="inline-flex items-center gap-1.5" title="رمز رقم الجزء القرآني (1 - 30)">
-      <UnifiedJuzIcon className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+      <UnifiedJuzIcon className="w-4 h-4 text-accent-text" />
       <span className="font-semibold text-text-primary">جزء</span>
     </span>
     <span className="text-border-default hidden sm:inline" aria-hidden="true">·</span>
     <span className="inline-flex items-center gap-1.5" title="رمز الحزب وأرباعه (1 - 60)">
-      <UnifiedHizbIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+      <UnifiedHizbIcon className="w-4 h-4 text-secondary-text" />
       <span className="font-semibold text-text-primary">حزب</span>
     </span>
     <span className="text-border-default hidden sm:inline" aria-hidden="true">·</span>
     <span className="inline-flex items-center gap-1.5" title="رمز رقم الآية أو عدد آيات السورة">
-      <UnifiedAyahIcon className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+      <UnifiedAyahIcon className="w-4 h-4 text-ayah" />
       <span className="font-semibold text-text-primary">آية</span>
     </span>
     <span className="text-border-default hidden sm:inline" aria-hidden="true">·</span>
     <span className="inline-flex items-center gap-1.5" title="رمز ترتيب السورة في المصحف (1 - 114)">
-      <UnifiedSurahIcon className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+      <UnifiedSurahIcon className="w-4 h-4 text-surah" />
       <span className="font-semibold text-text-primary">ترتيب السورة</span>
     </span>
   </div>

@@ -342,25 +342,25 @@ const HomeView: React.FC<HomeViewProps> = ({
           <TabButton 
             tab="pages" 
             label="صفحات" 
-            icon={<UnifiedPageIcon className="w-4 h-4 sm:w-5 sm:h-5 text-sky-600 dark:text-sky-400" />} 
+            icon={<UnifiedPageIcon className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />} 
             badge={604} 
           />
           <TabButton 
             tab="juz" 
             label="الأجزاء" 
-            icon={<UnifiedJuzIcon className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 dark:text-amber-400" />} 
+            icon={<UnifiedJuzIcon className="w-4 h-4 sm:w-5 sm:h-5 text-accent-text" />} 
             badge={30} 
           />
           <TabButton 
             tab="hizbs" 
             label="الأحزاب" 
-            icon={<UnifiedHizbIcon className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 dark:text-emerald-400" />} 
+            icon={<UnifiedHizbIcon className="w-4 h-4 sm:w-5 sm:h-5 text-secondary-text" />} 
             badge={60} 
           />
           <TabButton 
             tab="symbols" 
             label="الرموز والسجدات" 
-            icon={<span className="text-base sm:text-lg font-serif text-amber-600 dark:text-amber-400 font-bold">۩</span>} 
+            icon={<span className="text-base sm:text-lg font-serif text-accent-text font-bold">۩</span>} 
             badge={15}
           />
         </div>
@@ -425,8 +425,8 @@ const HomeView: React.FC<HomeViewProps> = ({
                   onClick={() => setPageQuickFilter('sajdah')}
                   className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer flex items-center gap-1 ${
                     pageQuickFilter === 'sajdah'
-                      ? 'bg-amber-500 text-white shadow-xs'
-                      : 'text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
+                      ? 'bg-accent text-white shadow-xs'
+                      : 'text-accent-text hover:bg-accent/12'
                   }`}
                   title="صفحات سجدات التلاوة الـ 15"
                 >
@@ -485,9 +485,9 @@ const HomeView: React.FC<HomeViewProps> = ({
                     }}
                     className={`group relative flex flex-col justify-between p-2 sm:p-2.5 rounded-xl border transition-all duration-200 cursor-pointer h-full ${
                       sajdah
-                        ? 'bg-amber-500/5 hover:bg-amber-500/15 border-amber-500/40 shadow-xs ring-1 ring-amber-500/20'
+                        ? 'bg-accent/8 hover:bg-accent/15 border-accent/40 shadow-xs ring-1 ring-accent/20'
                         : isJuzStart
-                        ? 'bg-primary/5 hover:bg-primary/10 border-primary/40 shadow-xs'
+                        ? 'bg-primary/6 hover:bg-primary/12 border-primary/40 shadow-xs'
                         : 'bg-surface hover:bg-surface-hover border-border-default hover:border-primary/50 shadow-2xs'
                     }`}
                     title={`صفحة ${pageNumber} • سورة ${surahName} • الجزء ${juzNumber}${sajdah ? ` • سجدة تلاوة: آية ${sajdah.ayahNumber}` : ''}`}
@@ -499,7 +499,7 @@ const HomeView: React.FC<HomeViewProps> = ({
 
                       {sajdah ? (
                         <span 
-                          className="text-xs font-serif text-amber-500 font-bold bg-amber-500/15 px-1 py-0.2 rounded"
+                          className="text-xs font-serif text-accent-text font-bold bg-accent/15 px-1 py-0.2 rounded"
                           title={`سجدة تلاوة: سورة ${sajdah.surahName} (${sajdah.ayahNumber})`}
                         >
                           ۩
@@ -549,7 +549,7 @@ const HomeView: React.FC<HomeViewProps> = ({
                   key={`juz-card-${juz.number}`}
                   className={`bg-surface border rounded-2xl p-4 transition-all duration-200 shadow-xs hover:shadow-md flex flex-col justify-between space-y-3 ${
                     isThisJuzActive
-                      ? 'border-emerald-500/60 ring-1 ring-emerald-500/20'
+                      ? 'border-secondary/60 ring-1 ring-secondary/25'
                       : 'border-border-default hover:border-primary/50'
                   }`}
                 >
@@ -561,7 +561,7 @@ const HomeView: React.FC<HomeViewProps> = ({
                           <span className="text-base sm:text-lg font-bold text-text-primary">
                             {nameInfo.title}
                           </span>
-                          <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-lg">
+                          <span className="text-xs font-bold text-primary-text bg-primary/10 px-2 py-0.5 rounded-lg">
                             {nameInfo.commonName}
                           </span>
                         </div>
@@ -589,7 +589,7 @@ const HomeView: React.FC<HomeViewProps> = ({
 
                     {/* Sajdah Indicator if present */}
                     {sajdahsInJuz.length > 0 && (
-                      <div className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg">
+                      <div className="flex items-center gap-1.5 text-xs text-accent-text bg-accent/10 border border-accent/25 px-2.5 py-1 rounded-lg">
                         <span className="font-serif font-bold text-sm">۩</span>
                         <span className="font-semibold">
                           يشتمل على {sajdahsInJuz.length} سجدة تلاوة: {sajdahsInJuz.map(s => `سورة ${s.surahName}`).join('، ')}
@@ -619,10 +619,10 @@ const HomeView: React.FC<HomeViewProps> = ({
                         onClick={() => handlePlayJuz(juz.number)}
                         className={`shrink-0 py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 border transition-all shadow-xs cursor-pointer active:scale-95 ${
                           isThisJuzPlaying
-                            ? 'bg-emerald-600 text-white hover:bg-emerald-700 border-emerald-600'
+                            ? 'bg-secondary text-white hover:bg-secondary-hover border-secondary'
                             : isThisJuzActive
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 border-emerald-500/40'
-                            : 'bg-primary/10 text-primary hover:bg-primary/20 border-primary/25'
+                            ? 'bg-secondary/15 text-secondary-text hover:bg-secondary/25 border-secondary/40'
+                            : 'bg-primary/10 text-primary-text hover:bg-primary/20 border-primary/25'
                         }`}
                         title={
                           isThisJuzPlaying
@@ -682,7 +682,7 @@ const HomeView: React.FC<HomeViewProps> = ({
                   key={`hizb-${hizb.number}`}
                   className={`bg-surface border rounded-xl p-3 transition-all duration-200 shadow-2xs hover:shadow-xs flex flex-col justify-between space-y-2 text-right ${
                     isThisHizbActive
-                      ? 'border-emerald-500/60 ring-1 ring-emerald-500/20'
+                      ? 'border-secondary/60 ring-1 ring-secondary/25'
                       : 'border-border-default hover:border-primary/50'
                   }`}
                 >
@@ -702,7 +702,7 @@ const HomeView: React.FC<HomeViewProps> = ({
                     <span className="text-xs text-text-secondary font-medium flex items-center gap-1.5 flex-wrap">
                       <span>يبدأ من سورة {formatSurahNameForDisplay(hizb.startSurahName)}</span>
                       <span className="inline-flex items-center gap-0.5 text-text-muted font-mono" title={`الآية ${hizb.startAyah}`}>
-                        <UnifiedAyahIcon className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                        <UnifiedAyahIcon className="w-3.5 h-3.5 text-ayah" />
                         <span>{hizb.startAyah}</span>
                       </span>
                     </span>
@@ -731,10 +731,10 @@ const HomeView: React.FC<HomeViewProps> = ({
                         onClick={() => handlePlayHizb(hizb.number)}
                         className={`flex-1 min-w-0 py-1.5 px-2 rounded-lg font-bold text-xs flex items-center justify-center gap-1 border transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
                           isThisHizbPlaying
-                            ? 'bg-emerald-600 text-white hover:bg-emerald-700 border-emerald-600'
+                            ? 'bg-secondary text-white hover:bg-secondary-hover border-secondary'
                             : isThisHizbActive
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 border-emerald-500/40'
-                            : 'bg-primary/10 text-primary hover:bg-primary/20 border-primary/25'
+                            ? 'bg-secondary/15 text-secondary-text hover:bg-secondary/25 border-secondary/40'
+                            : 'bg-primary/10 text-primary-text hover:bg-primary/20 border-primary/25'
                         }`}
                         title={
                           isThisHizbPlaying
@@ -800,7 +800,7 @@ const HomeView: React.FC<HomeViewProps> = ({
                       <span className="text-base font-bold text-text-primary">
                         {sign.name}
                       </span>
-                      <span className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 font-serif font-bold text-lg flex items-center justify-center border border-amber-500/25">
+                      <span className="w-8 h-8 rounded-lg bg-accent/14 text-accent-text font-serif font-bold text-lg flex items-center justify-center border border-accent/25">
                         {sign.symbol}
                       </span>
                     </div>
@@ -817,10 +817,10 @@ const HomeView: React.FC<HomeViewProps> = ({
           </section>
 
           {/* Section 2: دعاء سجود التلاوة وأحكامه الفقهية */}
-          <section className="bg-gradient-to-br from-amber-500/5 via-primary/5 to-transparent rounded-2xl p-4 sm:p-5 border border-amber-500/20 shadow-xs space-y-4">
+          <section className="bg-gradient-to-br from-accent/8 via-primary/5 to-transparent rounded-2xl p-4 sm:p-5 border border-accent/25 shadow-xs space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
-                <span className="text-2xl font-serif text-amber-500">۩</span>
+                <span className="text-2xl font-serif text-accent-text">۩</span>
                 <div>
                   <h3 className="text-base sm:text-lg font-bold text-text-primary font-quran-title">
                     أدعية سجود التلاوة وصفتها
@@ -837,13 +837,13 @@ const HomeView: React.FC<HomeViewProps> = ({
               <div className="bg-surface rounded-xl p-3.5 border border-border-default flex flex-col justify-between space-y-2.5">
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-bold text-primary">الدعاء المأثور الأول (الأشهر)</span>
+                    <span className="text-xs font-bold text-primary-text">الدعاء المأثور الأول (الأشهر)</span>
                     <button
                       type="button"
                       onClick={() => tabBundleData && handleCopyDuaa(tabBundleData.sajdahDuaa.primary, true)}
                       className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-primary transition-colors cursor-pointer"
                     >
-                      {copiedDuaaPrimary ? <CheckIcon className="w-3.5 h-3.5 text-emerald-500" /> : <CopyIcon className="w-3.5 h-3.5" />}
+                      {copiedDuaaPrimary ? <CheckIcon className="w-3.5 h-3.5 text-primary-text" /> : <CopyIcon className="w-3.5 h-3.5" />}
                       <span>{copiedDuaaPrimary ? 'تم النسخ' : 'نسخ'}</span>
                     </button>
                   </div>
@@ -860,13 +860,13 @@ const HomeView: React.FC<HomeViewProps> = ({
               <div className="bg-surface rounded-xl p-3.5 border border-border-default flex flex-col justify-between space-y-2.5">
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-bold text-primary">الدعاء المأثور الثاني (دعاء داود عليه السلام)</span>
+                    <span className="text-xs font-bold text-primary-text">الدعاء المأثور الثاني (دعاء داود عليه السلام)</span>
                     <button
                       type="button"
                       onClick={() => tabBundleData && handleCopyDuaa(tabBundleData.sajdahDuaa.secondary, false)}
                       className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-primary transition-colors cursor-pointer"
                     >
-                      {copiedDuaaSecondary ? <CheckIcon className="w-3.5 h-3.5 text-emerald-500" /> : <CopyIcon className="w-3.5 h-3.5" />}
+                      {copiedDuaaSecondary ? <CheckIcon className="w-3.5 h-3.5 text-primary-text" /> : <CopyIcon className="w-3.5 h-3.5" />}
                       <span>{copiedDuaaSecondary ? 'تم النسخ' : 'نسخ'}</span>
                     </button>
                   </div>
@@ -898,7 +898,7 @@ const HomeView: React.FC<HomeViewProps> = ({
                   مواضع السجود الـ 15 كاملة بنصوص آياتها ومواضعها وأحكامها الفقهية ودلالاتها الإيمانية.
                 </p>
               </div>
-              <span className="text-xs font-mono font-bold px-2 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+              <span className="text-xs font-mono font-bold px-2 py-1 rounded-lg bg-accent/14 text-accent-text border border-accent/25">
                 15 سجدة في 14 سورة
               </span>
             </div>
@@ -907,13 +907,13 @@ const HomeView: React.FC<HomeViewProps> = ({
               {(tabBundleData?.allSajdahs || []).map((sajdah: SajdahInfo) => (
                 <div 
                   key={`sajdah-card-${sajdah.sajdahNumber}`}
-                  className="bg-surface rounded-2xl border border-border-default hover:border-amber-500/40 p-4 transition-all duration-200 shadow-xs hover:shadow-md flex flex-col justify-between space-y-3"
+                  className="bg-surface rounded-2xl border border-border-default hover:border-accent/45 p-4 transition-all duration-200 shadow-xs hover:shadow-md flex flex-col justify-between space-y-3"
                 >
                   <div className="space-y-2">
                     {/* Top Row */}
                     <div className="flex items-center justify-between border-b border-border-subtle pb-2">
                       <div className="flex items-center gap-2">
-                        <span className="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold font-mono text-xs flex items-center justify-center">
+                        <span className="w-7 h-7 rounded-lg bg-accent/14 text-accent-text font-bold font-mono text-xs flex items-center justify-center">
                           {sajdah.sajdahNumber}
                         </span>
                         <div>
@@ -922,7 +922,7 @@ const HomeView: React.FC<HomeViewProps> = ({
                           </span>
                           <div className="flex items-center gap-2.5 text-[11px] text-text-muted mt-0.5 flex-wrap">
                             <span className="inline-flex items-center gap-1" title={`الآية ${sajdah.ayahNumber}`}>
-                              <UnifiedAyahIcon className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                              <UnifiedAyahIcon className="w-3.5 h-3.5 text-ayah" />
                               <span className="font-mono font-semibold">{sajdah.ayahNumber}</span>
                             </span>
                             <span className="inline-flex items-center gap-1" title={`الصفحة ${sajdah.madinahPage}`}>
@@ -930,7 +930,7 @@ const HomeView: React.FC<HomeViewProps> = ({
                               <span className="font-mono font-semibold">{sajdah.madinahPage}</span>
                             </span>
                             <span className="inline-flex items-center gap-1" title={`الجزء ${sajdah.juz}`}>
-                              <UnifiedJuzIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                              <UnifiedJuzIcon className="w-3.5 h-3.5 text-accent-text" />
                               <span className="font-mono font-semibold">{sajdah.juz}</span>
                             </span>
                           </div>
@@ -939,8 +939,8 @@ const HomeView: React.FC<HomeViewProps> = ({
 
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                         sajdah.agreementType === 'متفق عليها'
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                          ? 'bg-primary/14 text-primary-text'
+                          : 'bg-secondary/14 text-secondary-text'
                       }`}>
                         {sajdah.agreementType}
                       </span>
@@ -953,7 +953,7 @@ const HomeView: React.FC<HomeViewProps> = ({
                       </p>
                       <div className="mt-2 pt-1 border-t border-border-subtle/50 flex items-center justify-between text-xs">
                         <span className="text-text-muted text-[11px]">موضع السجود:</span>
-                        <span className="font-bold text-amber-600 dark:text-amber-400 font-uthmani">
+                        <span className="font-bold text-accent-text font-uthmani">
                           «{sajdah.sajdahWord}»
                         </span>
                       </div>
@@ -973,7 +973,7 @@ const HomeView: React.FC<HomeViewProps> = ({
                       enableUthmaniPageMode();
                       window.location.hash = `#/page/${sajdah.madinahPage}?ayah=${sajdah.ayahNumber}`;
                     }}
-                    className="w-full py-2 px-3 rounded-xl bg-amber-500 text-white hover:bg-amber-600 font-bold text-xs text-center flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-98"
+                    className="w-full py-2 px-3 rounded-xl bg-accent text-white hover:bg-accent-hover font-bold text-xs text-center flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-98"
                   >
                     <UnifiedPageIcon className="w-3.5 h-3.5" />
                     <span>الانتقال لموضع السجدة ({sajdah.madinahPage})</span>

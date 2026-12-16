@@ -158,7 +158,7 @@ const SidePanel: React.FC<SidePanelProps> = ({
                         <nav className="space-y-1">
                             <NavLink href="#/" icon={<HomeIcon className="w-5 h-5" />} label="الفهرس" onNavigate={onNavigate} isActive={currentPath === '#/'} />
                             <NavLink href="#/history" icon={<BookmarkIcon className="w-5 h-5 text-primary" />} label="الدفتر وسجل القراءة" onNavigate={onNavigate} isActive={currentPath.startsWith('#/history') || currentPath.startsWith('#/saved')} />
-                            <NavLink href="#/khatmah" icon={<BookOpenIcon className="w-5 h-5 text-emerald-500" />} label="الختمة الجماعية" onNavigate={onNavigate} isActive={currentPath.startsWith('#/khatmah') || currentPath.startsWith('#/khatmiyah')} />
+                            <NavLink href="#/khatmah" icon={<BookOpenIcon className="w-5 h-5 text-secondary-text" />} label="الختمة الجماعية" onNavigate={onNavigate} isActive={currentPath.startsWith('#/khatmah') || currentPath.startsWith('#/khatmiyah')} />
                             <NavLink href="#/analysis" icon={<ChartBarIcon className="w-5 h-5" />} label="تحليل مفردة" onNavigate={onNavigate} isActive={currentPath.startsWith('#/analysis')} />
                             <NavLink href="#/settings" icon={<CogIcon className="w-5 h-5" />} label="الإعدادات" onNavigate={onNavigate} isActive={currentPath.startsWith('#/settings')} />
 
@@ -168,7 +168,7 @@ const SidePanel: React.FC<SidePanelProps> = ({
                                     type="button"
                                     onClick={handleDirectPWAInstall}
                                     disabled={isInstallingNow}
-                                    className="w-full flex items-center gap-3 p-2.5 rounded-lg text-base font-bold text-primary bg-primary/10 hover:bg-primary/15 border border-primary/20 transition-colors cursor-pointer text-right mt-2"
+                                    className="w-full flex items-center gap-3 p-2.5 rounded-lg text-base font-bold text-primary-text bg-primary/10 hover:bg-primary/15 border border-primary/20 transition-colors cursor-pointer text-right mt-2"
                                 >
                                     <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -181,7 +181,7 @@ const SidePanel: React.FC<SidePanelProps> = ({
 
                             {/* External Links */}
                             <div className="flex items-center gap-2 mt-2 pt-2 border-t border-border-subtle">
-                                <a href="https://qran.top/" target="_blank" rel="noopener noreferrer" className="flex-1 flex flex-col items-center justify-center p-2 rounded-lg bg-surface-subtle hover:bg-surface-hover border border-border-default transition-colors text-emerald-600 dark:text-emerald-400 group" title="الموقع الرئيسي">
+                                <a href="https://qran.top/" target="_blank" rel="noopener noreferrer" className="flex-1 flex flex-col items-center justify-center p-2 rounded-lg bg-surface-subtle hover:bg-surface-hover border border-border-default transition-colors text-primary-text group" title="الموقع الرئيسي">
                                     <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 mb-1 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3.375 15h17.25M5.625 15v1.5a2.25 2.25 0 002.25 2.25h8.25a2.25 2.25 0 002.25-2.25V15M5.625 15l-1.5-10.5h15.75l-1.5 10.5m-12.75 0h12.75" />
                                     </svg>

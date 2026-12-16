@@ -435,7 +435,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                    }
                    if (missingInfo.type === 'bismillah') {
                        return (
-                           <div key={`missing-${lineNum}`} className="w-full text-center py-1 sm:py-2 font-bismillah text-xl sm:text-2xl text-amber-800 dark:text-amber-400">
+                           <div key={`missing-${lineNum}`} className="w-full text-center py-1 sm:py-2 font-bismillah text-xl sm:text-2xl text-accent-text">
                                بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ
                            </div>
                        );
@@ -455,7 +455,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                }
                if (type === 'bismillah') {
                   return (
-                      <div key={lineNum} className="w-full text-center py-1 sm:py-2 font-bismillah text-xl sm:text-2xl text-amber-800 dark:text-amber-400">
+                      <div key={lineNum} className="w-full text-center py-1 sm:py-2 font-bismillah text-xl sm:text-2xl text-accent-text">
                           بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ
                       </div>
                   );
@@ -514,11 +514,11 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
 
                   let highlightClass = '';
                   if (isPlaying) {
-                      highlightClass = 'bg-yellow-300/70 dark:bg-yellow-400/40 text-yellow-950 dark:text-yellow-100 ring-2 ring-yellow-500 rounded px-0.5';
+                      highlightClass = 'bg-accent/28 text-text-primary ring-2 ring-accent rounded px-0.5';
                   } else if (isHighlighted) {
-                      highlightClass = 'bg-amber-300/50 dark:bg-amber-400/35 text-amber-950 dark:text-amber-100 ring-2 ring-amber-500/70 rounded px-0.5 animate-highlight-pulse transition-all duration-700';
+                      highlightClass = 'bg-accent/22 text-text-primary ring-2 ring-accent/70 rounded px-0.5 animate-highlight-pulse transition-all duration-700';
                   } else if (isSelected) {
-                      highlightClass = 'bg-primary/20 dark:bg-primary/40 rounded px-0.5';
+                      highlightClass = 'bg-primary/20 dark:bg-primary/35 rounded px-0.5';
                   }
                   
                   let displayText = word.text_uthmani;
@@ -537,12 +537,12 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                     <span 
                       key={word.id || idx}
                       id={ayahElementId}
-                      className={`hover:text-amber-600 transition-all cursor-pointer shrink-0 inline-flex items-baseline ${highlightClass} ${wordFontClass} ${
+                      className={`hover:text-primary-text transition-all cursor-pointer shrink-0 inline-flex items-baseline ${highlightClass} ${wordFontClass} ${
                         isLiveSearchWord 
-                          ? 'bg-amber-400/60 dark:bg-amber-400/45 text-amber-950 dark:text-amber-50 ring-2 ring-amber-500 rounded px-1 font-bold scale-105 shadow-xs z-10'
+                          ? 'bg-accent/32 text-text-primary ring-2 ring-accent rounded px-1 font-bold scale-105 shadow-xs z-10'
                           : isPureNooraniGlyphWord 
                             ? 'noorani-letter-highlight' 
-                            : (isHaMeemWord ? 'text-amber-600 dark:text-amber-400 font-bold' : '')
+                            : (isHaMeemWord ? 'text-accent-text font-bold' : '')
                       }`}
                       onClick={(e) => {
                           if (isSelectionMode || e.ctrlKey || e.metaKey) {
@@ -563,7 +563,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                           useMadinahGlyphFont && word.code_v1 ? (
                               <span className={wordFontClass}>{word.code_v1}</span>
                           ) : (
-                              <span className="mx-1 text-amber-600 text-[1.1em]">{`\u06DD${word.text_uthmani || verse.verse_number.toLocaleString('ar-EG')}`}</span>
+                              <span className="mx-1 text-accent-text text-[1.1em]">{`\u06DD${word.text_uthmani || verse.verse_number.toLocaleString('ar-EG')}`}</span>
                           )
                       ) : (
                           useMadinahGlyphFont 
@@ -576,7 +576,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                           const pmText = useMadinahGlyphFont && pm.code_v1 ? pm.code_v1 : pm.text_uthmani;
                           const pmClass = useMadinahGlyphFont && pm.code_v1 ? `font-p${pm.v1_page || pageNumber}` : '';
                           return (
-                              <span key={pmidx} className={`text-amber-700/80 mx-0.5 ${pmClass}`} style={useMadinahGlyphFont ? {} : { fontSize: '0.85em', transform: 'translateY(-0.15em)' }}>{pmText}</span>
+                              <span key={pmidx} className={`text-accent-text/85 mx-0.5 ${pmClass}`} style={useMadinahGlyphFont ? {} : { fontSize: '0.85em', transform: 'translateY(-0.15em)' }}>{pmText}</span>
                           );
                       })}
                     </span>
@@ -593,7 +593,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
          <button 
            onClick={() => pageNumber > 1 && onPageChange(pageNumber - 1)}
            disabled={pageNumber <= 1}
-           className="px-3 py-1 bg-amber-100 dark:bg-slate-800 rounded disabled:opacity-50 cursor-pointer"
+           className="px-3.5 py-1.5 bg-surface-subtle hover:bg-surface-hover text-text-primary border border-border-default rounded-xl font-bold transition-colors disabled:opacity-45 cursor-pointer"
          >
            السابق
          </button>
@@ -606,7 +606,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
          <button 
            onClick={() => pageNumber < totalPages && onPageChange(pageNumber + 1)}
            disabled={pageNumber >= totalPages}
-           className="px-3 py-1 bg-amber-100 dark:bg-slate-800 rounded disabled:opacity-50 cursor-pointer"
+           className="px-3.5 py-1.5 bg-surface-subtle hover:bg-surface-hover text-text-primary border border-border-default rounded-xl font-bold transition-colors disabled:opacity-45 cursor-pointer"
          >
            التالي
          </button>
