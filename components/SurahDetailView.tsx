@@ -7,6 +7,7 @@ import { safeLocalStorage } from '../utils/storage';
 import AyahActionPopover from './AyahActionPopover';
 import AyahRenderer from './AyahRenderer';
 import { formatSurahNameForDisplay, formatAyahForCopy, formatMultipleAyahsForCopy, normalizeArabicText } from '../utils/text';
+import { getSurahAndAyahFromGlobalNumber } from '../utils/audio';
 import { QURAN_INDEX } from '../quranIndex';
 import { getQuranTextStyle } from '../utils/font';
 import { useResearchData } from '../hooks/useResearchData';
@@ -285,6 +286,14 @@ ${fullText}`;
     setCurrentPage(targetPage || firstPage);
   }, [surah.number, highlightAyahNumber, currentlyPlayingAyahGlobalNumber, followPlayingAyah, getPageForAyahNumber, firstPage, forcedPageNumber, pageSurahs, surah.ayahs]);
 
+  // Automatically transition view to next surah when recitation continues across surah boundary
+  useEffect(() => {
+    if (!followPlayingAyah || !currentlyPlayingAyahGlobalNumber || pageSurahs) return;
+    const resolved = getSurahAndAyahFromGlobalNumber(currentlyPlayingAyahGlobalNumber);
+    if (resolved && resolved.surahNumber && resolved.surahNumber !== surah.number && resolved.surahNumber >= 1 && resolved.surahNumber <= 114) {
+      window.location.hash = `#/surah/${resolved.surahNumber}?ayah=${resolved.numberInSurah || 1}`;
+    }
+  }, [currentlyPlayingAyahGlobalNumber, followPlayingAyah, pageSurahs, surah.number]);
 
   const lastScrolledKeyRef = useRef<string | null>(null);
   const lastAutoScrolledPlayingKeyRef = useRef<string | null>(null);

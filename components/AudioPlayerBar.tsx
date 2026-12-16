@@ -607,10 +607,21 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             isSeeking ||
             !isPlaying ||
             audio.paused ||
-            currentAyah?.endMs === undefined ||
-            pendingSeekSecRef.current !== null
+            currentAyah?.endMs === undefined
         ) {
             return;
+        }
+
+        // Apply any pending seek target if audio element is ready
+        if (pendingSeekSecRef.current !== null) {
+            if (audio.readyState >= 1) {
+                const target = pendingSeekSecRef.current;
+                pendingSeekSecRef.current = null;
+                audio.currentTime = target;
+                setCurrentTime(target);
+            } else {
+                return;
+            }
         }
 
         const curMs = curSec * 1000;
@@ -723,6 +734,12 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         const audio = audioRef.current;
         if (!audio) return;
         clearLoadWatchdog();
+        if (pendingSeekSecRef.current !== null && audio.readyState >= 1) {
+            const seekTarget = pendingSeekSecRef.current;
+            pendingSeekSecRef.current = null;
+            audio.currentTime = seekTarget;
+            setCurrentTime(seekTarget);
+        }
         const curSec = audio.currentTime;
         if (!isSeeking && (typeof document === 'undefined' || !document.hidden)) {
             setCurrentTime(curSec);
@@ -842,8 +859,26 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                     ref={audioRef} 
                     preload="auto" 
                     onError={handleAudioError}
-                    onCanPlay={clearLoadWatchdog}
-                    onPlaying={clearLoadWatchdog}
+                    onCanPlay={() => {
+                        clearLoadWatchdog();
+                        const audio = audioRef.current;
+                        if (audio && pendingSeekSecRef.current !== null && audio.readyState >= 1) {
+                            const target = pendingSeekSecRef.current;
+                            pendingSeekSecRef.current = null;
+                            audio.currentTime = target;
+                            setCurrentTime(target);
+                        }
+                    }}
+                    onPlaying={() => {
+                        clearLoadWatchdog();
+                        const audio = audioRef.current;
+                        if (audio && pendingSeekSecRef.current !== null && audio.readyState >= 1) {
+                            const target = pendingSeekSecRef.current;
+                            pendingSeekSecRef.current = null;
+                            audio.currentTime = target;
+                            setCurrentTime(target);
+                        }
+                    }}
                     onStalled={armLoadWatchdog}
                     onWaiting={armLoadWatchdog}
                     onTimeUpdate={handleTimeUpdate}
@@ -870,17 +905,17 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                     />
                 </div>
 
-                <div className="max-w-4xl mx-auto px-2.5 py-1.5 sm:px-4 flex flex-col gap-1">
+                <div className="max-w-4xl mx-auto px-2 py-1 sm:px-4 sm:py-1.5 flex flex-col gap-1">
                     {audioErrorNotice && (
-                        <div className="text-[11px] text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-md text-center font-medium">
+                        <div className="text-[11px] text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-md text-center font-medium">
                             {audioErrorNotice}
                         </div>
                     )}
 
-                    {/* Single Sleek Compact Bar */}
-                    <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-                        {/* Right Side: Play/Pause + Reciter Selector + Cache/Online Status */}
-                        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                    {/* Single Sleek Compact Bar - No Wrap, No Collision */}
+                    <div className="flex items-center justify-between gap-1 sm:gap-2">
+                        {/* Right Side: Play/Pause + Reciter Selector + Cache/Online Status + Surah/Ayah Title */}
+                        <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink">
                             <button 
                                 onClick={onPlayPause} 
                                 disabled={isLoading} 
@@ -899,19 +934,19 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
                             <button
                                 onClick={() => setIsRecitersModalOpen(true)}
-                                className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs transition-colors cursor-pointer min-w-0 border border-primary/20"
+                                className="hidden sm:inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary font-bold text-[11px] sm:text-xs transition-colors cursor-pointer min-w-0 border border-primary/20 shrink"
                                 title="تغيير القارئ (قائمة الأئمة)"
                             >
                                 <SpeakerWaveIcon className="w-3.5 h-3.5 shrink-0" />
-                                <span className="truncate max-w-[95px] sm:max-w-[165px]">
+                                <span className="truncate max-w-[65px] xs:max-w-[85px] sm:max-w-[150px]">
                                     {audioEdition?.name || 'اختر القارئ'}
                                 </span>
                             </button>
 
-                            {/* Live Offline / Online / Download Percentage Indicator */}
+                            {/* Live Offline / Online / Download Percentage Indicator (Compact icon on mobile to prevent overlapping) */}
                             {downloadProgress?.status === 'downloading' ? (
                                 <span
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-[10px] sm:text-[11px] font-bold shrink-0"
+                                    className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-[10px] sm:text-[11px] font-bold shrink-0"
                                     title={`جاري حفظ التلاوة محلياً (${downloadProgress.percent}%)`}
                                 >
                                     <SpinnerIcon className="w-3 h-3 shrink-0" />
@@ -919,28 +954,29 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                 </span>
                             ) : sourceMode === 'offline' ? (
                                 <span
-                                    className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] sm:text-[11px] font-bold shrink-0"
+                                    className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] sm:text-[11px] font-bold shrink-0"
                                     title="التلاوة محفوظة على جهازك وتعمل بدون إنترنت"
                                 >
                                     <CheckIcon className="w-3 h-3 shrink-0" />
-                                    <span>محفوظ</span>
+                                    <span className="hidden sm:inline">محفوظ</span>
                                     <span className="hidden md:inline text-[10px] opacity-80">• بدون نت</span>
                                 </span>
                             ) : (
                                 <button
                                     type="button"
                                     onClick={handleManualCacheCurrent}
-                                    className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                                    className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer shrink-0"
                                     title="استماع مباشر عبر الإنترنت — اضغط لحفظ التلاوة محلياً"
                                 >
                                     <WifiIcon className="w-3 h-3 shrink-0" />
-                                    <span>أونلاين</span>
+                                    <span className="hidden sm:inline">أونلاين</span>
                                     <DownloadIcon className="w-3 h-3 opacity-80 shrink-0 hidden sm:inline" />
                                 </button>
                             )}
 
+                            {/* Small Surah & Ayah Badge - Visible on Mobile and Desktop */}
                             {currentAyah?.surah?.name && (
-                                <div className="hidden md:flex items-center gap-1.5 text-[11px] text-text-secondary font-medium truncate">
+                                <div className="flex items-center gap-1 text-[11px] text-text-secondary font-medium min-w-0 shrink">
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -949,13 +985,15 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                             const aNum = currentAyah.numberInSurah > 0 ? currentAyah.numberInSurah : 1;
                                             window.location.hash = `#/surah/${sNum}?ayah=${aNum}`;
                                         }}
-                                        className="px-2 py-0.5 rounded-md bg-surface-subtle hover:bg-surface-hover text-text-primary border border-border-subtle font-bold truncate max-w-[155px] cursor-pointer transition-colors"
+                                        className="px-1.5 sm:px-2 py-0.5 rounded-md bg-surface-subtle hover:bg-surface-hover text-text-primary border border-border-subtle font-bold truncate max-w-[85px] xs:max-w-[110px] sm:max-w-[165px] cursor-pointer transition-colors flex items-center gap-0.5"
                                         title="الانتقال إلى الآية الحالية في المصحف"
                                     >
-                                        سورة {getSurahName()}
-                                        {currentAyah.numberInSurah > 0
-                                            ? ` • الآية ${currentAyah.numberInSurah}`
-                                            : ''}
+                                        <span className="truncate">{getSurahName()}</span>
+                                        {currentAyah.numberInSurah > 0 && (
+                                            <span className="text-[10px] text-primary font-mono shrink-0">
+                                                :{currentAyah.numberInSurah}
+                                            </span>
+                                        )}
                                     </button>
                                     {duration > 0 && (
                                         <span className="hidden lg:inline font-mono text-[10px] text-text-muted">
@@ -968,13 +1006,13 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
                         {/* Left Side: Follow Ayah, Dhikr, Speed & Close */}
                         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                            {/* Follow Playing Ayah Toggle */}
+                            {/* Follow Playing Ayah Toggle (Icon only on mobile to prevent overflow) */}
                             <button
                                 type="button"
                                 role="switch"
                                 aria-checked={followPlayingAyah}
                                 onClick={() => setFollowPlayingAyah(!followPlayingAyah)}
-                                className={`h-7 sm:h-8 px-2 rounded-lg border transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                                className={`h-7 sm:h-8 w-7 sm:w-auto px-1 sm:px-2 rounded-lg border transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0 ${
                                     followPlayingAyah
                                         ? 'bg-primary/12 border-primary/45 text-primary font-bold shadow-2xs'
                                         : 'border-border-default bg-surface-subtle/60 text-text-muted hover:text-text-primary hover:bg-surface-subtle'
@@ -990,7 +1028,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                 ) : (
                                     <EyeSlashIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                                 )}
-                                <span className="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">
+                                <span className="hidden sm:inline text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">
                                     {followPlayingAyah ? 'تتبع الآيات' : 'بدون تتبع'}
                                 </span>
                             </button>
@@ -998,7 +1036,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                             {/* Dhikr / Repetition Button */}
                             <button
                                 onClick={() => setIsDhikrModalOpen(true)}
-                                className={`h-7 sm:h-8 px-2 rounded-lg border transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                                className={`h-7 sm:h-8 px-1.5 sm:px-2 rounded-lg border transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0 ${
                                     isDhikrActive
                                         ? 'bg-emerald-500/15 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold shadow-2xs'
                                         : 'border-border-default text-text-secondary hover:text-primary hover:bg-surface-subtle'
@@ -1017,7 +1055,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                             {setPlaybackSpeed && (
                                 <button
                                     onClick={handleCycleSpeed}
-                                    className="h-7 sm:h-8 px-2 rounded-lg border border-border-default text-[11px] font-mono font-bold text-text-secondary hover:text-primary hover:bg-surface-subtle transition-colors cursor-pointer flex items-center justify-center"
+                                    className="h-7 sm:h-8 px-1 sm:px-2 rounded-lg border border-border-default text-[10px] sm:text-[11px] font-mono font-bold text-text-secondary hover:text-primary hover:bg-surface-subtle transition-colors cursor-pointer flex items-center justify-center shrink-0"
                                     title="سرعة القراءة"
                                 >
                                     {playbackSpeed}x
@@ -1027,7 +1065,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                             {/* Fullscreen Black/White Focus Reader Button */}
                             <button
                                 onClick={() => setIsFocusModeOpen(true)}
-                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-border-default text-text-secondary hover:text-primary hover:bg-surface-subtle transition-colors cursor-pointer flex items-center justify-center"
+                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-border-default text-text-secondary hover:text-primary hover:bg-surface-subtle transition-colors cursor-pointer flex items-center justify-center shrink-0"
                                 title="تكبير الآية بملء الشاشة"
                                 aria-label="تكبير الآية بملء الشاشة"
                             >
@@ -1037,7 +1075,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                             {/* Close Player (Distinct Rose/Red Color) */}
                             <button 
                                 onClick={onClose} 
-                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/45 hover:bg-rose-600 hover:text-white active:scale-95 transition-all cursor-pointer flex items-center justify-center shadow-2xs"
+                                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/45 hover:bg-rose-600 hover:text-white active:scale-95 transition-all cursor-pointer flex items-center justify-center shadow-2xs shrink-0"
                                 title="إغلاق مشغل الصوت"
                                 aria-label="إغلاق مشغل الصوت"
                             >
