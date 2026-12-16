@@ -525,10 +525,11 @@ const App: React.FC = () => {
                                 if (!playbackInfo) return;
                                 if (playbackInfo.isExplicitPlaylist) {
                                     handleStartPlayback(playbackInfo.playlist, newId, playbackInfo.currentIndex, { isExplicitPlaylist: true });
-                                } else if (playbackInfo.activeJuzNumber) {
+                                } else if (playbackInfo.activeJuzNumber || playbackInfo.activeHizbNumber) {
                                     const currentItem = playbackInfo.playlist[playbackInfo.currentIndex];
                                     handleStartPlayback([], newId, 0, {
                                         targetJuzNumber: playbackInfo.activeJuzNumber,
+                                        targetHizbNumber: playbackInfo.activeHizbNumber,
                                         targetSurahNumber: currentItem?.surah?.number,
                                         targetAyahInSurah: currentItem?.numberInSurah,
                                     });
