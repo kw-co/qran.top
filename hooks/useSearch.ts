@@ -1,7 +1,7 @@
 import { useMemo, useCallback, useRef, useEffect } from 'react';
 import type { Ayah, SurahData, JummalMethod } from '../types';
 import { QURAN_INDEX } from '../quranIndex';
-import { normalizeArabicText, normalizeDigits } from '../utils/text';
+import { normalizeArabicText, normalizeDigits, containsDaggerAlifPattern } from '../utils/text';
 import { loadJummalEngine } from '../utils/jummalLoader';
 import type { CompactWorkerAyah, SearchWorkerRequest, SearchWorkerResponse } from '../workers/searchWorker';
 
@@ -333,7 +333,7 @@ export const useSearch = (
         if (!allQuranData || simpleSearchableAyahs.length === 0) {
             return { results: [], finalSearchEdition: 'quran-simple-clean', targetSurahNumber: undefined, targetMuqattaat: undefined, parsedQuery: undefined };
         }
-        const hasDiacritics = /[\u064B-\u065F]/.test(query);
+        const needsUthmani = /[\u064B-\u065F]/.test(query) || containsDaggerAlifPattern(query);
         const promise = postWorkerRequest<Extract<SearchWorkerResponse, { type: 'SEARCH_TEXT_RESULT' }>>(
             (requestId) => ({
                 type: 'SEARCH_TEXT',
@@ -344,7 +344,7 @@ export const useSearch = (
                 targetMuqattaat,
                 hawameemOnly,
             }),
-            { needUthmani: hasDiacritics }
+            { needUthmani: needsUthmani }
         );
         if (promise) {
             try {

@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import type { Ayah, SurahData, QuranEdition, FontSize, FontStyleType, JummalMethod, NumericSearchMode } from '../types';
 import { SparklesIcon, BookmarkIcon, CopyIcon, CheckIcon, PlayIcon, SpinnerIcon, SpeakerWaveIcon, AncientManuscriptIcon } from './icons';
-import { normalizeArabicText } from '../utils/text';
+import { normalizeArabicText, containsDaggerAlifPattern, normalizeForDaggerAlifSearch, cleanVoweledText } from '../utils/text';
 import * as textUtils from '../utils/text';
 import { getQuranTextStyle } from '../utils/font';
 import { useSettingsContext } from '../contexts/SettingsContext';
@@ -58,14 +58,7 @@ interface SearchResultItemProps {
     isRootSearch?: boolean;
 }
 
-const cleanVoweledWord = (text: string | undefined | null): string => {
-    if (!text) return '';
-    return String(text)
-        .replace(/[\u200A\u2060\u200B]/g, '')
-        .replace(/[\u0610-\u061A\u06D6-\u06ED۝۞۩*٭★☆✪✦✧𖣔܍֍«»﴿﴾\(\)\[\]"'ـ]/g, ' ')
-        .replace(/[ \t]+/g, ' ')
-        .trim();
-};
+const cleanVoweledWord = cleanVoweledText;
 
 const SURAH_MUQATTAAT_MAP: Record<number, string> = {
     2: "الم",
@@ -156,10 +149,11 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
         return () => document.removeEventListener('mousedown', handleOutsideClick);
     }, [jummalPopoverTarget]);
 
-    // Display Uthmani script in Uthmani Jummal / Word-count / Letter-count search modes, otherwise standard Imlaei with tashkeel
+    // Display Uthmani script in Uthmani Dagger-Alif / Jummal / Word-count / Letter-count search modes, otherwise standard Imlaei with tashkeel
     const isUthmaniStatMode = numericMode === 'word_count' || numericMode === 'letter_count';
+    const isDaggerAlifSearch = searchType === 'text' && !isRootSearch && containsDaggerAlifPattern(currentQuery || '');
     const displayAyah = useMemo(() => {
-        if (searchType === 'number' && (jummalMethod || isUthmaniStatMode) && uthmaniData && uthmaniData.length > 0 && ayah.surah) {
+        if ((isDaggerAlifSearch || (searchType === 'number' && (jummalMethod || isUthmaniStatMode))) && uthmaniData && uthmaniData.length > 0 && ayah.surah) {
             const uSurah = uthmaniData.find(s => s.number === ayah.surah!.number);
             const uAyahData = uSurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);
             if (uAyahData && uSurah) {
@@ -208,7 +202,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
             }
         }
         return ayah;
-    }, [ayah, imlaeiSimpleData, displayEditionData, uthmaniData, searchType, jummalMethod, isUthmaniStatMode]);
+    }, [ayah, imlaeiSimpleData, displayEditionData, uthmaniData, searchType, jummalMethod, isUthmaniStatMode, isDaggerAlifSearch]);
 
     // Resolve Madinah Mushaf Page Number (1 to 604)
     const madinahPageNumber = useMemo(() => {
@@ -304,7 +298,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
             ? activeDiacriticFilter.split(',').map(s => cleanVoweledWord(s)).filter(Boolean)
             : [];
         const activePhraseList = (activePhraseFilter && activePhraseFilter !== 'all')
-            ? activePhraseFilter.split(',').map(s => normalizeArabicText(s)).filter(Boolean)
+            ? activePhraseFilter.split(',').map(s => (isDaggerAlifSearch ? normalizeForDaggerAlifSearch(s) : normalizeArabicText(s))).filter(Boolean)
             : [];
 
         const matchedDiacriticWordIndices = new Set<number>();
@@ -344,6 +338,9 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
         if (activePhraseList.length > 0) {
             const nonEmptyNormWords = uthmaniRawWords
                 .map((w, idx) => {
+                    if (isDaggerAlifSearch) {
+                        return { norm: normalizeForDaggerAlifSearch(w), idx };
+                    }
                     const iWord = alignmentInfo[idx]?.imlaeiWord;
                     const norm = isImlaeiSearch && iWord ? normalizeArabicText(iWord) : normalizeArabicText(w);
                     return { norm, idx };
@@ -392,12 +389,20 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
             // In-results filter match check
             let isInResultsFilterMatch = false;
             if (inResultsFilter && inResultsFilter.trim().length > 0) {
-                const filterTokens = normalizeArabicText(inResultsFilter.trim()).split(/\s+/).filter(Boolean);
-                if (filterTokens.length > 0) {
-                    const uNorm = normalizeArabicText(word);
-                    const iWord = alignmentInfo[index]?.imlaeiWord;
-                    const iNorm = iWord ? normalizeArabicText(iWord) : '';
-                    isInResultsFilterMatch = filterTokens.some(token => (uNorm.length > 0 && uNorm.includes(token)) || (iNorm.length > 0 && iNorm.includes(token)));
+                if (containsDaggerAlifPattern(inResultsFilter)) {
+                    const filterTokens = normalizeForDaggerAlifSearch(inResultsFilter.trim()).split(/\s+/).filter(Boolean);
+                    if (filterTokens.length > 0) {
+                        const dNorm = normalizeForDaggerAlifSearch(word);
+                        isInResultsFilterMatch = filterTokens.some(token => dNorm.length > 0 && dNorm.includes(token));
+                    }
+                } else {
+                    const filterTokens = normalizeArabicText(inResultsFilter.trim()).split(/\s+/).filter(Boolean);
+                    if (filterTokens.length > 0) {
+                        const uNorm = normalizeArabicText(word);
+                        const iWord = alignmentInfo[index]?.imlaeiWord;
+                        const iNorm = iWord ? normalizeArabicText(iWord) : '';
+                        isInResultsFilterMatch = filterTokens.some(token => (uNorm.length > 0 && uNorm.includes(token)) || (iNorm.length > 0 && iNorm.includes(token)));
+                    }
                 }
             }
 
@@ -526,6 +531,13 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                     isMatch = matchedDiacriticWordIndices.has(index);
                 } else if (activePhraseList.length > 0) {
                     isMatch = matchedPhraseWordIndices.has(index);
+                } else if (isDaggerAlifSearch) {
+                    const validQueryWords = queryWords.map(normalizeForDaggerAlifSearch).filter(q => q.length > 0);
+                    if (validQueryWords.length > 0) {
+                        const requireExactWord = Boolean(exactMatch && validQueryWords.length === 1);
+                        const dNorm = normalizeForDaggerAlifSearch(word);
+                        isMatch = dNorm.length > 0 && validQueryWords.some(q => requireExactWord ? dNorm === q : dNorm.includes(q));
+                    }
                 } else {
                     const validQueryWords = queryWords.map(normalizeArabicText).filter(q => q.length > 0);
                     if (validQueryWords.length > 0) {

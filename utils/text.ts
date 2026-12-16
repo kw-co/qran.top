@@ -47,8 +47,9 @@ export const cleanAyahSearchQuery = (query: string | undefined | null): string =
     if (!query) return '';
     let cleaned = String(query).trim();
 
-    // Remove wrapping or inner ornate Quranic brackets, quotes, and standard parentheses
-    cleaned = cleaned.replace(/[«»﴿﴾\(\)\[\]"']/g, ' ');
+    // Remove wrapping or inner ornate Quranic brackets, double quotes, and standard parentheses
+    // Note: Keep apostrophes (', ’, ‘), caret (^), and U+0670 (ٰ) intact for Uthmani Dagger-Alif pattern search
+    cleaned = cleaned.replace(/[«»﴿﴾\(\)\[\]"]/g, ' ');
 
     // Strip trailing or leading ayah markers with optional numbers (e.g., ۝١, ۝ 1, *1*, (1), ﴿١﴾)
     cleaned = cleaned.replace(/[۝۞۩*٭★☆✪✦✧𖣔܍֍]?\s*[0-9٠-٩۰-۹]+\s*[۝۞۩*٭★☆✪✦✧𖣔܍֍]?\s*$/, ' ');
@@ -368,6 +369,87 @@ export const normalizeArabicText = (word: string | undefined | null | number): s
     cleaned = cleaned.replace(/ـ/g, '');
 
     return cleaned.trim();
+};
+
+// Unicode Superscript Alef (الألف الخنجرية) and easy-to-type shorthand triggers (', ’, ‘, ^)
+export const DAGGER_ALIF_CHAR = '\u0670';
+const DAGGER_ALIF_TRIGGER_REGEX = /[\u0670'’‘^]/;
+const DAGGER_ALIF_SHORTHAND_REGEX = /['’‘^]/g;
+
+// Detects whether a user search query requests an Uthmani Dagger-Alif (الألف الخنجرية) pattern search
+export const containsDaggerAlifPattern = (query: string | undefined | null): boolean => {
+    if (!query) return false;
+    return DAGGER_ALIF_TRIGGER_REGEX.test(String(query));
+};
+
+// Converts user-typed dagger-alif shorthands (', ’, ‘, ^) into canonical U+0670 (ٰ) for display/matching
+export const canonicalizeDaggerAlifQuery = (query: string | undefined | null): string => {
+    if (!query) return '';
+    return String(query)
+        .replace(DAGGER_ALIF_SHORTHAND_REGEX, DAGGER_ALIF_CHAR)
+        .replace(/\u0670{2,}/g, DAGGER_ALIF_CHAR);
+};
+
+// Formats a dagger-alif query for readable UI display (adds tatweel carrier before a word-initial ٰ so it doesn't render a dotted circle)
+export const formatDaggerAlifPatternForDisplay = (query: string | undefined | null): string => {
+    if (!query) return '';
+    const canonical = canonicalizeDaggerAlifQuery(String(query).trim());
+    return canonical.replace(/(^|\s)\u0670/g, '$1ـ\u0670');
+};
+
+/**
+ * Normalizes Arabic text for Uthmani Dagger-Alif (الألف الخنجرية) pattern matching:
+ * - Preserves U+0670 (ٰ) in exact position (converting shorthands ', ’, ‘, ^ to U+0670)
+ * - Removes invisible kerning characters (Hair Space U+200A, Word Joiner U+2060, ZWSP U+200B) FIRST
+ *   so Uthmani words like عِمۡرَ ٰ⁠نَ and عُدۡوَ ٰ⁠نِ stay intact as single words
+ * - Strips tatweel (ـ), harakat, and Quranic pause/annotation marks so all dagger-alif forms
+ *   (ـٰ,  ٰ⁠, وٰ, ىٰ) normalize uniformly (e.g. الرحمٰن, عمرٰن, عدوٰن, الصلوٰه, موسيٰ)
+ */
+export const normalizeForDaggerAlifSearch = (text: string | undefined | null | number): string => {
+    if (!text) return '';
+    let cleaned = String(text);
+
+    // Strip invisible Uthmani kerning/joiner chars first so Hair Space (U+200A) never splits a word
+    cleaned = cleaned.replace(/[\u200A\u2060\u200B]/g, '');
+
+    // Convert shorthand symbols (', ’, ‘, ^) to canonical Dagger Alif (U+0670)
+    cleaned = cleaned.replace(DAGGER_ALIF_SHORTHAND_REGEX, DAGGER_ALIF_CHAR);
+
+    // Normalize base Arabic letter variations identically to normalizeArabicText
+    cleaned = cleaned.replace(/[أإآٱ]/g, 'ا');
+    cleaned = cleaned.replace(/[یى]/g, 'ي');
+    cleaned = cleaned.replace(/ک/g, 'ك');
+    cleaned = cleaned.replace(/ة/g, 'ه');
+
+    // Remove Quranic decorative symbols, brackets, double quotes, and pause signs (keep U+0670)
+    cleaned = cleaned.replace(/[۝۞۩*٭★☆✪✦✧𖣔܍֍«»﴿﴾\(\)\[\]"ۛ]/g, '');
+
+    // Remove Tashkeel and Quranic annotation marks while preserving U+0670 (Dagger Alif)
+    cleaned = cleaned.replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u08D3-\u08FF]/g, '');
+
+    // Remove Tatweel (Kashida) so مَـٰنِ and مَٰنِ normalize identically to مٰن
+    cleaned = cleaned.replace(/ـ/g, '');
+
+    // Collapse repeated adjacent dagger alifs and normalize ASCII whitespace
+    cleaned = cleaned.replace(/\u0670{2,}/g, DAGGER_ALIF_CHAR);
+    cleaned = cleaned.replace(/[ \t\r\n]+/g, ' ');
+
+    return cleaned.trim();
+};
+
+/**
+ * Cleans vocalized Arabic/Uthmani text for Hudhud ("شيفرة الهدهد") word extraction & matching
+ * while keeping Uthmani intra-word marks (U+0670 dagger alif, U+06E1 sukun, U+06E4 maddah, ـٰ)
+ * intact and never splitting words on Hair Space (U+200A).
+ */
+export const cleanVoweledText = (text: string | undefined | null): string => {
+    if (!text) return '';
+    return String(text)
+        .replace(/[\u200A\u2060\u200B]/g, '')
+        .replace(/[\u0610-\u061A\u06D6-\u06DC\u06DE\u06E9۝۞۩*٭★☆✪✦✧𖣔܍֍«»﴿﴾\(\)\[\]"']/g, '')
+        .replace(/ـ(?!\u0670)/g, '')
+        .replace(/[ \t\r\n]+/g, ' ')
+        .trim();
 };
 
 // This helper strips all diacritics, harakat, tanween, pause marks, and Quranic signs for clean plain text.
