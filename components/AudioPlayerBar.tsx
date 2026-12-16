@@ -43,8 +43,6 @@ export interface AudioPlayerBarProps {
     onFallbackToSecondaryReciter?: () => boolean;
 }
 
-const SPEED_OPTIONS = [1, 1.25, 1.5, 0.75];
-
 export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({ 
     playlist, 
     currentIndex, 
@@ -803,14 +801,6 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         }
     };
 
-    // Speed toggle
-    const handleCycleSpeed = () => {
-        if (!setPlaybackSpeed) return;
-        const currentIdx = SPEED_OPTIONS.indexOf(playbackSpeed);
-        const nextSpeed = SPEED_OPTIONS[(currentIdx + 1) % SPEED_OPTIONS.length];
-        setPlaybackSpeed(nextSpeed);
-    };
-
     // MediaSession metadata update (runs on ayah/reciter change without clearing action handlers)
     useEffect(() => {
         if ('mediaSession' in navigator && currentAyah) {
@@ -1060,17 +1050,6 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                                     </span>
                                 )}
                             </button>
-
-                            {/* Speed Toggle */}
-                            {setPlaybackSpeed && (
-                                <button
-                                    onClick={handleCycleSpeed}
-                                    className="h-7 sm:h-8 px-1 sm:px-2 rounded-lg border border-border-default text-[10px] sm:text-[11px] font-mono font-bold text-text-secondary hover:text-primary hover:bg-surface-subtle transition-colors cursor-pointer flex items-center justify-center shrink-0"
-                                    title="سرعة القراءة"
-                                >
-                                    {playbackSpeed}x
-                                </button>
-                            )}
 
                             {/* Fullscreen Black/White Focus Reader Button */}
                             <button
