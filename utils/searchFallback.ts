@@ -1,6 +1,6 @@
 import type { Ayah, SurahData, JummalMethod } from '../types';
 import { QURAN_INDEX } from '../quranIndex';
-import { normalizeArabicText, normalizeDigits, cleanAyahSearchQuery } from './text';
+import { normalizeArabicText, normalizeDigits, cleanAyahSearchQuery, containsDaggerAlifPattern, normalizeForDaggerAlifSearch } from './text';
 import { levenshtein } from './levenshtein';
 import { findWordsByRoot } from './roots';
 import { matchesDigitSum } from './digitSum';
@@ -162,6 +162,47 @@ export const performTextSearchFallback = (
         const content = cleanAyahSearchQuery(rawContent);
         if (!content) return { results: [], finalSearchEdition: 'quran-simple-clean' };
 
+        const isDaggerAlifQuery = containsDaggerAlifPattern(content);
+        if (isDaggerAlifQuery) {
+            const daggerSearchWords = content
+                .split(/\s+/)
+                .map(normalizeForDaggerAlifSearch)
+                .filter(w => w.length > 0);
+            const uthmaniSource = allQuranData['quran-uthmani-quran-academy'] || allQuranData['quran-uthmani'];
+            if (daggerSearchWords.length === 0 || !uthmaniSource) {
+                return { results: [], finalSearchEdition: 'quran-uthmani-quran-academy' };
+            }
+            const searchPhrase = daggerSearchWords.join(' ');
+            const matchingAyahNumbers: number[] = [];
+            uthmaniSource.forEach(surah => surah.ayahs.forEach((ayah: any) => {
+                if (ayah._daggerNormalizedText === undefined) {
+                    ayah._daggerNormalizedText = normalizeForDaggerAlifSearch(ayah.text);
+                }
+                const ayahText: string = ayah._daggerNormalizedText;
+                if (isExactPhrase) {
+                    if (ayahText.includes(searchPhrase)) {
+                        matchingAyahNumbers.push(ayah.number);
+                    }
+                } else {
+                    let allMatch = true;
+                    for (let w = 0; w < daggerSearchWords.length; w++) {
+                        if (!ayahText.includes(daggerSearchWords[w])) {
+                            allMatch = false;
+                            break;
+                        }
+                    }
+                    if (allMatch) {
+                        matchingAyahNumbers.push(ayah.number);
+                    }
+                }
+            }));
+            const matchingSet = new Set(matchingAyahNumbers);
+            return {
+                results: simpleSearchableAyahs.filter(ayah => matchingSet.has(ayah.number)),
+                finalSearchEdition: 'quran-uthmani-quran-academy',
+            };
+        }
+
         const searchWords = content
             .split(/\s+/)
             .map(normalizeArabicText)
@@ -252,9 +293,10 @@ export const performTextSearchFallback = (
         }
     } else {
         resultObj = executeSearch(finalQuery);
+        const isDaggerQuery = containsDaggerAlifPattern(finalQuery);
         const normalizedQuery = normalizeArabicText(finalQuery);
         const queryLen = normalizedQuery.length;
-        if (resultObj.results.length === 0 && !finalQuery.includes(' ') && !finalQuery.startsWith('"') && queryLen >= 3) {
+        if (!isDaggerQuery && resultObj.results.length === 0 && !finalQuery.includes(' ') && !finalQuery.startsWith('"') && queryLen >= 3) {
             const quranicWordList = getQuranicWordList(simpleSearchableAyahs);
             if (quranicWordList.size > 0) {
                 let minDistance = 3;

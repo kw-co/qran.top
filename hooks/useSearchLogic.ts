@@ -1,7 +1,7 @@
 // FIX: Import useEffect from 'react' to resolve 'Cannot find name' error.
 import { useState, useMemo, useCallback, useEffect, useDeferredValue, useRef } from 'react';
 import type { Ayah } from '../types';
-import { normalizeArabicText, formatSurahNameForDisplay, escapeRegExp, cleanAyahSearchQuery } from '../utils/text';
+import { normalizeArabicText, formatSurahNameForDisplay, escapeRegExp, cleanAyahSearchQuery, containsDaggerAlifPattern, normalizeForDaggerAlifSearch, cleanVoweledText, matchesWordByPosition, type WordPositionMode } from '../utils/text';
 import { safeLocalStorage } from '../utils/storage';
 const SURAH_MUQATTAAT_MAP: Record<number, string> = {
     2: "الم", 3: "الم", 7: "المص", 10: "الر", 11: "الر", 12: "الر", 13: "المر", 14: "الر", 15: "الر",
@@ -94,9 +94,9 @@ const findNeighboringWords = (results: Ayah[], query: string): string[] => {
         .map(([word]) => word);
 };
 
-const getAyahMatchTier = (ayah: Ayah, queryWords: string[]): number => {
+const getAyahMatchTier = (ayah: Ayah, queryWords: string[], getWordsFn: (a: any) => string[] = getNormalizedWords): number => {
     if (!queryWords || queryWords.length === 0) return 0;
-    const words = getNormalizedWords(ayah);
+    const words = getWordsFn(ayah);
     if (words.length === 0) return 2;
     
     const fullQuery = queryWords.join(' ');
@@ -113,15 +113,6 @@ const getAyahMatchTier = (ayah: Ayah, queryWords: string[]): number => {
     return 2;
 };
 
-
-const cleanVoweledText = (text: string | undefined | null): string => {
-    if (!text) return '';
-    return String(text)
-        .replace(/[\u0610-\u061A\u06D6-\u06ED۝۞۩*٭★☆✪✦✧𖣔܍֍«»﴿﴾\(\)\[\]"'ـ]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-};
-
 export const useSearchLogic = (
     query: string, 
     correctedQuery: string | undefined, 
@@ -134,13 +125,82 @@ export const useSearchLogic = (
         phrase?: string;
         diacritic?: string;
         exact?: boolean;
+        pos?: WordPositionMode;
     }
 ) => {
-    const [exactMatch, setExactMatch] = useState(initialFilters?.exact || false);
+    const [exactMatch, setExactMatchRaw] = useState(initialFilters?.exact || false);
+    const [wordPositionMode, setWordPositionModeRaw] = useState<WordPositionMode>(initialFilters?.pos || 'any');
     const [visibleSuggestionsCount, setVisibleSuggestionsCount] = useState(7);
     const [activePhraseFilter, setActivePhraseFilter] = useState(initialFilters?.phrase || 'all');
     const [activeMuqattaatFilter, setActiveMuqattaatFilter] = useState('');
     const [activeDiacriticFilter, setActiveDiacriticFilter] = useState(initialFilters?.diacritic || '');
+
+    const setWordPositionMode = useCallback((mode: WordPositionMode) => {
+        setWordPositionModeRaw(mode);
+        if (mode !== 'any') {
+            setExactMatchRaw(false);
+        }
+        setActiveDiacriticFilter('');
+        setActivePhraseFilter('all');
+    }, []);
+
+    const setExactMatch = useCallback((value: boolean | ((prev: boolean) => boolean)) => {
+        setExactMatchRaw(prev => {
+            const next = typeof value === 'function' ? value(prev) : value;
+            if (next) {
+                setWordPositionModeRaw('any');
+            }
+            return next;
+        });
+    }, []);
+
+    const isDaggerAlifSearch = useMemo(() => {
+        return searchType === 'text' && !isRootSearch && containsDaggerAlifPattern(correctedQuery || query);
+    }, [searchType, isRootSearch, correctedQuery, query]);
+
+    // Fast lookup map of raw Uthmani ayah text when performing an Uthmani Dagger-Alif search
+    const daggerLookup = useMemo(() => {
+        if (!isDaggerAlifSearch || !displayEditionData || displayEditionData.length === 0) {
+            return null;
+        }
+        const rawMap = new Map<string, string>();
+        const normCache = new Map<string, string>();
+        const wordsCache = new Map<string, string[]>();
+        for (let sIdx = 0; sIdx < displayEditionData.length; sIdx++) {
+            const surah = displayEditionData[sIdx];
+            if (!surah?.ayahs) continue;
+            for (let aIdx = 0; aIdx < surah.ayahs.length; aIdx++) {
+                const a = surah.ayahs[aIdx];
+                rawMap.set(`${surah.number}:${a.numberInSurah}`, String(a.text || ''));
+            }
+        }
+        return { rawMap, normCache, wordsCache };
+    }, [isDaggerAlifSearch, displayEditionData]);
+
+    const getEffectiveNormalizedText = useCallback((ayah: any): string => {
+        if (isDaggerAlifSearch && daggerLookup) {
+            const key = `${ayah.surah?.number || 0}:${ayah.numberInSurah || 0}`;
+            const cached = daggerLookup.normCache.get(key);
+            if (cached !== undefined) return cached;
+            const rawText = daggerLookup.rawMap.get(key) || ayah.text || '';
+            const norm = normalizeForDaggerAlifSearch(rawText);
+            daggerLookup.normCache.set(key, norm);
+            return norm;
+        }
+        return getNormalizedText(ayah);
+    }, [isDaggerAlifSearch, daggerLookup]);
+
+    const getEffectiveNormalizedWords = useCallback((ayah: any): string[] => {
+        if (isDaggerAlifSearch && daggerLookup) {
+            const key = `${ayah.surah?.number || 0}:${ayah.numberInSurah || 0}`;
+            const cached = daggerLookup.wordsCache.get(key);
+            if (cached !== undefined) return cached;
+            const words = getEffectiveNormalizedText(ayah).split(' ').filter(Boolean);
+            daggerLookup.wordsCache.set(key, words);
+            return words;
+        }
+        return getNormalizedWords(ayah);
+    }, [isDaggerAlifSearch, daggerLookup, getEffectiveNormalizedText]);
 
     const queryWords = useMemo(() => {
         const finalQuery = correctedQuery || cleanAyahSearchQuery(query) || '';
@@ -148,9 +208,9 @@ export const useSearchLogic = (
             .trim()
             .replace(/"/g, '')
             .split(/\s+/)
-            .map(normalizeArabicText)
+            .map(w => (isDaggerAlifSearch ? normalizeForDaggerAlifSearch(w) : normalizeArabicText(w)))
             .filter(w => w.length > 0);
-    }, [query, correctedQuery]);
+    }, [query, correctedQuery, isDaggerAlifSearch]);
 
     const isSingleWordSearch = queryWords.length === 1;
 
@@ -161,16 +221,22 @@ export const useSearchLogic = (
     // --- FACETED SEARCH FILTERING HELPER ---
     const applyFilters = useCallback((
         sourceResults: Ayah[],
-        options: { skipPhrase?: boolean; skipDiacritic?: boolean; skipMuqattaat?: boolean } = {}
+        options: { skipPhrase?: boolean; skipDiacritic?: boolean; skipMuqattaat?: boolean; skipPosition?: boolean } = {}
     ) => {
         let baseResults = sourceResults;
         
-        // Exact match applies to Text Mode only (base text filtering)
-        if (searchType === 'text' && exactMatch && isSingleWordSearch && !isRootSearch && queryWords.length === 1 && queryWords[0].length > 0) {
-            const normalizedQuery = queryWords.join(' ');
-            const escaped = escapeRegExp(normalizedQuery);
-            const regex = new RegExp(`(^|\\s)${escaped}(\\s|$)`);
-            baseResults = baseResults.filter(ayah => regex.test(getNormalizedText(ayah)));
+        // Exact match or Word-Position filter applies to single-word non-root Text Mode
+        if (searchType === 'text' && isSingleWordSearch && !isRootSearch && queryWords.length === 1 && queryWords[0].length > 0) {
+            const qWord = queryWords[0];
+            if (exactMatch) {
+                const escaped = escapeRegExp(qWord);
+                const regex = new RegExp(`(^|\\s)${escaped}(\\s|$)`);
+                baseResults = baseResults.filter(ayah => regex.test(getEffectiveNormalizedText(ayah)));
+            } else if (!options.skipPosition && wordPositionMode !== 'any') {
+                baseResults = baseResults.filter(ayah =>
+                    getEffectiveNormalizedWords(ayah).some(w => matchesWordByPosition(w, qWord, wordPositionMode, false))
+                );
+            }
         }
         
         let filtered = baseResults;
@@ -180,9 +246,13 @@ export const useSearchLogic = (
             const dFilters = activeDiacriticFilter.split(',').map(f => cleanVoweledText(f)).filter(Boolean);
             if (dFilters.length > 0) {
                 filtered = filtered.filter(ayah => {
-                    const displaySurah = displayEditionData?.find((s: any) => s.number === ayah.surah?.number);
-                    const displayAyah = displaySurah?.ayahs.find((a: any) => a.numberInSurah === ayah.numberInSurah);
-                    const targetText = String(displayAyah?.text || ayah.text || '');
+                    const key = `${ayah.surah?.number || 0}:${ayah.numberInSurah || 0}`;
+                    let targetText = daggerLookup?.rawMap.get(key);
+                    if (targetText === undefined) {
+                        const displaySurah = displayEditionData?.find((s: any) => s.number === ayah.surah?.number);
+                        const displayAyah = displaySurah?.ayahs.find((a: any) => a.numberInSurah === ayah.numberInSurah);
+                        targetText = String(displayAyah?.text || ayah.text || '');
+                    }
                     const cleanAyahText = cleanVoweledText(targetText);
                     const ayahWords = cleanAyahText.split(' ').filter(Boolean);
 
@@ -216,12 +286,12 @@ export const useSearchLogic = (
             if (filters.length > 0) {
                 if (isRootSearch || isSingleWordSearch) {
                     filtered = filtered.filter(ayah => {
-                        const ayahWords = getNormalizedWords(ayah);
+                        const ayahWords = getEffectiveNormalizedWords(ayah);
                         return filters.some(f => ayahWords.includes(f));
                     });
                 } else {
                     filtered = filtered.filter(ayah => {
-                        const normalizedText = getNormalizedText(ayah);
+                        const normalizedText = getEffectiveNormalizedText(ayah);
                         return filters.some(f => normalizedText.includes(f));
                     });
                 }
@@ -229,7 +299,35 @@ export const useSearchLogic = (
         }
 
         return filtered;
-    }, [searchType, exactMatch, isSingleWordSearch, isRootSearch, queryWords, activeDiacriticFilter, displayEditionData, activeMuqattaatFilter, activePhraseFilter]);
+    }, [searchType, exactMatch, wordPositionMode, isSingleWordSearch, isRootSearch, queryWords, activeDiacriticFilter, displayEditionData, daggerLookup, activeMuqattaatFilter, activePhraseFilter, getEffectiveNormalizedText, getEffectiveNormalizedWords]);
+
+    const positionCounts = useMemo(() => {
+        if (searchType !== 'text' || isRootSearch || !isSingleWordSearch || !queryWords[0]) {
+            return { any: 0, start: 0, middle: 0, end: 0 };
+        }
+        const qWord = queryWords[0];
+        const pool = applyFilters(deferredResults, { skipDiacritic: true, skipPhrase: true, skipPosition: true });
+        let start = 0;
+        let middle = 0;
+        let end = 0;
+        for (let i = 0; i < pool.length; i++) {
+            const words = getEffectiveNormalizedWords(pool[i]);
+            let hasStart = false;
+            let hasMiddle = false;
+            let hasEnd = false;
+            for (let j = 0; j < words.length; j++) {
+                const w = words[j];
+                if (!hasStart && matchesWordByPosition(w, qWord, 'start', false)) hasStart = true;
+                if (!hasMiddle && matchesWordByPosition(w, qWord, 'middle', false)) hasMiddle = true;
+                if (!hasEnd && matchesWordByPosition(w, qWord, 'end', false)) hasEnd = true;
+                if (hasStart && hasMiddle && hasEnd) break;
+            }
+            if (hasStart) start++;
+            if (hasMiddle) middle++;
+            if (hasEnd) end++;
+        }
+        return { any: pool.length, start, middle, end };
+    }, [searchType, isRootSearch, isSingleWordSearch, queryWords, deferredResults, applyFilters, getEffectiveNormalizedWords]);
 
     const phraseFilters = useMemo(() => {
         if (searchType === 'number' || queryWords.length === 0) {
@@ -269,10 +367,10 @@ export const useSearchLogic = (
             const queryWord = queryWords[0];
             const wordMap = new Map<string, number>();
             currentResults.forEach(ayah => {
-                const ayahWords = getNormalizedWords(ayah);
+                const ayahWords = getEffectiveNormalizedWords(ayah);
                 const matchedInAyah = new Set<string>();
                 ayahWords.forEach(word => {
-                    if (exactMatch ? word === queryWord : word.includes(queryWord)) {
+                    if (matchesWordByPosition(word, queryWord, wordPositionMode, exactMatch)) {
                         matchedInAyah.add(word);
                     }
                 });
@@ -297,10 +395,10 @@ export const useSearchLogic = (
         
         const phrasesToConsider = new Set<string>();
         currentResults.forEach(ayah => {
-            const ayahWords = getNormalizedWords(ayah);
+            const ayahWords = getEffectiveNormalizedWords(ayah);
             const indices: number[] = [];
             ayahWords.forEach((word, index) => {
-                if (queryWords.includes(word)) {
+                if (isDaggerAlifSearch ? queryWords.some(q => word.includes(q)) : queryWords.includes(word)) {
                     indices.push(index);
                 }
             });
@@ -320,26 +418,26 @@ export const useSearchLogic = (
 
         const allPhraseCounts: { phrase: string; count: number }[] = [];
         phrasesToConsider.forEach(phrase => {
-            const count = currentResults.filter(ayah => getNormalizedText(ayah).includes(phrase)).length;
+            const count = currentResults.filter(ayah => getEffectiveNormalizedText(ayah).includes(phrase)).length;
             allPhraseCounts.push({ phrase, count });
         });
 
         return allPhraseCounts.sort((a, b) => b.count - a.count).filter(item => item.count > 0);
-    }, [deferredResults, queryWords, searchType, isRootSearch, isSingleWordSearch, exactMatch, activePhraseFilter, applyFilters]);
+    }, [deferredResults, queryWords, searchType, isRootSearch, isSingleWordSearch, isDaggerAlifSearch, exactMatch, wordPositionMode, activePhraseFilter, applyFilters, getEffectiveNormalizedWords, getEffectiveNormalizedText]);
 
     const displayedResults = useMemo(() => {
         let filtered = [...applyFilters(activeResults)];
         
         if (searchType === 'text' && queryWords.length > 0) {
             filtered.sort((a, b) => {
-                const tierA = getAyahMatchTier(a, queryWords);
-                const tierB = getAyahMatchTier(b, queryWords);
+                const tierA = getAyahMatchTier(a, queryWords, getEffectiveNormalizedWords);
+                const tierB = getAyahMatchTier(b, queryWords, getEffectiveNormalizedWords);
                 if (tierA !== tierB) return tierA - tierB;
                 return 0; 
             });
         }
         return filtered;
-    }, [activeResults, queryWords, searchType, applyFilters]);
+    }, [activeResults, queryWords, searchType, applyFilters, getEffectiveNormalizedWords]);
 
     const baseUnfilteredCount = useMemo(() => {
         return applyFilters(activeResults, { skipDiacritic: true, skipPhrase: true }).length;
@@ -382,12 +480,17 @@ export const useSearchLogic = (
             }
         } else {
             for (const ayah of currentResults) {
-                const displaySurah = displayEditionData?.find((s: any) => s.number === ayah.surah?.number);
-                const displayAyah = displaySurah?.ayahs.find((a: any) => a.numberInSurah === ayah.numberInSurah);
-                const targetText = cleanVoweledText(displayAyah?.text || ayah.text);
+                const key = `${ayah.surah?.number || 0}:${ayah.numberInSurah || 0}`;
+                let rawAyahText = daggerLookup?.rawMap.get(key);
+                if (rawAyahText === undefined) {
+                    const displaySurah = displayEditionData?.find((s: any) => s.number === ayah.surah?.number);
+                    const displayAyah = displaySurah?.ayahs.find((a: any) => a.numberInSurah === ayah.numberInSurah);
+                    rawAyahText = displayAyah?.text || ayah.text;
+                }
+                const targetText = cleanVoweledText(rawAyahText);
                 
                 const rawWords = targetText.split(' ').filter(Boolean);
-                const normWords = rawWords.map(w => normalizeArabicText(w));
+                const normWords = rawWords.map(w => (isDaggerAlifSearch ? normalizeForDaggerAlifSearch(w) : normalizeArabicText(w)));
                 const matchedInAyah = new Set<string>();
                 
                 for (let i = 0; i <= normWords.length - numQueryWords; i++) {
@@ -396,11 +499,18 @@ export const useSearchLogic = (
                         if (isSingleWordSearch) {
                             const wNorm = normWords[i];
                             const qNorm = queryWords[0];
-                            if (exactMatch ? wNorm !== qNorm : !wNorm.includes(qNorm)) {
+                            if (!matchesWordByPosition(wNorm, qNorm, wordPositionMode, exactMatch)) {
                                 match = false;
                                 break;
                             }
                             if (activePFilters.length > 0 && !activePFilters.includes(wNorm)) {
+                                match = false;
+                                break;
+                            }
+                        } else if (isDaggerAlifSearch) {
+                            const wNorm = normWords[i + j];
+                            const qNorm = queryWords[j];
+                            if (exactMatch ? wNorm !== qNorm : !wNorm.includes(qNorm)) {
                                 match = false;
                                 break;
                             }
@@ -436,38 +546,71 @@ export const useSearchLogic = (
         return Array.from(variantsMap.entries())
             .map(([word, count]) => ({ word, count }))
             .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
-    }, [deferredResults, queryWords, searchType, isRootSearch, isSingleWordSearch, displayEditionData, activePhraseFilter, exactMatch, activeDiacriticFilter, applyFilters]);
+    }, [deferredResults, queryWords, searchType, isRootSearch, isSingleWordSearch, isDaggerAlifSearch, displayEditionData, daggerLookup, activePhraseFilter, exactMatch, wordPositionMode, activeDiacriticFilter, applyFilters]);
 
     const occurrencesMap = useMemo(() => {
         if (searchType === 'number' || !query) return [];
         
-        const transformedQuery = normalizeArabicText(String(correctedQuery || query)).replace(/"/g, '');
+        const rawQueryStr = String(correctedQuery || query).replace(/"/g, '');
+        const transformedQuery = isDaggerAlifSearch
+            ? normalizeForDaggerAlifSearch(rawQueryStr)
+            : normalizeArabicText(rawQueryStr);
         if (!transformedQuery) return [];
 
         const occurrences: { itemIndex: number; wordIndex: number; }[] = [];
-        const searchTerms = transformedQuery.split(' ');
+        const searchTerms = transformedQuery.split(' ').filter(Boolean);
+        if (searchTerms.length === 0) return [];
 
         displayedResults.forEach((resultAyah, itemIndex) => {
-            const ayahWords = getNormalizedWords(resultAyah);
+            const ayahWords = getEffectiveNormalizedWords(resultAyah);
             
             for (let i = 0; i <= ayahWords.length - searchTerms.length; i++) {
-                const slice = ayahWords.slice(i, i + searchTerms.length);
-                if (slice.join(' ') === searchTerms.join(' ')) {
-                    occurrences.push({ itemIndex, wordIndex: i });
+                if (searchTerms.length === 1 && !isRootSearch && (isDaggerAlifSearch || wordPositionMode !== 'any')) {
+                    if (matchesWordByPosition(ayahWords[i], searchTerms[0], wordPositionMode, exactMatch)) {
+                        occurrences.push({ itemIndex, wordIndex: i });
+                    }
+                } else if (isDaggerAlifSearch) {
+                    let allMatch = true;
+                    for (let j = 0; j < searchTerms.length; j++) {
+                        if (!ayahWords[i + j].includes(searchTerms[j])) {
+                            allMatch = false;
+                            break;
+                        }
+                    }
+                    if (allMatch) {
+                        occurrences.push({ itemIndex, wordIndex: i });
+                    }
+                } else {
+                    const slice = ayahWords.slice(i, i + searchTerms.length);
+                    if (slice.join(' ') === searchTerms.join(' ')) {
+                        occurrences.push({ itemIndex, wordIndex: i });
+                    }
                 }
             }
         });
         return occurrences;
-    }, [displayedResults, query, correctedQuery, searchType]);
+    }, [displayedResults, query, correctedQuery, searchType, isRootSearch, isDaggerAlifSearch, wordPositionMode, exactMatch, getEffectiveNormalizedWords]);
 
     const totalOccurrences = occurrencesMap.length;
 
     const generalOccurrences = useMemo(() => {
         if (searchType === 'number' || queryWords.length === 0) return 0;
         let count = 0;
+        if (isSingleWordSearch && !isRootSearch && (wordPositionMode !== 'any' || exactMatch)) {
+            const qWord = queryWords[0];
+            for (let i = 0; i < displayedResults.length; i++) {
+                const ayahWords = getEffectiveNormalizedWords(displayedResults[i]);
+                for (let j = 0; j < ayahWords.length; j++) {
+                    if (matchesWordByPosition(ayahWords[j], qWord, wordPositionMode, exactMatch)) {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
         const nWords = queryWords.length;
         for (let i = 0; i < displayedResults.length; i++) {
-            const ayahText = getNormalizedText(displayedResults[i]);
+            const ayahText = getEffectiveNormalizedText(displayedResults[i]);
             for (let w = 0; w < nWords; w++) {
                 const word = queryWords[w];
                 let idx = ayahText.indexOf(word);
@@ -478,14 +621,14 @@ export const useSearchLogic = (
             }
         }
         return count;
-    }, [displayedResults, queryWords, searchType]);
+    }, [displayedResults, queryWords, searchType, isSingleWordSearch, isRootSearch, wordPositionMode, exactMatch, getEffectiveNormalizedText, getEffectiveNormalizedWords]);
 
     const exactOccurrences = useMemo(() => {
         if (searchType === 'number' || queryWords.length === 0) return 0;
         let count = 0;
         const wordSet = new Set(queryWords);
         for (let i = 0; i < displayedResults.length; i++) {
-            const ayahWords = getNormalizedWords(displayedResults[i]);
+            const ayahWords = getEffectiveNormalizedWords(displayedResults[i]);
             for (let j = 0; j < ayahWords.length; j++) {
                 if (wordSet.has(ayahWords[j])) {
                     count++;
@@ -493,12 +636,12 @@ export const useSearchLogic = (
             }
         }
         return count;
-    }, [displayedResults, queryWords, searchType]);
+    }, [displayedResults, queryWords, searchType, getEffectiveNormalizedWords]);
 
     const neighboringWords = useMemo(() => {
-        if (searchType === 'number' || !isSingleWordSearch) return [];
+        if (searchType === 'number' || !isSingleWordSearch || isDaggerAlifSearch) return [];
         return findNeighboringWords(displayedResults, correctedQuery || query);
-    }, [displayedResults, query, correctedQuery, searchType, isSingleWordSearch]);
+    }, [displayedResults, query, correctedQuery, searchType, isSingleWordSearch, isDaggerAlifSearch]);
     
     const handleShowMore = () => setVisibleSuggestionsCount(prev => prev + 7);
 
@@ -572,12 +715,27 @@ export const useSearchLogic = (
             setActivePhraseFilter('all');
             setActiveDiacriticFilter('');
             setActiveMuqattaatFilter('');
+            setWordPositionModeRaw(initialFilters?.pos || 'any');
             setVisibleSuggestionsCount(7);
         }
-    }, [query, correctedQuery, isRootSearch]);
+    }, [query, correctedQuery, isRootSearch, initialFilters?.pos]);
+
+    // Sync wordPositionMode if URL pos parameter changes on the same query (e.g. searching *^ن right after ^ن or vice versa)
+    const prevInitialPosRef = useRef<WordPositionMode | undefined>(initialFilters?.pos);
+    useEffect(() => {
+        if (initialFilters?.pos !== prevInitialPosRef.current) {
+            prevInitialPosRef.current = initialFilters?.pos;
+            const nextPos: WordPositionMode = initialFilters?.pos || 'any';
+            setWordPositionModeRaw(nextPos);
+            if (nextPos !== 'any') setExactMatchRaw(false);
+            setActiveDiacriticFilter('');
+            setActivePhraseFilter('all');
+        }
+    }, [initialFilters?.pos]);
 
     return {
         exactMatch, setExactMatch,
+        wordPositionMode, setWordPositionMode, positionCounts,
         visibleSuggestionsCount, handleShowMore,
         activePhraseFilter, setActivePhraseFilter,
         activeMuqattaatFilter, setActiveMuqattaatFilter,
