@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useDeferredValue, useCallb
 import type { Ayah, SurahData, SavedAyahItem, SavedSearchItem, JummalMethod, NumericSearchMode } from '../types';
 import type { JummalMatchedWordVariant } from '../hooks/useSearch';
 import { SearchIcon, ClearIcon, DocumentDuplicateIcon } from './icons';
-import { normalizeArabicText, formatSurahNameForDisplay, formatAyahForCopy, copyToClipboard, normalizeDigits, containsDaggerAlifPattern, normalizeForDaggerAlifSearch } from '../utils/text';
+import { normalizeArabicText, formatSurahNameForDisplay, formatAyahForCopy, copyToClipboard, normalizeDigits, containsDaggerAlifPattern, normalizeForDaggerAlifSearch, type WordPositionMode } from '../utils/text';
 import { useJummalEngine } from '../utils/jummalLoader';
 import { useSearchLogic } from '../hooks/useSearchLogic';
 import { useSettingsContext } from '../contexts/SettingsContext';
@@ -104,10 +104,14 @@ export const SearchView: React.FC<SearchViewProps> = ({
       const qIndex = hash.indexOf('?');
       const params = qIndex !== -1 ? new URLSearchParams(hash.substring(qIndex + 1)) : queryParams;
       if (!params) return {};
+      const rawPos = params.get('pos');
+      const pos: WordPositionMode | undefined =
+        rawPos === 'start' || rawPos === 'middle' || rawPos === 'end' ? rawPos : undefined;
       return {
         phrase: params.get('phrase') || params.get('p') || undefined,
         diacritic: params.get('diacritic') || params.get('d') || undefined,
         exact: (params.get('exact') === '1' || params.get('exact') === 'true') ? true : undefined,
+        pos,
         sort: (params.get('sort') === 'freq' ? 'freq' : 'alpha') as 'alpha' | 'freq',
         tab: (params.get('tab') === 'phrases' ? 'phrases' : 'diacritics') as 'phrases' | 'diacritics',
       };
@@ -134,6 +138,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
   const {
     exactMatch, setExactMatch,
+    wordPositionMode, setWordPositionMode, positionCounts,
     visibleSuggestionsCount, handleShowMore,
     activePhraseFilter, setActivePhraseFilter, activeMuqattaatFilter, setActiveMuqattaatFilter, activeDiacriticFilter, setActiveDiacriticFilter, diacriticVariants,
     queryWords, isSingleWordSearch,
@@ -151,6 +156,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
       phrase: initialFilters.phrase,
       diacritic: initialFilters.diacritic,
       exact: initialFilters.exact,
+      pos: initialFilters.pos,
     }
   );
 
@@ -179,6 +185,9 @@ export const SearchView: React.FC<SearchViewProps> = ({
         params.set('w', position.wordIndex.toString());
       }
       if (exactMatch) params.set('exact', '1');
+      if (wordPositionMode && wordPositionMode !== 'any' && !exactMatch) {
+        params.set('pos', wordPositionMode);
+      }
       if (activePhraseFilter && activePhraseFilter !== 'all') {
         params.set('phrase', activePhraseFilter);
       }
@@ -198,7 +207,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   }, [
     query, correctedQuery,
     searchType, isRootSearch, targetSurahNumber, position,
-    exactMatch, activePhraseFilter, activeDiacriticFilter
+    exactMatch, wordPositionMode, activePhraseFilter, activeDiacriticFilter
   ]);
 
   const handleShareSearch = useCallback(() => {
@@ -241,7 +250,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   // Reset pagination whenever query, filters or sorting change
   useEffect(() => {
     setVisibleCount(INITIAL_BATCH_SIZE);
-  }, [query, correctedQuery, activePhraseFilter, activeDiacriticFilter, activeMuqattaatFilter, exactMatch, searchType, isRootSearch, inResultsFilter, numericMode, searchRangeMax, jummalMethod, jummalScope, activeJummalCleanWords]);
+  }, [query, correctedQuery, activePhraseFilter, activeDiacriticFilter, activeMuqattaatFilter, exactMatch, wordPositionMode, searchType, isRootSearch, inResultsFilter, numericMode, searchRangeMax, jummalMethod, jummalScope, activeJummalCleanWords]);
 
   const sortedJummalWords = useMemo(() => {
     if (!jummalMatchedWords || jummalMatchedWords.length === 0) return [];
@@ -748,6 +757,10 @@ export const SearchView: React.FC<SearchViewProps> = ({
           onNeighborClick={(word) => onNewSearch(`${editableQuery.trim()} ${word}`)}
           isRootSearch={isRootSearch}
           isDaggerAlifSearch={isDaggerAlifSearch}
+          isSingleWordSearch={isSingleWordSearch}
+          wordPositionMode={wordPositionMode}
+          onChangeWordPositionMode={setWordPositionMode}
+          positionCounts={positionCounts}
         />
       )}
 
@@ -926,6 +939,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       activeDiacriticFilter={activeDiacriticFilter}
                       activePhraseFilter={activePhraseFilter}
                       exactMatch={exactMatch}
+                      wordPositionMode={wordPositionMode}
                       isRootSearch={isRootSearch}
                     />
                   );
