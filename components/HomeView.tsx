@@ -12,6 +12,7 @@ import {
   PauseIcon,
 } from './icons';
 import { useSettingsContext } from '../contexts/SettingsContext';
+import { useResearchData } from '../hooks/useResearchData';
 import { normalizeArabicText, formatSurahNameForDisplay, normalizeDigits } from '../utils/text';
 import type { PageMetadata } from '../data/madinahPagesData';
 import type { SajdahInfo } from '../data/quranSymbolsData';
@@ -128,6 +129,7 @@ const HomeView: React.FC<HomeViewProps> = ({
   const [copiedDuaaSecondary, setCopiedDuaaSecondary] = useState(false);
 
   const { setFontStyle, setSelectedEdition, selectedAudioEdition } = useSettingsContext();
+  const researchData = useResearchData();
   const [tabBundleData, setTabBundleData] = useState<HomeTabBundleData | null>(null);
 
   const handlePlayJuz = (juzNumber: number) => {
@@ -370,7 +372,11 @@ const HomeView: React.FC<HomeViewProps> = ({
           <ul className="grid gap-2.5 sm:gap-3 grid-cols-2 min-[450px]:grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {filteredSurahs.length > 0 ? (
               filteredSurahs.map(surah => (
-                <SurahListItem key={surah.number} surah={surah} />
+                <SurahListItem
+                  key={surah.number}
+                  surah={surah}
+                  surahResearch={researchData ? researchData[surah.number] : null}
+                />
               ))
             ) : (
               <li className="col-span-full py-12 text-center text-text-secondary bg-surface rounded-2xl border border-border-default p-6 space-y-2">

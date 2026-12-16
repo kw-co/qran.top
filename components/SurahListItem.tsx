@@ -1,17 +1,16 @@
 import React from 'react';
 import type { SurahReference } from '../types';
+import type { ResearchData } from '../data/researchData';
 import { formatSurahNameForDisplay } from '../utils/text';
-import { useResearchData } from '../hooks/useResearchData';
 import { UnifiedSurahBadge, UnifiedAyahIcon } from './QuranUnifiedBadges';
 
 interface SurahListItemProps {
   surah: SurahReference;
+  surahResearch?: ResearchData | null;
 }
 
-const SurahListItem: React.FC<SurahListItemProps> = ({ surah }) => {
+const SurahListItem: React.FC<SurahListItemProps> = React.memo(({ surah, surahResearch = null }) => {
   const formattedName = formatSurahNameForDisplay(surah.name);
-  const researchData = useResearchData();
-  const surahResearch = researchData ? researchData[surah.number] : null;
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
@@ -49,6 +48,8 @@ const SurahListItem: React.FC<SurahListItemProps> = ({ surah }) => {
       </a>
     </li>
   );
-};
+});
+
+SurahListItem.displayName = 'SurahListItem';
 
 export default SurahListItem;

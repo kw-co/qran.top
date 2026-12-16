@@ -187,6 +187,33 @@ export async function ensurePageFontLoaded(pageNum: number): Promise<boolean> {
  * so that turning pages is instantaneous with zero rendering lag.
  */
 export function preloadAdjacentPageFonts(currentPage: number) {
+    if (typeof navigator !== 'undefined') {
+        if (!navigator.onLine) return;
+        const conn = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+        if (conn) {
+            const eff = typeof conn.effectiveType === 'string' ? conn.effectiveType.toLowerCase() : '';
+            // Preserve mobile data and keep active reading responsive on 2G / Save-Data
+            if (conn.saveData || eff === 'slow-2g' || eff === '2g') {
+                return;
+            }
+            if (eff === '3g') {
+                const nextPage = currentPage + 1;
+                if (nextPage <= TOTAL_PAGES) {
+                    const scheduleNext = () => {
+                        cacheSingleMushafPageFont(nextPage, true).catch(() => {});
+                        prefetchPageVersesV4Silent(nextPage).catch(() => {});
+                    };
+                    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+                        (window as any).requestIdleCallback(scheduleNext, { timeout: 2500 });
+                    } else {
+                        setTimeout(scheduleNext, 800);
+                    }
+                }
+                return;
+            }
+        }
+    }
+
     const pagesToPreload = [
         currentPage + 1,
         currentPage - 1,
@@ -194,9 +221,17 @@ export function preloadAdjacentPageFonts(currentPage: number) {
         currentPage - 2
     ].filter(p => p >= 1 && p <= TOTAL_PAGES);
 
-    for (const page of pagesToPreload) {
-        cacheSingleMushafPageFont(page, true).catch(() => {});
-        prefetchPageVersesV4Silent(page).catch(() => {});
+    const runPreload = () => {
+        for (const page of pagesToPreload) {
+            cacheSingleMushafPageFont(page, true).catch(() => {});
+            prefetchPageVersesV4Silent(page).catch(() => {});
+        }
+    };
+
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+        (window as any).requestIdleCallback(runPreload, { timeout: 2000 });
+    } else {
+        setTimeout(runPreload, 400);
     }
 }
 

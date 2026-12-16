@@ -13,6 +13,35 @@ const CORE_EDITIONS: QuranEdition[] = [
     { identifier: "quran-uthmani-quran-academy", language: "ar", name: "الرسم العثماني", englishName: "Uthmani (Quran Academy)", format: "text", type: "quran", direction: "rtl", sourceApi: "alquran.cloud" }
 ];
 
+const isLowBandwidthConnection = (): boolean => {
+    if (typeof navigator === 'undefined') return false;
+    const conn = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+    if (!conn) return false;
+    if (conn.saveData) return true;
+    const effectiveType = typeof conn.effectiveType === 'string' ? conn.effectiveType.toLowerCase() : '';
+    if (effectiveType === 'slow-2g' || effectiveType === '2g' || effectiveType === '3g') {
+        return true;
+    }
+    if (typeof conn.downlink === 'number' && conn.downlink > 0 && conn.downlink < 1.2) {
+        return true;
+    }
+    return false;
+};
+
+const getAdaptiveTimeoutMs = (): number => {
+    if (typeof navigator === 'undefined') return 25000;
+    const conn = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+    if (!conn) return 25000;
+    const effectiveType = typeof conn.effectiveType === 'string' ? conn.effectiveType.toLowerCase() : '';
+    if (conn.saveData || effectiveType === 'slow-2g' || effectiveType === '2g') {
+        return 45000;
+    }
+    if (effectiveType === '3g') {
+        return 32000;
+    }
+    return 25000;
+};
+
 export const useQuranData = () => {
     const [allQuranData, setAllQuranData] = useState<{ [key: string]: SurahData[] } | null>(null);
     const [isInitialLoading, setIsInitialLoading] = useState(false);
@@ -22,17 +51,18 @@ export const useQuranData = () => {
     const [dataSourceStatus, setDataSourceStatus] = useState<'primary' | 'fallback'>('primary');
     const [availableEditions] = useState<QuranEdition[]>(CORE_EDITIONS);
 
+    const loadedEditionsRef = useRef<Set<string>>(new Set());
+    const inFlightRef = useRef<Map<string, Promise<SurahData[] | null>>>(new Map());
+
     const getEditionUrl = useCallback((edition: QuranEdition): string => {
         const { identifier } = edition;
         return `https://api.alquran.cloud/v1/quran/${identifier}`;
     }, []);
 
-    const getEditionFallbackUrls = useCallback((edition: QuranEdition): string[] => {
+    const getEditionUrlsOrdered = useCallback((edition: QuranEdition): string[] => {
         const { identifier } = edition;
         return [
             `https://api.alquran.cloud/v1/quran/${identifier}`,
-            `https://cdn.islamic.network/quran/api/v1/quran/${identifier}`,
-            `https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/ar-${identifier}.json`
         ];
     }, []);
 
@@ -75,12 +105,11 @@ export const useQuranData = () => {
 
     // Helper: Try reading from CacheStorage if IndexedDB was cleared but SW cache still has it
     const tryReadFromCacheStorage = useCallback(async (editionIdentifier: string): Promise<SurahData[] | null> => {
-        if (!('caches' in window)) return null;
+        if (typeof window === 'undefined' || !('caches' in window)) return null;
         try {
             const urls = [
                 `https://api.alquran.cloud/v1/quran/${editionIdentifier}`,
                 `https://cdn.islamic.network/quran/api/v1/quran/${editionIdentifier}`,
-                `https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/ar-${editionIdentifier}.json`
             ];
             for (const url of urls) {
                 const match = await caches.match(url);
@@ -97,89 +126,126 @@ export const useQuranData = () => {
         return null;
     }, []);
 
-    const fetchCustomEditionData = useCallback(async (editionIdentifier: string, forceRefresh = false) => {
-        if (!forceRefresh && (allQuranData?.[editionIdentifier] || loadingEditions.includes(editionIdentifier))) {
-            return;
+    const fetchCustomEditionData = useCallback(async (editionIdentifier: string, forceRefresh = false): Promise<SurahData[] | null> => {
+        if (!forceRefresh && loadedEditionsRef.current.has(editionIdentifier)) {
+            return null;
         }
 
-        // Step 1: Instant Offline-First check in IndexedDB
-        if (!forceRefresh) {
-            try {
-                const cachedFromDb = await idbGet<SurahData[]>(`edition_${editionIdentifier}`);
-                if (cachedFromDb && Array.isArray(cachedFromDb) && cachedFromDb.length > 0) {
-                    setAllQuranData(prev => ({ ...prev, [editionIdentifier]: cachedFromDb }));
-                    return;
-                }
-            } catch {}
-
-            // Step 2: Check CacheStorage backup before touching the network
-            const cachedFromSw = await tryReadFromCacheStorage(editionIdentifier);
-            if (cachedFromSw && cachedFromSw.length > 0) {
-                setAllQuranData(prev => ({ ...prev, [editionIdentifier]: cachedFromSw }));
-                return;
-            }
+        const existingInFlight = inFlightRef.current.get(editionIdentifier);
+        if (existingInFlight && !forceRefresh) {
+            return existingInFlight;
         }
 
-        // Step 3: If device is offline and no local copy exists yet
-        if (typeof navigator !== 'undefined' && !navigator.onLine) {
-            setDataSourceStatus('fallback');
-            return;
-        }
-
-        setLoadingEditions(prev => (prev.includes(editionIdentifier) ? prev : [...prev, editionIdentifier]));
-        setError(null);
-
-        const editionToFetch = availableEditions.find(e => e.identifier === editionIdentifier);
-        if (!editionToFetch) {
-            setLoadingEditions(prev => prev.filter(id => id !== editionIdentifier));
-            return;
-        }
-
-        const urls = getEditionFallbackUrls(editionToFetch);
-        let successSurahs: SurahData[] | null = null;
-        let lastError: any = null;
-
-        try {
-            successSurahs = await Promise.any(urls.map(async (url) => {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 8000);
+        const task = (async (): Promise<SurahData[] | null> => {
+            // Step 1: Instant Offline-First check in IndexedDB
+            if (!forceRefresh) {
                 try {
-                    const response = await fetch(url, { signal: controller.signal });
-                    if (!response.ok) throw new Error(`Network error ${response.status}`);
-                    const apiData = await response.json();
-                    const surahs = processApiData(apiData);
-                    if (surahs && surahs.length > 0) return surahs;
-                    throw new Error("Invalid data");
-                } finally {
-                    clearTimeout(timer);
-                }
-            }));
-        } catch (err) {
-            lastError = err;
-        }
+                    const cachedFromDb = await idbGet<SurahData[]>(`edition_${editionIdentifier}`);
+                    if (cachedFromDb && Array.isArray(cachedFromDb) && cachedFromDb.length > 0) {
+                        loadedEditionsRef.current.add(editionIdentifier);
+                        setAllQuranData(prev => ({ ...(prev || {}), [editionIdentifier]: cachedFromDb }));
+                        return cachedFromDb;
+                    }
+                } catch {}
 
-        if (successSurahs) {
-            reportNetworkDegraded(false);
-            setAllQuranData(prev => ({ ...prev, [editionIdentifier]: successSurahs! }));
-            setDataSourceStatus('primary');
-            idbSet(`edition_${editionIdentifier}`, successSurahs).catch(() => {});
-        } else {
-            if (typeof navigator !== 'undefined' && navigator.onLine) {
-                reportNetworkDegraded(true);
+                // Step 2: Check CacheStorage backup before touching the network
+                const cachedFromSw = await tryReadFromCacheStorage(editionIdentifier);
+                if (cachedFromSw && cachedFromSw.length > 0) {
+                    loadedEditionsRef.current.add(editionIdentifier);
+                    setAllQuranData(prev => ({ ...(prev || {}), [editionIdentifier]: cachedFromSw }));
+                    return cachedFromSw;
+                }
             }
-            setDataSourceStatus('fallback');
-            // Only show error if we have NO editions loaded at all
-            setAllQuranData(current => {
-                if (!current || Object.keys(current).length === 0) {
-                    setError(`تعذر الاتصال بالشبكة لتحميل البيانات لأول مرة. يُرجى التحقق من الاتصال بالإنترنت.`);
-                }
-                return current;
-            });
-            console.warn(`Failed all mirrors for edition ${editionIdentifier}:`, lastError);
-        }
 
-        setLoadingEditions(prev => prev.filter(id => id !== editionIdentifier));
-    }, [availableEditions, getEditionFallbackUrls, allQuranData, loadingEditions, tryReadFromCacheStorage]);
+            // Step 3: If device is offline and no local copy exists yet
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                setDataSourceStatus('fallback');
+                return null;
+            }
+
+            const editionToFetch = availableEditions.find(e => e.identifier === editionIdentifier);
+            if (!editionToFetch) {
+                return null;
+            }
+
+            setLoadingEditions(prev => (prev.includes(editionIdentifier) ? prev : [...prev, editionIdentifier]));
+            setError(null);
+
+            const urls = getEditionUrlsOrdered(editionToFetch);
+            const timeoutMs = getAdaptiveTimeoutMs();
+            let successSurahs: SurahData[] | null = null;
+            let lastError: any = null;
+
+            // Sequential resilient fetch with adaptive timeout & single gentle retry (zero wasted bandwidth)
+            for (const url of urls) {
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    if (typeof navigator !== 'undefined' && !navigator.onLine) break;
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), timeoutMs);
+                    try {
+                        const response = await fetch(url, { signal: controller.signal });
+                        if (!response.ok) throw new Error(`Network error ${response.status}`);
+                        const apiData = await response.json();
+                        const surahs = processApiData(apiData);
+                        if (surahs && surahs.length > 0) {
+                            successSurahs = surahs;
+                            break;
+                        }
+                        throw new Error('Invalid data');
+                    } catch (err) {
+                        lastError = err;
+                        if (attempt === 0) {
+                            await new Promise(resolve => setTimeout(resolve, 900));
+                        }
+                    } finally {
+                        clearTimeout(timer);
+                    }
+                }
+                if (successSurahs) break;
+            }
+
+            if (successSurahs) {
+                reportNetworkDegraded(false);
+                loadedEditionsRef.current.add(editionIdentifier);
+                setAllQuranData(prev => {
+                    const next = { ...(prev || {}), [editionIdentifier]: successSurahs! };
+                    // Immediately provide instant readable fallback if Uthmani hasn't arrived yet
+                    if (editionIdentifier === 'quran-simple-clean' && !next['quran-uthmani-quran-academy']) {
+                        next['quran-uthmani-quran-academy'] = successSurahs!;
+                    }
+                    if (editionIdentifier === 'quran-uthmani-quran-academy' && !next['quran-simple-clean']) {
+                        next['quran-simple-clean'] = successSurahs!;
+                    }
+                    return next;
+                });
+                setDataSourceStatus('primary');
+                idbSet(`edition_${editionIdentifier}`, successSurahs).catch(() => {});
+            } else {
+                if (typeof navigator !== 'undefined' && navigator.onLine) {
+                    reportNetworkDegraded(true);
+                }
+                setDataSourceStatus('fallback');
+                // Only show error if we have NO editions loaded at all
+                setAllQuranData(current => {
+                    if (!current || Object.keys(current).length === 0) {
+                        setError(`تعذر الاتصال بالشبكة لتحميل البيانات لأول مرة. يُرجى التحقق من الاتصال بالإنترنت.`);
+                    }
+                    return current;
+                });
+                console.warn(`Failed to fetch edition ${editionIdentifier}:`, lastError);
+            }
+
+            setLoadingEditions(prev => prev.filter(id => id !== editionIdentifier));
+            return successSurahs;
+        })();
+
+        inFlightRef.current.set(editionIdentifier, task);
+        try {
+            return await task;
+        } finally {
+            inFlightRef.current.delete(editionIdentifier);
+        }
+    }, [availableEditions, getEditionUrlsOrdered, tryReadFromCacheStorage]);
 
     const fetchCustomEditionDataRef = useRef(fetchCustomEditionData);
     useEffect(() => {
@@ -188,6 +254,7 @@ export const useQuranData = () => {
 
     useEffect(() => {
         let isMounted = true;
+        let idleSimpleTimer: ReturnType<typeof setTimeout> | null = null;
 
         const initializeOfflineFirst = async () => {
             setIsInitialLoading(false);
@@ -206,21 +273,29 @@ export const useQuranData = () => {
                 return { id, data: null };
             };
 
-            // 1. Load primary reading & search editions FIRST in parallel for fastest interactive mount
-            const primaryIds = ['quran-simple-clean', 'quran-uthmani-quran-academy'];
-            const localPrimaryResults = await Promise.all(primaryIds.map(loadEditionFromLocal));
+            // 1. Instant Local Hydration from IndexedDB / CacheStorage (all 3 checked locally, zero network)
+            const localResults = await Promise.all([
+                loadEditionFromLocal('quran-simple-clean'),
+                loadEditionFromLocal('quran-uthmani-quran-academy'),
+                loadEditionFromLocal('quran-simple'),
+            ]);
 
             if (!isMounted) return;
 
+            const [simpleCleanLocal, uthmaniLocal, simpleTashkeelLocal] = localResults;
             const initialMap: { [key: string]: SurahData[] } = {};
-            const missingPrimaryIds: string[] = [];
 
-            for (const item of localPrimaryResults) {
-                if (item.data) {
-                    initialMap[item.id] = item.data;
-                } else {
-                    missingPrimaryIds.push(item.id);
-                }
+            if (simpleCleanLocal.data) {
+                initialMap['quran-simple-clean'] = simpleCleanLocal.data;
+                loadedEditionsRef.current.add('quran-simple-clean');
+            }
+            if (uthmaniLocal.data) {
+                initialMap['quran-uthmani-quran-academy'] = uthmaniLocal.data;
+                loadedEditionsRef.current.add('quran-uthmani-quran-academy');
+            }
+            if (simpleTashkeelLocal.data) {
+                initialMap['quran-simple'] = simpleTashkeelLocal.data;
+                loadedEditionsRef.current.add('quran-simple');
             }
 
             if (Object.keys(initialMap).length > 0) {
@@ -233,33 +308,48 @@ export const useQuranData = () => {
                 setAllQuranData(prev => ({ ...(prev || {}), ...initialMap }));
             }
 
-            // 2. Load secondary Imlaei-tashkeel edition locally if already cached; only fetch from network AFTER primary editions finish
-            const simpleLocal = await loadEditionFromLocal('quran-simple');
-            if (!isMounted) return;
-            if (simpleLocal.data) {
-                setAllQuranData(prev => ({ ...(prev || {}), 'quran-simple': simpleLocal.data! }));
-            }
-
-            // 3. If offline, stop right here — 100% instant offline operation!
+            // 2. If offline, stop right here — 100% instant offline operation!
             if (typeof navigator !== 'undefined' && !navigator.onLine) {
                 setDataSourceStatus('fallback');
                 return;
             }
 
-            // 4. Fetch missing primary editions FIRST (so reading & search work offline immediately on weak internet)
-            if (missingPrimaryIds.length > 0) {
+            // 3. Text-First Sequential Download on Missing Core Editions:
+            // Download quran-simple-clean FIRST (~180KB gzip) so Search & fallback reading unlock immediately,
+            // then download quran-uthmani-quran-academy (~320KB gzip) without choking weak 2G/3G links!
+            const needsSimpleClean = !simpleCleanLocal.data;
+            const needsUthmani = !uthmaniLocal.data;
+
+            if (needsSimpleClean || needsUthmani) {
                 setIsBackgroundLoading(true);
-                await Promise.all(
-                    missingPrimaryIds.map(id => fetchCustomEditionDataRef.current(id))
-                );
+                if (needsSimpleClean) {
+                    await fetchCustomEditionDataRef.current('quran-simple-clean');
+                }
+                if (isMounted && needsUthmani) {
+                    await fetchCustomEditionDataRef.current('quran-uthmani-quran-academy');
+                }
                 if (isMounted) {
                     setIsBackgroundLoading(false);
                 }
             }
 
-            // 5. Fetch quran-simple only if still missing, after primary text/search editions are safely stored
-            if (isMounted && !simpleLocal.data) {
-                await fetchCustomEditionDataRef.current('quran-simple');
+            // 4. Optional Secondary Edition (quran-simple, ~1.7MB):
+            // Skip eager background download on slow/metered connections (it will still load on-demand if selected).
+            // On fast Wi-Fi/4G, quietly warm it in idle time after text & search are already ready.
+            if (isMounted && !simpleTashkeelLocal.data && !isLowBandwidthConnection()) {
+                idleSimpleTimer = setTimeout(() => {
+                    if (!isMounted || isLowBandwidthConnection()) return;
+                    const runWarm = () => {
+                        if (isMounted && !loadedEditionsRef.current.has('quran-simple')) {
+                            fetchCustomEditionDataRef.current('quran-simple').catch(() => {});
+                        }
+                    };
+                    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+                        (window as any).requestIdleCallback(runWarm, { timeout: 5000 });
+                    } else {
+                        runWarm();
+                    }
+                }, 4000);
             }
 
             if (isMounted) {
@@ -285,6 +375,7 @@ export const useQuranData = () => {
 
         return () => {
             isMounted = false;
+            if (idleSimpleTimer) clearTimeout(idleSimpleTimer);
             window.removeEventListener('online', handleOnline);
         };
     }, [tryReadFromCacheStorage]);

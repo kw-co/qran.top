@@ -13,7 +13,6 @@ import { SettingsProvider } from './contexts/SettingsContext';
 import { safeLocalStorage } from './utils/storage';
 import AppRouter from './components/AppRouter';
 import TopProgressBar from './components/TopProgressBar';
-import SidePanel from './components/SidePanel';
 import { lazyRetry } from './utils/lazyRetry';
 
 import { RefreshIcon, WifiOffIcon, ArrowRightIcon, HomeIcon, CheckIcon } from './components/icons';
@@ -23,6 +22,7 @@ import { parseNumericSearchIntent, normalizeDigits, cleanAyahSearchQuery } from 
 import { useWakeLock } from './hooks/useWakeLock';
 import { navigateWithViewTransition } from './utils/navigation';
 
+const SidePanel = lazyRetry(() => import('./components/SidePanel'));
 const AudioPlayerBar = lazyRetry(() => import('./components/AudioPlayerBar'));
 const Toolbox = lazyRetry(() => import('./components/Toolbox'));
 const ExternalLinkModal = lazyRetry(() => import('./components/ExternalLinkModal'));
@@ -77,7 +77,20 @@ const App: React.FC = () => {
     // --- App-level State ---
     const [isSearching, setIsSearching] = useState<boolean>(false);
     const [isSidePanelOpen, setIsSidePanelOpen] = useState(false);
+    const [hasOpenedSidePanel, setHasOpenedSidePanel] = useState(false);
     const [externalLinkUrl, setExternalLinkUrl] = useState<string | null>(null);
+
+    const handleSetSidePanelOpen = useCallback((open: boolean) => {
+        if (open) setHasOpenedSidePanel(true);
+        setIsSidePanelOpen(open);
+    }, []);
+
+    // Load optional Imlaei-tashkeel edition (quran-simple) on demand when user selects it
+    useEffect(() => {
+        if ((selectedEdition === 'quran-simple' || settings.showImlaeiTashkeel) && !allQuranData?.['quran-simple']) {
+            fetchCustomEditionData('quran-simple');
+        }
+    }, [selectedEdition, settings.showImlaeiTashkeel, allQuranData, fetchCustomEditionData]);
     const [appToast, setAppToast] = useState<{ message: string; type?: 'success' | 'info' | 'offline'; link?: string; linkText?: string } | null>(null);
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const { isOnline } = useNetworkStatus();
@@ -374,17 +387,21 @@ const App: React.FC = () => {
         <SettingsProvider value={settings}>
             <div className="bg-background text-text-primary min-h-screen transition-colors duration-300">
                 <TopProgressBar isSearching={isSearching || isBackgroundLoading || loadingEditions.length > 0 || settings.isDownloadingFonts} />
-                    <SidePanel 
-                        isOpen={isSidePanelOpen}
-                        onClose={() => setIsSidePanelOpen(false)}
-                        currentPath={currentPath}
-                        onNavigate={(path) => {
-                            navigateWithViewTransition(path);
-                            setIsSidePanelOpen(false);
-                        }}
-                    />
+                    {(hasOpenedSidePanel || isSidePanelOpen) && (
+                        <React.Suspense fallback={null}>
+                            <SidePanel 
+                                isOpen={isSidePanelOpen}
+                                onClose={() => setIsSidePanelOpen(false)}
+                                currentPath={currentPath}
+                                onNavigate={(path) => {
+                                    navigateWithViewTransition(path);
+                                    setIsSidePanelOpen(false);
+                                }}
+                            />
+                        </React.Suspense>
+                    )}
                     <Header
-                        setIsSidePanelOpen={setIsSidePanelOpen}
+                        setIsSidePanelOpen={handleSetSidePanelOpen}
                         currentPath={currentPath}
                         dataSourceStatus={dataSourceStatus}
                         onSearch={handleSearch}
@@ -427,7 +444,7 @@ const App: React.FC = () => {
                             performSearchByJummalAsync={performSearchByJummalAsync}
                             performSearchByUthmaniStatAsync={performSearchByUthmaniStatAsync}
                             performSearchAsync={performSearchAsync}
-                            setIsSidePanelOpen={setIsSidePanelOpen}
+                            setIsSidePanelOpen={handleSetSidePanelOpen}
                         />
                     </main>
 

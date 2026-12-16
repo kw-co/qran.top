@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { QuranEdition, FontSize, FontStyleType, WordClickBehavior, MushafType, CopyTextFormat, CopyCitationFormat, CopyMultiFormat, MushafFrameStyle, AyahHighlightDuration, JummalMethod } from '../types';
-import { downloadAllMushafFonts, checkMushafFontsDownloaded, getMushafCachedPagesCount, deleteMushafFonts } from '../utils/mushafFonts';
 import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION } from '../data/audioEditions';
+
+const MUSHAF_FONTS_CACHE_NAME = 'quran-mushaf-fonts-v1';
+const MUSHAF_TRICKLE_COMPLETE_KEY = 'qran_mushaf_trickle_complete_v2';
 
 const QURAN_EDITION_KEY = 'qran_app_edition';
 const FONT_SIZE_KEY = 'qran_app_font_size';
@@ -210,25 +212,45 @@ export const useSettings = () => {
     const abortControllerRef = useRef<AbortController | null>(null);
 
     const checkFonts = useCallback(async () => {
-        const count = await getMushafCachedPagesCount();
-        setMushafCachedPagesCount(count);
-        const downloaded = count >= 604 || await checkMushafFontsDownloaded();
-        setIsMushafDownloaded(downloaded);
-        return downloaded;
+        try {
+            let count = 0;
+            if (typeof caches !== 'undefined') {
+                const cache = await caches.open(MUSHAF_FONTS_CACHE_NAME);
+                const keys = await cache.keys();
+                count = Math.min(604, keys.length);
+            }
+            setMushafCachedPagesCount(count);
+            const markedComplete = safeGetItem(MUSHAF_TRICKLE_COMPLETE_KEY, 'false') === 'true';
+            const downloaded = count >= 580 || markedComplete;
+            setIsMushafDownloaded(downloaded);
+            return downloaded;
+        } catch {
+            return false;
+        }
     }, []);
 
     useEffect(() => {
         let isMounted = true;
-        // Lightweight check only — Mushaf page fonts are downloaded strictly on-demand when viewing Mushaf pages,
-        // or manually via the full-Mushaf download button in Settings (preserving mobile data on weak connections).
-        const timer = setTimeout(() => {
+        let idleId: any = null;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        // Lightweight idle-deferred check — Mushaf page fonts are downloaded strictly on-demand
+        // when viewing Mushaf pages or via the explicit Settings download button.
+        const runCheck = () => {
             if (!isMounted) return;
             checkFonts();
-        }, 600);
+        };
+        if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+            idleId = (window as any).requestIdleCallback(runCheck, { timeout: 2500 });
+        } else {
+            timer = setTimeout(runCheck, 1200);
+        }
 
         return () => {
             isMounted = false;
-            clearTimeout(timer);
+            if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+                (window as any).cancelIdleCallback(idleId);
+            }
+            if (timer !== null) clearTimeout(timer);
         };
     }, [checkFonts]);
 
@@ -250,6 +272,7 @@ export const useSettings = () => {
         abortControllerRef.current = new AbortController();
         
         try {
+            const { downloadAllMushafFonts } = await import('../utils/mushafFonts');
             await downloadAllMushafFonts(
                 (progress) => {
                     setFontDownloadProgress(progress);
@@ -280,6 +303,7 @@ export const useSettings = () => {
     }, [checkFonts]);
 
     const removeMushafFonts = useCallback(async () => {
+        const { deleteMushafFonts } = await import('../utils/mushafFonts');
         await deleteMushafFonts();
         setIsMushafDownloaded(false);
         setMushafCachedPagesCount(0);
