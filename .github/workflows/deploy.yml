@@ -34,6 +34,9 @@ jobs:
       - name: Build
         run: |
           npm run build
+          if [ -d "test" ] && [ -f "test/index.html" ]; then
+            npx vite build test --base=/test/ --outDir=../dist/test --emptyOutDir
+          fi
           rm -f dist/server.cjs dist/server.cjs.map
           if [ -f "public/CNAME" ]; then cp public/CNAME dist/CNAME; elif [ -f "CNAME" ]; then cp CNAME dist/CNAME; fi
           if [ -f "dist/index.html" ]; then cp dist/index.html dist/404.html; fi

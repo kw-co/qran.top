@@ -162,8 +162,10 @@ self.addEventListener('fetch', event => {
     return; // Pass through directly to native browser network engine
   }
 
-  // 2. Never intercept version.json, service-worker.js, or internal/live APIs
+  // 2. Never intercept version.json, service-worker.js, /test preview subpath, or internal/live APIs
   if (
+    url.pathname === '/test' ||
+    url.pathname.startsWith('/test/') ||
     url.pathname.endsWith('/version.json') ||
     url.pathname.endsWith('/service-worker.js') ||
     url.searchParams.has('__aistudio_auth_token') ||

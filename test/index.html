@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <script>
+      window.onerror = function(msg) {
+        if (msg === 'Script error.') return true;
+      };
+
+      // Capture PWA install prompt early before React mounts & register SW immediately on production
+      window.__deferredPwaPrompt = null;
+      window.addEventListener('beforeinstallprompt', function(e) {
+        e.preventDefault();
+        window.__deferredPwaPrompt = e;
+        window.dispatchEvent(new CustomEvent('pwa-prompt-ready'));
+      });
+
+      (function() {
+        var host = window.location.hostname;
+        var path = window.location.pathname || '';
+        var isTestSubpath = path === '/test' || path.indexOf('/test/') === 0;
+        var isPreviewEnv = isTestSubpath || host === 'localhost' || host === '127.0.0.1' || host.endsWith('.run.app') || host.endsWith('.googleusercontent.com');
+        if (!isPreviewEnv && 'serviceWorker' in navigator) {
+          navigator.serviceWorker.register('./service-worker.js', { scope: './', updateViaCache: 'none' }).catch(function() {});
+        }
+      })();
+      
+      // Safe version sync & clean URL after cache-busted update
+      (function() {
+        const APP_BUILD_VER = '1.2.3';
+        window.__QRN_APP_BUILD_VER__ = APP_BUILD_VER;
+        try {
+          const storedVer = localStorage.getItem('qran_test_app_build_version');
+          // If this HTML was freshly stamped by Vite build, keep localStorage aligned so the updater does not force a duplicate reload.
+          if (!storedVer || (APP_BUILD_VER !== '1.2.3' && storedVer !== APP_BUILD_VER)) {
+            localStorage.setItem('qran_test_app_build_version', APP_BUILD_VER);
+          }
+          if (window.location.search && window.location.search.indexOf('_u=') !== -1) {
+            const cleanUrl = window.location.pathname + (window.location.hash || '');
+            window.history.replaceState(null, '', cleanUrl);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="الباحث" />
+    <title>الباحث</title>
+    
+    <!-- PWA Manifest & Theme Color -->
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="theme-color" content="#166534" />
+    
+    <!-- Meta Tags for Social Sharing (SEO & Thumbnails) -->
+    <meta name="description" content="الباحث: رفيقك الأمثل لتدبر القرآن الكريم. ابحث بدقة، تصفح بالرسم العثماني، واكتشف المعاني والروابط القرآنية بكل سهولة." />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://qran.top/" />
+    <meta property="og:title" content="الباحث" />
+    <meta property="og:description" content="تطبيق «الباحث»: رفيقك الأمثل لتدبر القرآن الكريم. ابحث بدقة، تصفح بالرسم العثماني، واكتشف المعاني والروابط القرآنية بكل سهولة." />
+    
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary" />
+    <meta property="twitter:url" content="https://qran.top/" />
+    <meta property="twitter:title" content="الباحث" />
+    <meta property="twitter:description" content="تطبيق «الباحث»: رفيقك الأمثل لتدبر القرآن الكريم. ابحث بدقة، تصفح بالرسم العثماني، واكتشف المعاني والروابط القرآنية بكل سهولة." />
+    
+    <!-- Structured Data for Google (Schema.org) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "الباحث",
+      "url": "https://qran.top/",
+      "logo": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='50' font-size='90' text-anchor='middle' dominant-baseline='central' fill='%2322c55e'%3E%DB%9E%3C/text%3E%3C/svg%3E",
+      "description": "تطبيق «الباحث»: رفيقك الأمثل لتدبر القرآن الكريم. ابحث بدقة، تصفح بالرسم العثماني، واكتشف المعاني والروابط القرآنية بكل سهولة.",
+      "applicationCategory": "ReferenceApplication",
+      "operatingSystem": "Any",
+      "offers": {
+        "@type": "Offer",
+        "price": "0"
+      }
+    }
+    </script>
+
+    <!-- Step 1: Immediately set theme class if needed to prevent FOUC and cleanup dev SW. Must be first. -->
+    <script>
+      (function() {
+        const availableThemes = ['light', 'dark', 'duha', 'isha'];
+        let storedTheme = null;
+        try {
+            storedTheme = localStorage.getItem('theme');
+        } catch (e) {}
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        let themeToSet = 'light'; // Default light theme
+        
+        if (storedTheme && availableThemes.includes(storedTheme)) {
+            themeToSet = storedTheme;
+        } else if (prefersDark) {
+            themeToSet = 'dark'; // Default dark theme
+        }
+
+        const themeClasses = ['dark', ...availableThemes.map(t => `theme-${t}`)];
+        document.documentElement.classList.remove(...themeClasses);
+        
+        document.documentElement.classList.add(`theme-${themeToSet}`);
+        if (['dark', 'isha'].includes(themeToSet)) {
+            document.documentElement.classList.add('dark');
+        }
+
+        // In AI Studio Preview / Dev environments (*.run.app, localhost), unregister Service Workers
+        // so they never swallow Cloud Run 302 auth redirects or serve stale Vite dev modules.
+        const host = window.location.hostname;
+        const isPreviewEnv = host === 'localhost' || host === '127.0.0.1' || host.endsWith('.run.app') || host.endsWith('.googleusercontent.com');
+        if (isPreviewEnv && 'serviceWorker' in navigator) {
+          const hadController = !!navigator.serviceWorker.controller;
+          navigator.serviceWorker.getRegistrations().then(function(regs) {
+            if (regs && regs.length > 0) {
+              Promise.all(regs.map(function(r) { return r.unregister(); })).then(function() {
+                if ('caches' in window) {
+                  caches.keys().then(function(keys) {
+                    keys.forEach(function(k) {
+                      if (k.indexOf('static') !== -1) caches.delete(k);
+                    });
+                  });
+                }
+                if (hadController && !sessionStorage.getItem('qran_sw_cleared_reload')) {
+                  sessionStorage.setItem('qran_sw_cleared_reload', '1');
+                  window.location.reload();
+                }
+              });
+            }
+          }).catch(function() {});
+        }
+      })();
+    </script>
+
+    <!-- Inline Critical CSS for Static Loader so it renders styled immediately before JS/CSS bundles finish -->
+    <style>
+      :root, .theme-light {
+        --color-background: #FAF7F2;
+        --color-surface-subtle: #F5F1EA;
+        --color-text-primary: #2A2521;
+        --color-text-secondary: #544E48;
+        --color-text-muted: #7C746C;
+        --color-primary: #15803D;
+        --color-border-subtle: #F2ECE2;
+      }
+      .theme-dark {
+        --color-background: #0F172A;
+        --color-surface-subtle: #182232;
+        --color-text-primary: #F8FAFC;
+        --color-text-secondary: #CBD5E1;
+        --color-text-muted: #94A3B8;
+        --color-primary: #10B981;
+        --color-border-subtle: #1E293B;
+      }
+      .theme-duha {
+        --color-background: #F8FAFC;
+        --color-surface-subtle: #F8FAFC;
+        --color-text-primary: #0F172A;
+        --color-text-secondary: #334155;
+        --color-text-muted: #64748B;
+        --color-primary: #2563EB;
+        --color-border-subtle: #F1F5F9;
+      }
+      .theme-isha {
+        --color-background: #111614;
+        --color-surface-subtle: #171D1A;
+        --color-text-primary: #E8EBE4;
+        --color-text-secondary: #B8C0B4;
+        --color-text-muted: #8A9586;
+        --color-primary: #D97706;
+        --color-border-subtle: #1F2823;
+      }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--color-background);
+        color: var(--color-text-primary);
+        font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
+      }
+      .static-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        background-color: var(--color-background);
+        color: var(--color-text-primary);
+        padding: 1.5rem;
+        box-sizing: border-box;
+        text-align: center;
+        opacity: 1;
+        transition: opacity 0.18s ease-out;
+        user-select: none;
+        font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
+      }
+      .loader-star-box {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 6rem;
+        height: 6rem;
+        margin-bottom: 1.5rem;
+      }
+      .loader-star-aura {
+        position: absolute;
+        inset: 0.5rem;
+        border-radius: 1rem;
+        background-color: rgba(34, 197, 94, 0.1);
+        border: 1px solid rgba(34, 197, 94, 0.3);
+        transform: rotate(45deg);
+        animation: spinSlow 12s linear infinite;
+      }
+      .loader-star-aura-inner {
+        position: absolute;
+        inset: 0.5rem;
+        border-radius: 1rem;
+        background-color: rgba(34, 197, 94, 0.05);
+        border: 1px solid rgba(34, 197, 94, 0.2);
+        transform: rotate(-12deg);
+      }
+      .loader-star-char {
+        position: relative;
+        font-size: 3.75rem;
+        color: var(--color-primary);
+        font-family: 'Amiri Quran', serif;
+        font-weight: bold;
+        line-height: 1;
+      }
+      .loader-brand-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        color: var(--color-text-primary);
+        margin-bottom: 0.25rem;
+      }
+      .loader-brand-sub {
+        font-size: 0.85rem;
+        color: var(--color-text-muted);
+        margin-bottom: 1.5rem;
+      }
+      .loader-status-text {
+        font-size: 0.85rem;
+        color: var(--color-text-secondary);
+        padding: 0.5rem 1rem;
+        background-color: var(--color-surface-subtle);
+        border: 1px solid var(--color-border-subtle);
+        border-radius: 0.75rem;
+      }
+      .loader-retry-btn {
+        display: none;
+        margin-top: 1.25rem;
+        padding: 0.6rem 1.25rem;
+        background-color: var(--color-primary);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 0.85rem;
+        font-weight: 700;
+        border: none;
+        border-radius: 0.75rem;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      }
+      @keyframes spinSlow {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+    </style>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Tajawal:wght@400;700&display=swap">
+    </noscript>
+    <link rel="stylesheet" href="./index.css" />
+  </head>
+  <body>
+    <!-- Static loader to prevent blank screen before React mounts -->
+    <div class="static-loader" id="static-loader">
+      <div class="loader-star-box">
+        <div class="loader-star-aura"></div>
+        <div class="loader-star-aura-inner"></div>
+        <span class="loader-star-char">۞</span>
+      </div>
+      <div class="loader-brand-title">الباحث</div>
+      <div class="loader-brand-sub">رفيقك الأمثل لتدبر القرآن الكريم</div>
+      <div class="loader-status-text" id="loader-status-text">جاري تحضير المصحف الشريف...</div>
+      <button type="button" class="loader-retry-btn" id="loader-retry-btn" onclick="window.__qranForceReload && window.__qranForceReload()">
+        تحديث وإعادة المحاولة
+      </button>
+    </div>
+
+    <div id="root"></div>
+    
+    <script>
+      /**
+       * Performs a guaranteed, cache-bypassing update of the application shell & tools
+       * while 100% preserving offline Quran texts, Mushaf pages, fonts, AND Service Worker installability.
+       */
+      window.__qranForceReload = async function(newVersionOpt) {
+        if (window.__qranIsUpdatingNow) return;
+        window.__qranIsUpdatingNow = true;
+
+        try {
+          if (newVersionOpt) {
+            localStorage.setItem('qran_test_app_build_version', newVersionOpt);
+          }
+
+          // Show immediate visual confirmation banner
+          var banner = document.createElement('div');
+          banner.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;background:#15803d;color:#fff;padding:10px 20px;border-radius:14px;font-family:Tajawal,sans-serif;font-size:14px;font-weight:700;box-shadow:0 10px 25px rgba(0,0,0,0.25);display:flex;align-items:center;gap:8px;direction:rtl;white-space:nowrap;';
+          banner.innerHTML = '<span>⟳ جاري تحديث البرنامج لأحدث إصدار...</span>';
+          document.body.appendChild(banner);
+        } catch (e) {}
+
+        try {
+          // 1. Delete ONLY UI/static caches — keep Quran data ('data'), Mushaf ('mushaf'/'font'), and saved audio ('audio-offline') intact!
+          if ('caches' in window) {
+            var keys = await caches.keys();
+            await Promise.all(
+              keys.map(function(k) {
+                var isPersistentCache =
+                  k.indexOf('data') !== -1 ||
+                  k.indexOf('mushaf') !== -1 ||
+                  k.indexOf('font') !== -1 ||
+                  k.indexOf('audio-offline') !== -1 ||
+                  k.indexOf('qran-audio') !== -1;
+                if (!isPersistentCache) {
+                  return caches.delete(k);
+                }
+                return Promise.resolve();
+              })
+            );
+          }
+
+          // 2. Update active Service Workers (do NOT unregister on production so PWA install prompt stays active!)
+          if ('serviceWorker' in navigator) {
+            var regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(
+              regs.map(function(r) {
+                if (r.waiting) {
+                  r.waiting.postMessage({ type: 'SKIP_WAITING' });
+                }
+                return r.update().catch(function() {});
+              })
+            );
+          }
+
+          // 3. Force browser HTTP disk cache to overwrite the root HTML entry
+          await fetch(window.location.pathname, { cache: 'reload' }).catch(function() {});
+        } catch (e) {}
+
+        // 4. Navigate with a unique cache-busting query param (which is cleaned on boot via replaceState)
+        var targetUrl = window.location.pathname + '?_u=' + Date.now() + (window.location.hash || '');
+        window.location.replace(targetUrl);
+      };
+
+      // Show retry button if initial bundle takes longer than 8 seconds on slow mobile network
+      setTimeout(function() {
+        var loader = document.getElementById('static-loader');
+        var btn = document.getElementById('loader-retry-btn');
+        if (loader && btn) {
+          btn.style.display = 'inline-block';
+        }
+      }, 8000);
+    </script>
+    <script type="module" src="./index.tsx"></script>
+    <noscript>
+      <p>This application requires JavaScript to run. Please enable it in your browser settings.</p>
+    </noscript>
+</body>
+</html>

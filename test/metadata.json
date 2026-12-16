@@ -1,0 +1,10 @@
+{
+  "name": "الباحث",
+  "description": "تطبيق الباحث: رفيقك الأمثل لتدبر القرآن الكريم",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ],
+  "prompt": "",
+  "version": "23.0.0"
+}
