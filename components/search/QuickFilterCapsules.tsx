@@ -3,7 +3,7 @@ import type { PhraseFilterItem, DiacriticVariantItem } from './SearchFiltersDraw
 import type { Ayah } from '../../types';
 import FormattedDiacriticWord from './FormattedDiacriticWord';
 import { ClearIcon, CheckIcon, DocumentDuplicateIcon, ListBulletIcon } from '../icons';
-import { escapeRegExp, formatSurahNameForDisplay, copyToClipboard, normalizeArabicText, normalizeForDaggerAlifSearch, cleanVoweledText, formatDaggerAlifPatternForDisplay } from '../../utils/text';
+import { escapeRegExp, formatSurahNameForDisplay, copyToClipboard, normalizeArabicText, normalizeForDaggerAlifSearch, cleanVoweledText, formatDaggerAlifPatternForDisplay, type WordPositionMode } from '../../utils/text';
 import {
   analyzeWordDiacritics,
   HARAKAH_CATEGORY_META,
@@ -26,6 +26,10 @@ interface QuickFilterCapsulesProps {
   onNeighborClick?: (word: string) => void;
   isRootSearch?: boolean;
   isDaggerAlifSearch?: boolean;
+  isSingleWordSearch?: boolean;
+  wordPositionMode?: WordPositionMode;
+  onChangeWordPositionMode?: (mode: WordPositionMode) => void;
+  positionCounts?: { any: number; start: number; middle: number; end: number };
   // Detailed analysis copy props
   query?: string;
   allResults?: Ayah[];
@@ -38,6 +42,13 @@ export interface EnrichedDiacriticItem extends DiacriticVariantItem {
 }
 
 const INITIAL_LIMIT = 8;
+
+const POSITION_OPTIONS: { id: WordPositionMode; label: string; title: string }[] = [
+  { id: 'any', label: 'الكل', title: 'مطابقة النمط في أي موضع داخل الكلمة' },
+  { id: 'start', label: 'بداية الكلمة', title: 'الكلمات التي تبدأ بالنمط (اختصار: كلمة*)' },
+  { id: 'middle', label: 'وسط الكلمة', title: 'الكلمات التي يقع النمط في وسطها فقط (اختصار: *كلمة*)' },
+  { id: 'end', label: 'نهاية الكلمة', title: 'الكلمات التي تنتهي بالنمط (اختصار: *كلمة)' },
+];
 
 const SORT_OPTIONS: { id: DiacriticSortMode; label: string; title: string; diacriticsOnly?: boolean }[] = [
   { id: 'freq', label: 'الأكثر تكراراً', title: 'ترتيب تنازلي حسب عدد مرات الورود في القرآن' },
@@ -58,6 +69,10 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
   onNeighborClick,
   isRootSearch = false,
   isDaggerAlifSearch = false,
+  isSingleWordSearch = false,
+  wordPositionMode = 'any',
+  onChangeWordPositionMode,
+  positionCounts,
   query,
   allResults = [],
   displayedResults = [],
@@ -447,7 +462,16 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
     (activeMode === 'diacritics' && (hasMultipleDiacritics || activeDiacriticTokens.length > 0)) ||
     (activeMode === 'phrases' && (phraseFilters.length > 1 || activePhraseTokens.length > 0));
 
+  const showPositionBar = Boolean(
+    isSingleWordSearch &&
+      !isRootSearch &&
+      onChangeWordPositionMode &&
+      positionCounts &&
+      (positionCounts.any > 0 || wordPositionMode !== 'any')
+  );
+
   if (
+    !showPositionBar &&
     !hasMultipleDiacritics &&
     !hasPhrases &&
     !hasNeighbors &&
@@ -638,6 +662,43 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
           )}
         </div>
       </div>
+
+      {/* Row 1b: Word-Position Filter Bar (الكل / بداية الكلمة / وسط الكلمة / نهاية الكلمة) */}
+      {showPositionBar && positionCounts && onChangeWordPositionMode && (
+        <div className="flex items-center gap-1.5 flex-wrap mb-2 pb-2 border-b border-border-subtle/70">
+          <span className="text-[11px] font-bold text-text-muted ml-0.5">موضع النمط:</span>
+          {POSITION_OPTIONS.map(opt => {
+            const count = positionCounts[opt.id];
+            const isActive = wordPositionMode === opt.id;
+            const isDisabled = opt.id !== 'any' && count === 0 && !isActive;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={isDisabled}
+                onClick={() => onChangeWordPositionMode(opt.id)}
+                title={opt.title}
+                className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 border ${
+                  isActive
+                    ? 'bg-accent text-white border-accent shadow-2xs cursor-pointer'
+                    : isDisabled
+                    ? 'bg-surface/40 text-text-muted/50 border-border-subtle cursor-not-allowed'
+                    : 'bg-surface text-text-secondary border-border-default hover:border-accent/50 hover:text-text-primary cursor-pointer'
+                }`}
+              >
+                <span>{opt.label}</span>
+                <span
+                  className={`px-1 rounded font-mono text-[10px] ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-surface-subtle text-text-muted'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Capsules Stream (Grouped into separated sections when sortMode === 'ending', or flat list) */}
       {isGroupedByHarakah ? (

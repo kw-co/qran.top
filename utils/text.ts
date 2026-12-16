@@ -452,6 +452,80 @@ export const cleanVoweledText = (text: string | undefined | null): string => {
         .trim();
 };
 
+export type WordPositionMode = 'any' | 'start' | 'middle' | 'end';
+
+const ARABIC_OR_DAGGER_CHAR_REGEX = /[\u0621-\u064A\u0670-\u0671'’‘^]/;
+
+/**
+ * Parses leading/trailing wildcard `*` in a single-word search query into a positional anchor:
+ * - `*pattern`  -> 'end'    (word ends with pattern, e.g. *^ن -> عمرٰن، عدوٰن، الرحمـٰن)
+ * - `pattern*`  -> 'start'  (word starts with pattern, e.g. رحم* -> رحمن، رحيم)
+ * - `*pattern*` -> 'middle' (pattern strictly inside the word, neither start nor end)
+ * Also preserves optional surah filter suffix (`@ البقرة` / `في سورة البقرة`).
+ */
+export const parseWordPositionQuery = (
+    rawQuery: string | undefined | null
+): { query: string; positionMode: WordPositionMode } => {
+    if (!rawQuery) return { query: '', positionMode: 'any' };
+    const trimmed = String(rawQuery).trim();
+    if (!trimmed || (trimmed.startsWith('"') && trimmed.endsWith('"'))) {
+        return { query: trimmed, positionMode: 'any' };
+    }
+
+    // Preserve optional surah suffix (`@ ...` or `في سورة ...`)
+    let core = trimmed;
+    let suffix = '';
+    const surahSuffixMatch = trimmed.match(/^(.*?)(\s*(?:@\s*.+|\s+في سورة\s+.+|\s+في سوره\s+.+))$/);
+    if (surahSuffixMatch) {
+        core = surahSuffixMatch[1].trim();
+        suffix = surahSuffixMatch[2];
+    }
+
+    // Only apply wildcard anchoring to single-token queries
+    if (!core || /\s/.test(core)) {
+        return { query: trimmed, positionMode: 'any' };
+    }
+
+    const hasLeadingStar = core.startsWith('*');
+    const hasTrailingStar = core.endsWith('*');
+    if (!hasLeadingStar && !hasTrailingStar) {
+        return { query: trimmed, positionMode: 'any' };
+    }
+
+    const stripped = core.replace(/^\*+/, '').replace(/\*+$/, '').trim();
+    if (!stripped || !ARABIC_OR_DAGGER_CHAR_REGEX.test(stripped)) {
+        return { query: trimmed, positionMode: 'any' };
+    }
+
+    const positionMode: WordPositionMode =
+        hasLeadingStar && hasTrailingStar ? 'middle' : hasLeadingStar ? 'end' : 'start';
+
+    return {
+        query: suffix ? `${stripped}${suffix}` : stripped,
+        positionMode,
+    };
+};
+
+/**
+ * Checks whether a normalized word matches a normalized single-word query pattern
+ * under the requested positional constraint (any / start / middle / end) or exact match.
+ */
+export const matchesWordByPosition = (
+    word: string,
+    pattern: string,
+    positionMode: WordPositionMode = 'any',
+    exactMatch = false
+): boolean => {
+    if (!word || !pattern) return false;
+    if (exactMatch) return word === pattern;
+    if (positionMode === 'start') return word.startsWith(pattern);
+    if (positionMode === 'end') return word.endsWith(pattern);
+    if (positionMode === 'middle') {
+        return word.length > pattern.length + 1 && word.slice(1, -1).includes(pattern);
+    }
+    return word.includes(pattern);
+};
+
 // This helper strips all diacritics, harakat, tanween, pause marks, and Quranic signs for clean plain text.
 export const stripDiacritics = (text: string | undefined | null | number): string => {
     if (!text) return '';

@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import type { Ayah, SurahData, QuranEdition, FontSize, FontStyleType, JummalMethod, NumericSearchMode } from '../types';
 import { SparklesIcon, BookmarkIcon, CopyIcon, CheckIcon, PlayIcon, SpinnerIcon, SpeakerWaveIcon, AncientManuscriptIcon } from './icons';
-import { normalizeArabicText, containsDaggerAlifPattern, normalizeForDaggerAlifSearch, cleanVoweledText } from '../utils/text';
+import { normalizeArabicText, containsDaggerAlifPattern, normalizeForDaggerAlifSearch, cleanVoweledText, matchesWordByPosition, type WordPositionMode } from '../utils/text';
 import * as textUtils from '../utils/text';
 import { getQuranTextStyle } from '../utils/font';
 import { useSettingsContext } from '../contexts/SettingsContext';
@@ -55,6 +55,7 @@ interface SearchResultItemProps {
     activeDiacriticFilter?: string;
     activePhraseFilter?: string;
     exactMatch?: boolean;
+    wordPositionMode?: WordPositionMode;
     isRootSearch?: boolean;
 }
 
@@ -102,7 +103,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
     fontSize, fontStyle, searchType, isCurrentlyPlaying, isPlaybackLoading, itemRef, pulsingWordIndex,
     resultIndex, simpleAyahText, onUthmaniWordClick, onSaveAyah, onCopyAyah, onPlayAyah, copiedAyah,
     imlaeiSimpleData, simpleCleanData, uthmaniData, isDigitSum, targetAyahNumber, numericMode, searchRangeMax, jummalMethod, zaytounaWesternTarget, jummalScope, activeJummalCleanWords, inResultsFilter,
-    activeDiacriticFilter, activePhraseFilter, exactMatch, isRootSearch
+    activeDiacriticFilter, activePhraseFilter, exactMatch, wordPositionMode = 'any', isRootSearch
 }) => {
     const { wordClickBehavior, enableWordAudio, enableMorphology, showMuqattaatInSearch, highlightHaMeem, highlightNoorani, highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta } = useSettingsContext();
 
@@ -535,22 +536,24 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                     const validQueryWords = queryWords.map(normalizeForDaggerAlifSearch).filter(q => q.length > 0);
                     if (validQueryWords.length > 0) {
                         const requireExactWord = Boolean(exactMatch && validQueryWords.length === 1);
+                        const effectivePos: WordPositionMode = validQueryWords.length === 1 ? wordPositionMode : 'any';
                         const dNorm = normalizeForDaggerAlifSearch(word);
-                        isMatch = dNorm.length > 0 && validQueryWords.some(q => requireExactWord ? dNorm === q : dNorm.includes(q));
+                        isMatch = dNorm.length > 0 && validQueryWords.some(q => matchesWordByPosition(dNorm, q, effectivePos, requireExactWord));
                     }
                 } else {
                     const validQueryWords = queryWords.map(normalizeArabicText).filter(q => q.length > 0);
                     if (validQueryWords.length > 0) {
                         const requireExactWord = Boolean(isRootSearch) || Boolean(exactMatch && validQueryWords.length === 1);
+                        const effectivePos: WordPositionMode = !isRootSearch && validQueryWords.length === 1 ? wordPositionMode : 'any';
                         if (isImlaeiSearch) {
                             const iWord = alignmentInfo[index]?.imlaeiWord;
                             if (iWord) {
                                 const iNorm = normalizeArabicText(iWord);
-                                isMatch = iNorm.length > 0 && validQueryWords.some(q => requireExactWord ? iNorm === q : iNorm.includes(q));
+                                isMatch = iNorm.length > 0 && validQueryWords.some(q => matchesWordByPosition(iNorm, q, effectivePos, requireExactWord));
                             }
                         } else {
                             const uNorm = normalizeArabicText(word);
-                            isMatch = uNorm.length > 0 && validQueryWords.some(q => requireExactWord ? uNorm === q : uNorm.includes(q));
+                            isMatch = uNorm.length > 0 && validQueryWords.some(q => matchesWordByPosition(uNorm, q, effectivePos, requireExactWord));
                         }
                     }
                 }

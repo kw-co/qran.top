@@ -18,7 +18,7 @@ import { lazyRetry } from './utils/lazyRetry';
 import { RefreshIcon, WifiOffIcon, ArrowRightIcon, HomeIcon, CheckIcon } from './components/icons';
 import Header from './components/Header';
 import type { OpenQuranSymbolModalOptions } from './utils/symbolModal';
-import { parseNumericSearchIntent, normalizeDigits, cleanAyahSearchQuery, containsDaggerAlifPattern } from './utils/text';
+import { parseNumericSearchIntent, normalizeDigits, cleanAyahSearchQuery, containsDaggerAlifPattern, parseWordPositionQuery } from './utils/text';
 import { useWakeLock } from './hooks/useWakeLock';
 import { navigateWithViewTransition } from './utils/navigation';
 
@@ -243,17 +243,21 @@ const App: React.FC = () => {
         }
 
         setIsSearching(true);
-        const cleanedQuery = cleanAyahSearchQuery(query);
-        const isDaggerQuery = !isRootSearch && containsDaggerAlifPattern(cleanedQuery || query);
+        const { query: queryWithoutWildcard, positionMode } = isRootSearch
+            ? { query, positionMode: 'any' as const }
+            : parseWordPositionQuery(query);
+        const cleanedQuery = cleanAyahSearchQuery(queryWithoutWildcard);
+        const isDaggerQuery = !isRootSearch && containsDaggerAlifPattern(cleanedQuery || queryWithoutWildcard);
         if (isDaggerQuery && !allQuranData?.['quran-uthmani-quran-academy']) {
             fetchCustomEditionData('quran-uthmani-quran-academy');
         }
         const effectiveEdition = sourceEdition || (isDaggerQuery ? 'quran-uthmani-quran-academy' : 'quran-simple-clean');
-        let url = `#/search/${encodeURIComponent(cleanedQuery || query)}?search_edition=${effectiveEdition}`;
+        let url = `#/search/${encodeURIComponent(cleanedQuery || queryWithoutWildcard)}?search_edition=${effectiveEdition}`;
         if (isRootSearch) url += `&mode=root`;
         if (targetSurahNumber) url += `&ts=${targetSurahNumber}`;
         if (position) url += `&s=${position.surah}&a=${position.ayah}&w=${position.wordIndex}`;
         if (exactMatchOverride) url += `&exact=1`;
+        if (positionMode !== 'any' && !exactMatchOverride) url += `&pos=${positionMode}`;
         window.location.hash = url;
     };
 
