@@ -97,24 +97,29 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
+    setIsFontReady(false);
 
-    const loadDataAndFont = async () => {
-      // Fetch verses data and ensure font for this page is ready simultaneously
-      const [data, fontLoaded] = await Promise.all([
-        fetchPageVersesV4(pageNumber),
-        ensurePageFontLoaded(pageNumber)
-      ]);
-
-      if (isMounted) {
+    // Text-First priority: render verses immediately as soon as text arrives,
+    // without blocking behind a slow WOFF2 font download on 2G/3G networks.
+    fetchPageVersesV4(pageNumber)
+      .then((data) => {
+        if (!isMounted) return;
         setVerses(data);
-        setIsFontReady(Boolean(fontLoaded));
         setLoading(false);
-        // Preload next and previous pages in background for instant flipping
-        preloadAdjacentPageFonts(pageNumber);
-      }
-    };
+      })
+      .catch(() => {
+        if (isMounted) setLoading(false);
+      });
 
-    loadDataAndFont();
+    ensurePageFontLoaded(pageNumber)
+      .then((fontLoaded) => {
+        if (!isMounted) return;
+        setIsFontReady(Boolean(fontLoaded));
+        // Preload adjacent pages gently after current page font settles
+        preloadAdjacentPageFonts(pageNumber);
+      })
+      .catch(() => {});
+
     return () => { isMounted = false; };
   }, [pageNumber]);
 

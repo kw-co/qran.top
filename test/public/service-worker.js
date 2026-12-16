@@ -55,16 +55,15 @@ async function cacheUrlsResiliently(cacheName, urls, skipIfCached = false) {
 }
 
 // Install event: activate IMMEDIATELY so Chrome fires beforeinstallprompt in < 50ms,
-// while warming only missing static/data caches asynchronously in the background!
+// while warming only the tiny offline shell (Quran text JSONs are cached on first text-first fetch by useQuranData + DATA_CACHE_NAME handler, avoiding duplicate multi-MB downloads on weak internet!).
 self.addEventListener('install', event => {
   if (IS_PREVIEW_HOST) {
     event.waitUntil(self.skipWaiting());
     return;
   }
-  // Background warm-up (does not block SW activation or beforeinstallprompt)
+  // Background warm-up of minimal app shell only
   Promise.allSettled([
-    cacheUrlsResiliently(STATIC_CACHE_NAME, STATIC_FILES_TO_CACHE, false),
-    cacheUrlsResiliently(DATA_CACHE_NAME, CORE_DATA_URLS, true)
+    cacheUrlsResiliently(STATIC_CACHE_NAME, STATIC_FILES_TO_CACHE, false)
   ]).catch(() => {});
 
   event.waitUntil(self.skipWaiting());

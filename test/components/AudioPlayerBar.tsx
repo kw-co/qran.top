@@ -337,7 +337,17 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     const scheduleBackgroundAutoCache = useCallback((rawUrl: string, ayah: Ayah) => {
         clearAutoCacheTimers();
         if (!audioCacheService.getAutoCacheEnabled()) return;
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        if (typeof navigator !== 'undefined') {
+            if (!navigator.onLine) return;
+            const conn = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+            if (conn) {
+                const eff = typeof conn.effectiveType === 'string' ? conn.effectiveType.toLowerCase() : '';
+                // Avoid competing multi-MB background audio downloads on Save-Data or 2G links (manual save button still works)
+                if (conn.saveData || eff === 'slow-2g' || eff === '2g') {
+                    return;
+                }
+            }
+        }
         const cleanUrl = normalizeAudioCacheUrl(rawUrl);
         if (!cleanUrl || cleanUrl.includes('islamic.network')) return;
         if (audioCacheService.isCachedSync(cleanUrl)) {
@@ -348,7 +358,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         const controller = new AbortController();
         autoCacheAbortRef.current = controller;
 
-        // Slight 900ms delay lets initial playback buffer smoothly on mobile networks first
+        // Slight 1200ms delay lets initial playback buffer smoothly on mobile networks first
         autoCacheTimerRef.current = window.setTimeout(() => {
             if (controller.signal.aborted) return;
             audioCacheService.downloadAudioWithProgress(
@@ -361,7 +371,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 undefined,
                 controller.signal
             );
-        }, 900);
+        }, 1200);
     }, [audioEdition?.identifier, audioEdition?.playbackScope, clearAutoCacheTimers]);
 
     // Synchronize audio element ONLY when the active index, cycle, or track URL changes
