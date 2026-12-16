@@ -74,11 +74,11 @@ const AyahActionPopover: React.FC<{
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => onClose()}
-                        className="p-2 rounded-xl text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 transition-colors flex items-center justify-center cursor-pointer"
+                        className="p-2 rounded-xl text-accent-text bg-accent/12 hover:bg-accent/22 border border-accent/25 transition-colors flex items-center justify-center cursor-pointer"
                         title="نسخ المصحف والمخطوطات التاريخية لهذه الآية"
                         aria-label="نسخ المصحف التاريخية"
                     >
-                        <AncientManuscriptIcon className="w-4 h-4 text-amber-700 dark:text-amber-400" />
+                        <AncientManuscriptIcon className="w-4 h-4 text-accent-text" />
                     </a>
                     <div className="hidden sm:block w-px h-5 bg-border-default"></div>
                 </>
@@ -87,7 +87,7 @@ const AyahActionPopover: React.FC<{
                 <>
                     <button 
                         onClick={() => { onStartSelection(activePopover.ayah); onClose(); }} 
-                        className="p-1.5 sm:p-2.5 rounded-xl text-text-subtle hover:bg-primary/10 hover:text-primary transition-colors flex items-center gap-1.5 cursor-pointer" 
+                        className="p-1.5 sm:p-2.5 rounded-xl text-text-secondary hover:bg-primary/10 hover:text-primary-text transition-colors flex items-center gap-1.5 cursor-pointer" 
                         title="تحديد أكثر من آية للنسخ"
                     >
                         <svg className="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -102,7 +102,7 @@ const AyahActionPopover: React.FC<{
                 <>
                     <button 
                         onClick={() => { onPlayFrom(activePopover.ayah); onClose(); }} 
-                        className="p-1.5 sm:p-2.5 rounded-xl text-text-subtle hover:bg-primary/10 hover:text-primary transition-colors flex items-center gap-1.5 cursor-pointer" 
+                        className="p-1.5 sm:p-2.5 rounded-xl text-text-secondary hover:bg-primary/10 hover:text-primary-text transition-colors flex items-center gap-1.5 cursor-pointer" 
                         title="استمرار التلاوة من هذه الآية"
                     >
                         <PlayIcon className="w-4 h-4 text-primary" />
@@ -116,7 +116,7 @@ const AyahActionPopover: React.FC<{
                 <>
                     <button 
                         onClick={() => { onShowResearch(currentSurahNum, activePopover.ayah.numberInSurah); }} 
-                        className="p-1.5 sm:p-2.5 rounded-xl text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors flex items-center gap-1.5 cursor-pointer font-bold" 
+                        className="p-1.5 sm:p-2.5 rounded-xl text-accent-text hover:bg-accent/12 transition-colors flex items-center gap-1.5 cursor-pointer font-bold" 
                         title="فكرة هذه الآية/السورة"
                     >
                         <LightBulbIcon className="w-4 h-4 animate-pulse" />
@@ -136,7 +136,7 @@ const AyahActionPopover: React.FC<{
                                 openQuranSymbolModal({ type: 'sajdah', sajdahNumber: sajdahInfo.sajdahNumber }); 
                                 onClose(); 
                             }} 
-                            className="p-1.5 sm:p-2.5 rounded-xl text-amber-700 dark:text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 transition-colors flex items-center gap-1.5 cursor-pointer font-bold" 
+                            className="p-1.5 sm:p-2.5 rounded-xl text-accent-text bg-accent/14 hover:bg-accent/24 border border-accent/30 transition-colors flex items-center gap-1.5 cursor-pointer font-bold" 
                             title={`سجدة تلاوة رقم ${sajdahInfo.sajdahNumber} - اضغط لمعرفة الشرح الكامل والأدعية`}
                         >
                             <span className="text-base font-serif">۩</span>
@@ -147,8 +147,8 @@ const AyahActionPopover: React.FC<{
                 );
             })()}
 
-            <button onClick={() => { onCopy(activePopover.ayah); }} className="p-1.5 sm:p-2.5 rounded-xl text-text-subtle hover:bg-surface-hover hover:text-primary transition-colors flex items-center gap-1 cursor-pointer" title="نسخ الآية مع المرجع">
-              {copiedAyah === activePopover.ayah.number ? <CheckIcon className="w-4 h-4 text-green-500" /> : <CopyIcon className="w-4 h-4" />}
+            <button onClick={() => { onCopy(activePopover.ayah); }} className="p-1.5 sm:p-2.5 rounded-xl text-text-secondary hover:bg-surface-hover hover:text-primary-text transition-colors flex items-center gap-1 cursor-pointer" title="نسخ الآية مع المرجع">
+              {copiedAyah === activePopover.ayah.number ? <CheckIcon className="w-4 h-4 text-primary-text" /> : <CopyIcon className="w-4 h-4" />}
               <span className="text-xs font-semibold px-1">نسخ</span>
             </button>
             <div className="hidden sm:block w-px h-5 bg-border-default"></div>

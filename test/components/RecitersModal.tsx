@@ -102,7 +102,7 @@ const RecitersModal: React.FC<RecitersModalProps> = ({ isOpen, onClose, onSelect
                                                 : 'تلاوة آية بآية (تُستخدم تلقائياً لنتائج البحث والآيات المنفردة)'}
                                         </div>
                                         {(cachedCount > 0 || partialSurahs > 0) && (
-                                            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
+                                            <div className="text-[11px] text-primary-text font-semibold mt-1">
                                                 {cachedCount >= 114
                                                     ? 'محفوظ بالكامل بدون إنترنت'
                                                     : isSurahMode

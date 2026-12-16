@@ -138,7 +138,7 @@ export const SurahHeaderBanner: React.FC<SurahHeaderBannerProps> = ({
                 title="نسخ السورة كاملة"
                 className="px-2 py-1 text-text-muted hover:text-primary rounded-lg transition-colors cursor-pointer flex items-center gap-1 hover:bg-surface"
               >
-                {isCopied ? <CheckIcon className="w-3.5 h-3.5 text-emerald-500" /> : <CopyIcon className="w-3.5 h-3.5" />}
+                {isCopied ? <CheckIcon className="w-3.5 h-3.5 text-primary-text" /> : <CopyIcon className="w-3.5 h-3.5" />}
                 <span className="text-[11px] font-medium">{isCopied ? 'تم النسخ' : 'نسخ'}</span>
               </button>
             )}
@@ -170,7 +170,7 @@ export const SurahHeaderBanner: React.FC<SurahHeaderBannerProps> = ({
         {/* Research Data (if available) */}
         {researchInfo && (
           <div className="relative z-10 mt-1.5 text-[11px] text-text-muted flex items-center justify-center gap-2">
-            <span className="text-orange-600 dark:text-orange-400 font-semibold">{researchInfo.bookName}</span>
+            <span className="text-accent-text font-semibold">{researchInfo.bookName}</span>
             <span>•</span>
             <span>الرسول المخاطب: <strong className="text-text-primary">{researchInfo.prophet}</strong></span>
           </div>

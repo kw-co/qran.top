@@ -317,11 +317,11 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                             ref={isPlaying ? playingAyahRef : (isHighlighted ? highlightRef : null)}
                             className={`inline rounded-md transition-all duration-700 ${
                                 isPlaying 
-                                    ? 'bg-yellow-300/60 dark:bg-yellow-400/30' 
+                                    ? 'bg-accent/26 text-text-primary' 
                                     : isHighlighted 
-                                        ? 'bg-amber-300/50 dark:bg-amber-400/35 text-amber-950 dark:text-amber-100 ring-2 ring-amber-500/70 rounded px-1' 
+                                        ? 'bg-accent/22 text-text-primary ring-2 ring-accent/70 rounded px-1' 
                                         : ''
-                            } ${isSelected ? 'bg-primary/20 dark:bg-primary/40' : ''}`}
+                            } ${isSelected ? 'bg-primary/20 dark:bg-primary/35' : ''}`}
                         >
                             {/* If Tajweed is enabled and v4 tajweed data is loaded */}
                             {tajweedWords ? (
@@ -385,7 +385,7 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                                                 triggerElement: e.currentTarget
                                                             });
                                                         }}
-                                                        className="quran-symbol-trigger inline-flex items-center justify-center mx-1 px-1.5 py-0.5 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/25 border border-amber-500/30 font-bold transition-all hover:scale-110 active:scale-95 cursor-pointer shadow-xs align-middle select-none text-base sm:text-lg font-serif"
+                                                        className="quran-symbol-trigger inline-flex items-center justify-center mx-1 px-1.5 py-0.5 rounded-lg text-accent-text bg-accent/12 hover:bg-accent/24 border border-accent/30 font-bold transition-all hover:scale-110 active:scale-95 cursor-pointer shadow-xs align-middle select-none text-base sm:text-lg font-serif"
                                                         title={tooltip}
                                                         aria-label={tooltip}
                                                     >
@@ -532,7 +532,7 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                                             triggerElement: e.currentTarget
                                                         });
                                                     }}
-                                                    className="quran-symbol-trigger inline-flex items-center justify-center mx-1 px-1.5 py-0.5 rounded-lg text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/25 border border-amber-500/30 font-bold transition-all hover:scale-110 active:scale-95 cursor-pointer shadow-xs align-middle select-none text-base sm:text-lg font-serif"
+                                                    className="quran-symbol-trigger inline-flex items-center justify-center mx-1 px-1.5 py-0.5 rounded-lg text-accent-text bg-accent/12 hover:bg-accent/24 border border-accent/30 font-bold transition-all hover:scale-110 active:scale-95 cursor-pointer shadow-xs align-middle select-none text-base sm:text-lg font-serif"
                                                     title={tooltip}
                                                     aria-label={tooltip}
                                                 >
@@ -571,9 +571,9 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                                     <button
                                                         onClick={(e) => handleWordClickInternal(e, word, wordIndex, ayah.numberInSurah, cleanedTextToDisplay)}
                                                         className={`word-trigger inline bg-transparent border-none p-0 font-inherit text-inherit leading-normal cursor-pointer hover:bg-primary/10 rounded-md transition-all ${
-                                                            isWordPlaying ? 'bg-emerald-400/40 text-emerald-900 dark:bg-emerald-500/40 font-bold scale-105' : ''
+                                                            isWordPlaying ? 'bg-primary/25 text-primary-text-strong font-bold scale-105' : ''
                                                         } ${
-                                                            isLiveMatch ? 'bg-amber-400/60 dark:bg-amber-400/40 text-amber-950 dark:text-amber-50 ring-2 ring-amber-500 rounded px-1 font-bold shadow-xs scale-105 inline-block' : ''
+                                                            isLiveMatch ? 'bg-accent/30 text-text-primary ring-2 ring-accent rounded px-1 font-bold shadow-xs scale-105 inline-block' : ''
                                                         }`}
                                                         aria-label={`خيارات الكلمة: ${word}`}
                                                     >
@@ -598,8 +598,8 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                                         }}
                                                         className={`jummal-badge-trigger mt-0.5 px-1.5 py-0 rounded border text-[11px] sm:text-xs font-mono font-bold leading-tight transition-all cursor-pointer select-none active:scale-95 ${
                                                             jummalMethod === 'zaytouna'
-                                                                ? 'bg-teal-500/10 hover:bg-teal-500/25 text-teal-700 dark:text-teal-300 border-teal-500/25'
-                                                                : 'bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border-emerald-500/20'
+                                                                ? 'bg-secondary/12 hover:bg-secondary/22 text-secondary-text border-secondary/25'
+                                                                : 'bg-primary/12 hover:bg-primary/22 text-primary-text border-primary/20'
                                                         }`}
                                                         title={`جُمَّل الكلمة (${wordMethodHint}): ${wordJummalValue} — اضغط لتفكيك الحروف`}
                                                     >
@@ -610,9 +610,9 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                                 <button
                                                     onClick={(e) => handleWordClickInternal(e, word, wordIndex, ayah.numberInSurah, cleanedTextToDisplay)}
                                                     className={`word-trigger inline bg-transparent border-none p-0 font-inherit text-inherit leading-inherit cursor-pointer hover:bg-primary/10 rounded-md transition-all ${
-                                                        isWordPlaying ? 'bg-emerald-400/40 text-emerald-900 dark:bg-emerald-500/40 font-bold scale-105' : ''
+                                                        isWordPlaying ? 'bg-primary/25 text-primary-text-strong font-bold scale-105' : ''
                                                     } ${
-                                                        isLiveMatch ? 'bg-amber-400/60 dark:bg-amber-400/40 text-amber-950 dark:text-amber-50 ring-2 ring-amber-500 rounded px-1 font-bold shadow-xs scale-105 inline-block' : ''
+                                                        isLiveMatch ? 'bg-accent/30 text-text-primary ring-2 ring-accent rounded px-1 font-bold shadow-xs scale-105 inline-block' : ''
                                                     }`}
                                                     aria-label={`خيارات الكلمة: ${word}`}
                                                 >
@@ -643,7 +643,7 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                                     }
                                     setActivePopover({ ayah: ayah, triggerElement: e.currentTarget });
                                 }}
-                                className={matchingResearch.length > 0 ? 'text-orange-600 dark:text-orange-400 font-bold' : ''}
+                                className={matchingResearch.length > 0 ? 'text-accent-text font-bold' : ''}
                                 ariaLabel={`إجراءات للآية ${ayah.numberInSurah}`}
                                 title={`الآية ${textUtils.toEasternArabicDigits(ayah.numberInSurah)}`}
                             />

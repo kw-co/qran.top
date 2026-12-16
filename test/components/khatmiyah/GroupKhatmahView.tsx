@@ -822,7 +822,7 @@ export const GroupKhatmahView: React.FC<GroupKhatmahViewProps> = ({
                   {/* 1. Reservation Percentage (نسبة الحجز) */}
                   <div className="bg-surface-subtle border border-border-default rounded-2xl p-3 sm:p-4 space-y-1 text-center">
                     <div className="text-xs font-bold text-text-secondary">نسبة الحجز</div>
-                    <div className="text-xl sm:text-2xl font-black font-mono text-amber-600 dark:text-amber-400">
+                    <div className="text-xl sm:text-2xl font-black font-mono text-accent-text">
                       {stats.reservationPercent}%
                     </div>
                     <div className="text-[11px] text-text-muted font-medium">
@@ -833,7 +833,7 @@ export const GroupKhatmahView: React.FC<GroupKhatmahViewProps> = ({
                   {/* 2. Completion Percentage (نسبة الإنجاز) */}
                   <div className="bg-surface-subtle border border-border-default rounded-2xl p-3 sm:p-4 space-y-1 text-center">
                     <div className="text-xs font-bold text-text-secondary">نسبة الإنجاز</div>
-                    <div className="text-xl sm:text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                    <div className="text-xl sm:text-2xl font-black font-mono text-primary-text">
                       {stats.completionPercent}%
                     </div>
                     <div className="text-[11px] text-text-muted font-medium">
@@ -845,12 +845,12 @@ export const GroupKhatmahView: React.FC<GroupKhatmahViewProps> = ({
                 {/* Dual Progress Bar */}
                 <div className="w-full h-3 bg-surface-subtle rounded-full overflow-hidden border border-border-default flex">
                   <div
-                    className="h-full bg-emerald-500 transition-all duration-500 ease-out"
+                    className="h-full bg-primary transition-all duration-500 ease-out"
                     style={{ width: `${(stats.completed / 30) * 100}%` }}
                     title={`المقروء: ${stats.completed}`}
                   ></div>
                   <div
-                    className="h-full bg-amber-400 transition-all duration-500 ease-out"
+                    className="h-full bg-accent transition-all duration-500 ease-out"
                     style={{ width: `${(stats.reserved / 30) * 100}%` }}
                     title={`المحجوز: ${stats.reserved}`}
                   ></div>
@@ -858,7 +858,7 @@ export const GroupKhatmahView: React.FC<GroupKhatmahViewProps> = ({
 
                 {/* Expiration and Lock message */}
                 {isCurrentLocked && (
-                  <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-xs sm:text-sm text-amber-800 dark:text-amber-200 font-medium flex items-center gap-2">
+                  <div className="p-3 bg-accent/12 border border-accent/30 rounded-2xl text-xs sm:text-sm text-accent-text font-medium flex items-center gap-2">
                     <span>🔒</span>
                     <span>
                       انتهت مدة هذه الختمة، وتم اعتبار جميع الأجزاء المحجوزة منجزة بنجاح وقفل الختمة عن التعديل.
@@ -912,10 +912,10 @@ export const GroupKhatmahView: React.FC<GroupKhatmahViewProps> = ({
 
           {/* Celebratory Completed Banner */}
           {stats.completionPercent === 100 && (
-            <div className="p-6 bg-gradient-to-r from-emerald-500/15 via-emerald-500/10 to-teal-500/15 border-2 border-emerald-500/40 rounded-3xl text-center space-y-4 shadow-md animate-fade-in">
+            <div className="p-6 bg-gradient-to-r from-primary/14 via-primary/10 to-secondary/14 border-2 border-primary/40 rounded-3xl text-center space-y-4 shadow-md animate-fade-in">
               <div className="text-4xl sm:text-5xl">🎉 🤲 ✨</div>
               <div className="space-y-1">
-                <h3 className="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-300">
+                <h3 className="text-xl sm:text-2xl font-black text-primary-text-strong">
                   مبارك! تم بحمد الله إتمام هذه الختمة المباركة بالكامل
                 </h3>
                 <p className="text-sm text-text-secondary max-w-xl mx-auto leading-relaxed">
@@ -927,7 +927,7 @@ export const GroupKhatmahView: React.FC<GroupKhatmahViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsDuaaModalOpen(true)}
-                  className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+                  className="px-6 py-2.5 bg-primary hover:bg-primary-hover text-white font-bold rounded-2xl shadow-xs flex items-center gap-2 transition-all cursor-pointer"
                 >
                   <span>🤲</span>
                   <span>قراءة دعاء ختم القرآن الكريم</span>
@@ -955,7 +955,7 @@ export const GroupKhatmahView: React.FC<GroupKhatmahViewProps> = ({
           {/* Header Bar */}
           <div className="bg-surface border border-border-default rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-xl flex-shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-primary/12 text-primary-text flex items-center justify-center text-xl flex-shrink-0">
                 📖
               </div>
               <div>
@@ -972,7 +972,7 @@ export const GroupKhatmahView: React.FC<GroupKhatmahViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCreateKhatmahOpen(true)}
-                className="px-3.5 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                className="px-3.5 sm:px-4 py-2 bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
               >
                 <PlusIcon className="w-4 h-4" />
                 <span>إنشاء ختمة جديدة</span>

@@ -80,12 +80,12 @@ const Logo: React.FC = () => {
             <span className="relative inline-flex items-center justify-center flex-shrink-0">
                 <LogoIcon
                     className={`w-7 h-7 flex-shrink-0 transition-colors duration-300 ${
-                        isOfflineOrWeak ? 'text-red-600 dark:text-red-500' : 'text-primary'
+                        isOfflineOrWeak ? 'text-danger-text' : 'text-primary'
                     }`}
                 />
                 {isOfflineOrWeak && (
                     <span
-                        className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-red-600 text-white border-[1.5px] border-surface flex items-center justify-center shadow-xs pointer-events-none"
+                        className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-danger text-white border-[1.5px] border-surface flex items-center justify-center shadow-xs pointer-events-none"
                         aria-label={!isOnline ? 'غير متصل بالإنترنت' : 'اتصال إنترنت ضعيف'}
                     >
                         <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="w-2 h-2">

@@ -263,7 +263,7 @@ const SavedView: React.FC<SavedViewProps> = ({
               type="button"
               onClick={handleQuickWordExport}
               disabled={rawItems.length === 0}
-              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-md active:scale-95 transition-all cursor-pointer disabled:opacity-40"
+              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-secondary hover:bg-secondary-hover text-white font-bold text-xs sm:text-sm shadow-md active:scale-95 transition-all cursor-pointer disabled:opacity-40"
               title="تصدير الدفتر كملف وورد Word (.doc)"
             >
               <FileTextIcon className="w-4 h-4" />
@@ -277,7 +277,7 @@ const SavedView: React.FC<SavedViewProps> = ({
               disabled={rawItems.length === 0}
               className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 copyAllStatus
-                  ? 'bg-emerald-500/15 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold'
+                  ? 'bg-primary/14 border-primary text-primary-text font-bold'
                   : 'bg-surface hover:bg-surface-hover border-border-default text-text-secondary disabled:opacity-40'
               }`}
               title="نسخ كافة الآيات مع الملاحظات"
