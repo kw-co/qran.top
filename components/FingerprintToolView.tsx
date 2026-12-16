@@ -90,13 +90,23 @@ const FingerprintToolView: React.FC<FingerprintToolViewProps> = ({ simpleCleanDa
         }
     };
 
-    const { performSearch } = useSearch(allQuranData);
-    
-    // 1. Get base results using useSearch
-    const searchResult = useMemo(() => {
-        if (!query) return { results: [] };
-        return performSearch(query, isRootSearch);
-    }, [query, isRootSearch, performSearch]);
+    const { performSearchAsync } = useSearch(allQuranData, false, true);
+    const [searchResult, setSearchResult] = useState<{ results: Ayah[]; correctedQuery?: string }>({ results: [] });
+
+    // 1. Get base results asynchronously off the main thread
+    useEffect(() => {
+        if (!query) {
+            setSearchResult({ results: [] });
+            return;
+        }
+        let cancelled = false;
+        performSearchAsync(query, isRootSearch).then((res) => {
+            if (!cancelled) {
+                setSearchResult(res);
+            }
+        });
+        return () => { cancelled = true; };
+    }, [query, isRootSearch, performSearchAsync]);
 
     // 2. Apply advanced search logic to get exact matches, root matching, phrases, diacritics
     useEffect(() => { setVisibleCount(20); }, [query, isRootSearch]);
