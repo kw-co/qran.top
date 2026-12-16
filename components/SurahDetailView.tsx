@@ -1032,9 +1032,9 @@ ${fullText}`;
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             title="نسخ المصحف والمخطوطات التاريخية لهذه الصفحة/الآية"
-                                            className="p-1 sm:p-1.5 text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 rounded-lg transition-colors flex items-center justify-center cursor-pointer active:scale-95"
+                                            className="p-1 sm:p-1.5 text-accent-text bg-accent/12 hover:bg-accent/22 border border-accent/25 rounded-lg transition-colors flex items-center justify-center cursor-pointer active:scale-95"
                                         >
-                                            <AncientManuscriptIcon className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
+                                            <AncientManuscriptIcon className="w-3.5 h-3.5 text-accent-text" />
                                         </a>
                                         <div className="hidden sm:block w-px h-3 bg-border-default"></div>
                                     </>
@@ -1046,7 +1046,7 @@ ${fullText}`;
                                 title="نسخ الصفحة الحالية" 
                                 className="p-1 sm:px-2 sm:py-1 text-text-secondary hover:text-primary hover:bg-surface-hover rounded-lg transition-colors flex items-center gap-1 cursor-pointer active:scale-95"
                             >
-                                {copiedWholeSurah ? <CheckIcon className="w-3.5 h-3.5 text-emerald-500" /> : <CopyIcon className="w-3.5 h-3.5" />}
+                                {copiedWholeSurah ? <CheckIcon className="w-3.5 h-3.5 text-primary-text" /> : <CopyIcon className="w-3.5 h-3.5" />}
                                 <span className="font-medium hidden sm:inline">{copiedWholeSurah ? "تم النسخ" : "نسخ"}</span>
                             </button>
 
@@ -1348,13 +1348,13 @@ ${fullText}`;
       {showResearchModal && researchData && researchData[showResearchModal.surahNum] && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in" onClick={() => setShowResearchModal(null)}>
             <div className="bg-surface w-full max-w-md rounded-3xl shadow-2xl overflow-hidden border border-primary/20 flex flex-col" onClick={e => e.stopPropagation()}>
-                <div className="p-6 bg-gradient-to-b from-orange-50 to-surface dark:from-orange-900/20 dark:to-surface flex flex-col items-center text-center gap-3 relative">
+                <div className="p-6 bg-gradient-to-b from-accent/12 to-surface flex flex-col items-center text-center gap-3 relative">
                     <button onClick={() => setShowResearchModal(null)} className="absolute top-4 left-4 p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors">
                         <svg className="w-5 h-5 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                         </svg>
                     </button>
-                    <div className="w-12 h-12 rounded-full bg-orange-100 dark:bg-orange-900/50 flex items-center justify-center text-orange-600 dark:text-orange-400 mb-2">
+                    <div className="w-12 h-12 rounded-full bg-accent/15 flex items-center justify-center text-accent-text mb-2">
                         <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                         </svg>
@@ -1362,7 +1362,7 @@ ${fullText}`;
                     <h3 className="text-xl font-bold text-text-primary">فكرة السورة / الآية</h3>
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-active border border-border-subtle text-sm">
                         <span className="font-semibold text-text-secondary">الكتاب:</span>
-                        <span className="font-bold text-orange-600 dark:text-orange-400">{researchData[showResearchModal.surahNum].bookName}</span>
+                        <span className="font-bold text-accent-text">{researchData[showResearchModal.surahNum].bookName}</span>
                     </div>
                 </div>
                 <div className="p-6 flex flex-col gap-4">
@@ -1378,8 +1378,8 @@ ${fullText}`;
                         </p>
                     </div>
                     {researchData[showResearchModal.surahNum].evidenceAyah && (
-                        <div className="mt-2 bg-primary/5 rounded-xl p-3 border border-primary/10">
-                            <span className="text-xs text-primary font-bold block mb-1">الآيات الدليلة:</span>
+                        <div className="mt-2 bg-primary/8 rounded-xl p-3 border border-primary/15">
+                            <span className="text-xs text-primary-text font-bold block mb-1">الآيات الدليلة:</span>
                             <span className="text-sm font-mono text-text-primary font-semibold">{researchData[showResearchModal.surahNum].evidenceAyah}</span>
                         </div>
                     )}
@@ -1395,7 +1395,7 @@ ${fullText}`;
 
       {/* Toast Notification */}
       {showMultiCopyToast && (
-          <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-green-600 text-white px-6 py-3 rounded-full shadow-lg flex items-center gap-2 animate-fade-in pointer-events-none">
+          <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-primary text-white px-6 py-3 rounded-full shadow-lg flex items-center gap-2 animate-fade-in pointer-events-none">
               <CheckIcon className="w-5 h-5" />
               <span className="font-bold text-sm">تم نسخ الآيات المحددة بنجاح</span>
           </div>

@@ -83,14 +83,14 @@ export const DhikrModal: React.FC<DhikrModalProps> = ({
                 {/* Header */}
                 <div className="flex items-start justify-between border-b border-border-default pb-4">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-primary/14 text-primary-text flex items-center justify-center flex-shrink-0">
                             <SparklesIcon className="w-6 h-6" />
                         </div>
                         <div>
                             <h2 className="text-lg sm:text-xl font-bold text-text-primary flex items-center gap-2">
                                 <span>وضع الذكر والتكرار القرآني</span>
                                 {repeatAyahTarget > 1 && (
-                                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/30">
+                                    <span className="text-xs px-2 py-0.5 rounded-full bg-primary/14 text-primary-text font-semibold border border-primary/30">
                                         نشط ({repeatAyahTarget === 0 ? '∞' : `${repeatAyahTarget}x`})
                                     </span>
                                 )}
@@ -114,7 +114,7 @@ export const DhikrModal: React.FC<DhikrModalProps> = ({
                     <div className="flex items-center justify-between">
                         <label className="text-sm font-bold text-text-primary flex items-center gap-1.5">
                             <span>تكرار كل آية:</span>
-                            <span className="text-primary font-mono text-base">
+                            <span className="text-primary-text font-mono text-base">
                                 {repeatAyahTarget === 0 ? 'تكرار مستمر (∞)' : `${repeatAyahTarget} ${repeatAyahTarget === 1 ? 'مرة (عادي)' : 'مرات'}`}
                             </span>
                         </label>
@@ -135,13 +135,13 @@ export const DhikrModal: React.FC<DhikrModalProps> = ({
                                     onClick={() => handleSelectAyahTarget(preset.value)}
                                     className={`flex flex-col items-start p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
                                         isSelected
-                                            ? 'bg-emerald-500/15 border-emerald-500 text-emerald-700 dark:text-emerald-300 font-bold shadow-xs'
+                                            ? 'bg-primary/14 border-primary text-primary-text font-bold shadow-xs'
                                             : 'bg-surface-subtle border-border-default hover:bg-surface-hover text-text-primary'
                                     }`}
                                 >
                                     <div className="flex items-center justify-between w-full">
                                         <span className="text-sm font-semibold">{preset.label}</span>
-                                        {isSelected && <CheckIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
+                                        {isSelected && <CheckIcon className="w-4 h-4 text-primary-text" />}
                                     </div>
                                     <span className="text-[11px] text-text-muted mt-0.5 leading-tight">{preset.desc}</span>
                                 </button>
@@ -158,12 +158,12 @@ export const DhikrModal: React.FC<DhikrModalProps> = ({
                             placeholder="أو اكتب رقماً مخصصاً (مثال: 5، 21، 40)..."
                             value={customNumber}
                             onChange={(e) => setCustomNumber(e.target.value)}
-                            className="flex-grow px-3 py-2 text-sm bg-surface-subtle border border-border-default rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-text-primary"
+                            className="flex-grow px-3 py-2 text-sm bg-surface-subtle border border-border-default rounded-xl focus:outline-none focus:ring-2 focus:ring-primary text-text-primary"
                         />
                         <button
                             type="submit"
                             disabled={!customNumber}
-                            className="px-4 py-2 text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                            className="px-4 py-2 text-sm font-bold bg-primary hover:bg-primary-hover text-white rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
                         >
                             تحديد
                         </button>

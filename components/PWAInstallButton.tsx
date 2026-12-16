@@ -67,7 +67,7 @@ export const PWAInstallCard: React.FC<PWAInstallCardProps> = ({ compact = false 
                                 تثبيت التطبيق وحفظ الذاكرة الدائمة
                             </h3>
                             {isInstalled && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary-text">
                                     <CheckIcon className="w-3.5 h-3.5" />
                                     مثبت كبرنامج
                                 </span>
@@ -105,7 +105,7 @@ export const PWAInstallCard: React.FC<PWAInstallCardProps> = ({ compact = false 
                         )}
 
                         {isStoragePersisted === true && (
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-text">
                                 <LockClosedIcon className="w-3.5 h-3.5" />
                                 <span>الذاكرة محمية من المسح</span>
                             </span>

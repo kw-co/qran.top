@@ -553,11 +553,11 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                     aria-label={`إظهار خيارات البحث لكلمة: ${word}`}
                 >
                     {isInResultsFilterMatch ? (
-                        <mark className={`bg-emerald-400/40 dark:bg-emerald-400/30 text-emerald-950 dark:text-emerald-50 font-bold px-1.5 py-0.5 rounded-md ring-2 ring-emerald-500 shadow-xs animate-pulse inline-block ${isPulsing ? 'animate-highlight-pulse' : ''}`} title={`مطابقة التصفية: ${inResultsFilter}`}>
+                        <mark className={`bg-primary/25 text-text-primary font-bold px-1.5 py-0.5 rounded-md ring-2 ring-primary shadow-xs animate-pulse inline-block ${isPulsing ? 'animate-highlight-pulse' : ''}`} title={`مطابقة التصفية: ${inResultsFilter}`}>
                             {word}
                         </mark>
                     ) : isMatch ? (
-                        <mark className={`bg-amber-400/30 dark:bg-amber-400/25 text-text-primary font-bold px-1 py-0.5 rounded-md ring-1 ring-amber-500/30 dark:ring-amber-400/30 ${isPulsing ? 'animate-highlight-pulse' : ''}`}>{word}</mark>
+                        <mark className={`bg-accent/25 text-text-primary font-bold px-1 py-0.5 rounded-md ring-1 ring-accent/40 ${isPulsing ? 'animate-highlight-pulse' : ''}`}>{word}</mark>
                     ) : (
                         <span className={isPulsing ? 'animate-highlight-pulse rounded-sm' : ''}>
                             {highlightNoorani 
@@ -578,7 +578,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
             id={`search-result-ayah-${displayAyah.number}`}
             className={`cv-auto-item p-3 sm:p-4 rounded-xl shadow-sm transition-all duration-300 hover:shadow-lg w-full max-w-full overflow-hidden break-words ${
                 isCurrentlyPlaying 
-                    ? 'bg-amber-100/90 dark:bg-amber-950/40 ring-2 ring-primary dark:ring-primary shadow-md scale-[1.008]' 
+                    ? 'bg-accent/14 ring-2 ring-primary shadow-md scale-[1.008]' 
                     : 'bg-surface-subtle'
             }`}
         >
@@ -618,7 +618,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                                             window.location.hash = `#/search/${safeQuery}?search_edition=${searchEdition || 'quran-simple-clean'}&ts=${displayAyah.surah.number}`;
                                         }
                                     }}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] md:text-xs font-medium bg-primary/5 text-primary border border-primary/10 hover:bg-primary/10 active:scale-95 dark:bg-primary/10 dark:text-primary dark:border-primary/25 transition-all cursor-pointer select-none"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] md:text-xs font-medium bg-primary/10 text-primary-text border border-primary/20 hover:bg-primary/18 active:scale-95 transition-all cursor-pointer select-none"
                                 >
                                     <SparklesIcon className="w-2.5 h-2.5 flex-shrink-0 text-primary/70" />
                                     <span className="font-semibold">{letters}</span>
@@ -637,7 +637,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                                         e.stopPropagation();
                                         openQuranSymbolModal({ type: 'sajdah', sajdahNumber: sajdah.sajdahNumber });
                                     }}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-all cursor-pointer shadow-xs"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-accent/14 text-accent-text border border-accent/30 hover:bg-accent/24 transition-all cursor-pointer shadow-xs"
                                     title={`سجدة تلاوة رقم ${sajdah.sajdahNumber} من 15 (${sajdah.agreementType}) - اضغط لمعرفة التفاصيل`}
                                 >
                                     <span className="text-sm font-serif leading-none">۩</span>
@@ -651,7 +651,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                             if (!breakdown) return null;
                             return (
                                 <span 
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 shadow-2xs" 
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-accent/14 text-accent-text border border-accent/30 shadow-2xs" 
                                     title={`مجموع خانات الآية ${displayAyah.numberInSurah}: ${breakdown.formula}`}
                                 >
                                     <span className="font-sans text-[11px] opacity-75">مجموع الخانات:</span>
@@ -820,11 +820,11 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={(e) => e.stopPropagation()}
-                                className="p-1.5 rounded-lg text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition-all flex items-center justify-center shadow-2xs"
+                                className="p-1.5 rounded-lg text-accent-text bg-accent/12 hover:bg-accent/22 border border-accent/30 transition-all flex items-center justify-center shadow-2xs"
                                 aria-label="نسخ المصحف التاريخية (Corpus Coranicum)"
                                 title="نسخ المصحف والمخطوطات التاريخية لهذه الآية"
                             >
-                                <AncientManuscriptIcon className="w-4 h-4 text-amber-700 dark:text-amber-400" />
+                                <AncientManuscriptIcon className="w-4 h-4 text-accent-text" />
                             </a>
                         )}
                         {onPlayAyah && (
@@ -856,7 +856,7 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
                                 title="نسخ الآية مع المرجع"
                             >
                                 {copiedAyah === displayAyah.number ? (
-                                    <CheckIcon className="w-4 h-4 text-green-500" />
+                                    <CheckIcon className="w-4 h-4 text-primary-text" />
                                 ) : (
                                     <CopyIcon className="w-4 h-4 text-primary" />
                                 )}

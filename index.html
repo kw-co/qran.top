@@ -51,7 +51,7 @@
     
     <!-- PWA Manifest & Theme Color -->
     <link rel="manifest" href="./manifest.json" />
-    <meta name="theme-color" content="#166534" />
+    <meta name="theme-color" content="#F5EFE3" />
     
     <!-- Meta Tags for Social Sharing (SEO & Thumbnails) -->
     <meta name="description" content="الباحث: رفيقك الأمثل لتدبر القرآن الكريم. ابحث بدقة، تصفح بالرسم العثماني، واكتشف المعاني والروابط القرآنية بكل سهولة." />
@@ -75,7 +75,7 @@
       "@type": "WebApplication",
       "name": "الباحث",
       "url": "https://qran.top/",
-      "logo": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='50' font-size='90' text-anchor='middle' dominant-baseline='central' fill='%2322c55e'%3E%DB%9E%3C/text%3E%3C/svg%3E",
+      "logo": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='50' font-size='90' text-anchor='middle' dominant-baseline='central' fill='%23176342'%3E%DB%9E%3C/text%3E%3C/svg%3E",
       "description": "تطبيق «الباحث»: رفيقك الأمثل لتدبر القرآن الكريم. ابحث بدقة، تصفح بالرسم العثماني، واكتشف المعاني والروابط القرآنية بكل سهولة.",
       "applicationCategory": "ReferenceApplication",
       "operatingSystem": "Any",
@@ -89,18 +89,24 @@
     <!-- Step 1: Immediately set theme class if needed to prevent FOUC and cleanup dev SW. Must be first. -->
     <script>
       (function() {
-        const availableThemes = ['light', 'dark', 'duha', 'isha'];
+        const availableThemes = ['dark', 'light', 'isha', 'duha'];
+        const themeMetaColors = {
+          dark: '#162032',
+          light: '#F5EFE3',
+          isha: '#1E1B16',
+          duha: '#EFF3F2'
+        };
         let storedTheme = null;
         try {
             storedTheme = localStorage.getItem('theme');
         } catch (e) {}
         const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        let themeToSet = 'light'; // Default light theme
+        let themeToSet = 'light'; // Default light theme (Madinah Mushaf Parchment)
         
         if (storedTheme && availableThemes.includes(storedTheme)) {
             themeToSet = storedTheme;
         } else if (prefersDark) {
-            themeToSet = 'dark'; // Default dark theme
+            themeToSet = 'dark'; // Default dark theme (Lapis & Gold Night)
         }
 
         const themeClasses = ['dark', ...availableThemes.map(t => `theme-${t}`)];
@@ -109,6 +115,10 @@
         document.documentElement.classList.add(`theme-${themeToSet}`);
         if (['dark', 'isha'].includes(themeToSet)) {
             document.documentElement.classList.add('dark');
+        }
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme && themeMetaColors[themeToSet]) {
+            metaTheme.setAttribute('content', themeMetaColors[themeToSet]);
         }
 
         // In AI Studio Preview / Dev environments (*.run.app, localhost), unregister Service Workers
@@ -141,40 +151,40 @@
     <!-- Inline Critical CSS for Static Loader so it renders styled immediately before JS/CSS bundles finish -->
     <style>
       :root, .theme-light {
-        --color-background: #FAF7F2;
-        --color-surface-subtle: #F5F1EA;
-        --color-text-primary: #2A2521;
-        --color-text-secondary: #544E48;
-        --color-text-muted: #7C746C;
-        --color-primary: #15803D;
-        --color-border-subtle: #F2ECE2;
+        --color-background: #F5EFE3;
+        --color-surface-subtle: #EFE7D8;
+        --color-text-primary: #231E18;
+        --color-text-secondary: #4E453B;
+        --color-text-muted: #6D6256;
+        --color-primary: #176342;
+        --color-border-subtle: #EAE1CF;
       }
       .theme-dark {
-        --color-background: #0F172A;
-        --color-surface-subtle: #182232;
-        --color-text-primary: #F8FAFC;
-        --color-text-secondary: #CBD5E1;
-        --color-text-muted: #94A3B8;
-        --color-primary: #10B981;
-        --color-border-subtle: #1E293B;
-      }
-      .theme-duha {
-        --color-background: #F8FAFC;
-        --color-surface-subtle: #F8FAFC;
-        --color-text-primary: #0F172A;
-        --color-text-secondary: #334155;
-        --color-text-muted: #64748B;
-        --color-primary: #2563EB;
-        --color-border-subtle: #F1F5F9;
+        --color-background: #0F1624;
+        --color-surface-subtle: #1B273C;
+        --color-text-primary: #EFECE4;
+        --color-text-secondary: #C4CBD8;
+        --color-text-muted: #93A0B8;
+        --color-primary: #2B9B82;
+        --color-border-subtle: #1F2C42;
       }
       .theme-isha {
-        --color-background: #111614;
-        --color-surface-subtle: #171D1A;
-        --color-text-primary: #E8EBE4;
-        --color-text-secondary: #B8C0B4;
-        --color-text-muted: #8A9586;
-        --color-primary: #D97706;
-        --color-border-subtle: #1F2823;
+        --color-background: #151310;
+        --color-surface-subtle: #26221C;
+        --color-text-primary: #ECE4D6;
+        --color-text-secondary: #C6BBAE;
+        --color-text-muted: #9E9283;
+        --color-primary: #B68028;
+        --color-border-subtle: #28231C;
+      }
+      .theme-duha {
+        --color-background: #EFF3F2;
+        --color-surface-subtle: #E6ECEA;
+        --color-text-primary: #162427;
+        --color-text-secondary: #3D5156;
+        --color-text-muted: #586E73;
+        --color-primary: #1D616A;
+        --color-border-subtle: #E3EAE8;
       }
       html, body {
         margin: 0;
@@ -215,8 +225,8 @@
         position: absolute;
         inset: 0.5rem;
         border-radius: 1rem;
-        background-color: rgba(34, 197, 94, 0.1);
-        border: 1px solid rgba(34, 197, 94, 0.3);
+        background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+        border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
         transform: rotate(45deg);
         animation: spinSlow 12s linear infinite;
       }
@@ -224,8 +234,8 @@
         position: absolute;
         inset: 0.5rem;
         border-radius: 1rem;
-        background-color: rgba(34, 197, 94, 0.05);
-        border: 1px solid rgba(34, 197, 94, 0.2);
+        background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
+        border: 1px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
         transform: rotate(-12deg);
       }
       .loader-star-char {
@@ -320,7 +330,7 @@
 
           // Show immediate visual confirmation banner
           var banner = document.createElement('div');
-          banner.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;background:#15803d;color:#fff;padding:10px 20px;border-radius:14px;font-family:Tajawal,sans-serif;font-size:14px;font-weight:700;box-shadow:0 10px 25px rgba(0,0,0,0.25);display:flex;align-items:center;gap:8px;direction:rtl;white-space:nowrap;';
+          banner.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;background:var(--color-primary,#176342);color:#fff;padding:10px 20px;border-radius:14px;font-family:Tajawal,sans-serif;font-size:14px;font-weight:700;box-shadow:0 10px 25px rgba(0,0,0,0.25);display:flex;align-items:center;gap:8px;direction:rtl;white-space:nowrap;';
           banner.innerHTML = '<span>⟳ جاري تحديث البرنامج لأحدث إصدار...</span>';
           document.body.appendChild(banner);
         } catch (e) {}

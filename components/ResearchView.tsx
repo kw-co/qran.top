@@ -37,7 +37,7 @@ const ResearchView: React.FC = () => {
                         <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.5 12 3.5 12 3.5s-7.505 0-9.377.55a3.016 3.016 0 0 0-2.122 2.136C0 8.07 0 12 0 12s0 3.93.501 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.55 9.377.55 9.377.55s7.505 0 9.377-.55a3.016 3.016 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
                         قناة اليوتيوب الثانية
                     </a>
-                    <a href="https://notebook.google.com/notebook/f20b300b-9940-4baf-bbc3-e8be7eb99a6d" target="_blank" rel="noopener noreferrer" className="flex-1 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-600 transition-colors p-4 rounded-xl flex items-center justify-center gap-2 font-bold shadow-sm border border-blue-200 dark:border-blue-800">
+                    <a href="https://notebook.google.com/notebook/f20b300b-9940-4baf-bbc3-e8be7eb99a6d" target="_blank" rel="noopener noreferrer" className="flex-1 bg-secondary/10 text-secondary-text hover:bg-secondary hover:text-white transition-colors p-4 rounded-xl flex items-center justify-center gap-2 font-bold shadow-sm border border-secondary/25">
                         <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                         </svg>
@@ -45,17 +45,17 @@ const ResearchView: React.FC = () => {
                     </a>
                 </div>
 
-                <div className="bg-orange-50 dark:bg-orange-900/20 text-orange-900 dark:text-orange-200 p-5 rounded-2xl mb-6 border border-orange-200 dark:border-orange-800/50">
+                <div className="bg-accent/10 text-text-primary p-5 rounded-2xl mb-6 border border-accent/25">
                     <div className="flex items-center gap-2 mb-2">
-                        <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="w-6 h-6 text-accent-text" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
-                        <p className="font-bold text-lg">كيف تعمل هذه الميزة؟</p>
+                        <p className="font-bold text-lg text-accent-text">كيف تعمل هذه الميزة؟</p>
                     </div>
-                    <ul className="list-disc list-inside space-y-2 text-sm md:text-base pr-2">
+                    <ul className="list-disc list-inside space-y-2 text-sm md:text-base pr-2 text-text-secondary">
                         <li>ستظهر أسماء الكتب الإلهية والأنبياء المخاطبين بها أسفل أسماء السور المشمولة في البحث (مثل الشورى، الحديد، إبراهيم...).</li>
-                        <li>ستظهر أيقونة تنويه <span className="inline-flex items-center text-orange-600 bg-orange-100 px-1 rounded mx-1">💡</span> بلون برتقالي بجانب أرقام الآيات في هذه السور.</li>
-                        <li>عند الضغط على رقم الآية ذو اللون البرتقالي، سيظهر خيار "تنويه" في القائمة لعرض الدليل والشرح.</li>
+                        <li>ستظهر أيقونة تنويه <span className="inline-flex items-center text-accent-text bg-accent/15 px-1 rounded mx-1">💡</span> بلون مميز بجانب أرقام الآيات في هذه السور.</li>
+                        <li>عند الضغط على رقم الآية المميز، سيظهر خيار "تنويه" في القائمة لعرض الدليل والشرح.</li>
                     </ul>
                 </div>
                 
@@ -68,7 +68,7 @@ const ResearchView: React.FC = () => {
                         onClick={() => setIsResearchModeActive(!isResearchModeActive)}
                         className={`px-8 py-4 rounded-xl font-bold text-lg transition-all shadow-md transform hover:scale-105 active:scale-95 flex items-center gap-3 ${
                             isResearchModeActive 
-                                ? 'bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800/50' 
+                                ? 'bg-danger/12 text-danger-text border border-danger/30 hover:bg-danger/20' 
                                 : 'bg-primary text-white hover:bg-primary-hover shadow-primary/30'
                         }`}
                     >
@@ -105,7 +105,7 @@ const ResearchView: React.FC = () => {
                                     return (
                                         <tr key={item.surahNumber} className="hover:bg-surface-hover transition-colors bg-surface">
                                             <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="font-bold text-primary mb-1">{surahName}</div>
+                                                <div className="font-bold text-primary-text mb-1">{surahName}</div>
                                                 <span className="text-xs font-mono bg-surface-active px-2 py-1 rounded-md text-text-secondary">رقم {item.surahNumber}</span>
                                             </td>
                                             <td className="px-6 py-4 font-semibold text-text-primary">
@@ -114,7 +114,7 @@ const ResearchView: React.FC = () => {
                                             <td className="px-6 py-4 text-text-secondary">
                                                 {item.prophet}
                                             </td>
-                                            <td className="px-6 py-4 font-mono text-xs text-orange-600 dark:text-orange-400 font-bold whitespace-nowrap" dir="ltr">
+                                            <td className="px-6 py-4 font-mono text-xs text-accent-text font-bold whitespace-nowrap" dir="ltr">
                                                 {item.evidenceAyah || "-"}
                                             </td>
                                             <td className="px-6 py-4 text-text-secondary leading-relaxed">

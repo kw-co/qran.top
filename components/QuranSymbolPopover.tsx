@@ -107,8 +107,8 @@ export const QuranSymbolPopover: React.FC<QuranSymbolPopoverProps> = ({
                 <div className="flex items-center gap-2">
                     <span className={`inline-flex items-center justify-center w-7 h-7 rounded-lg text-lg font-serif font-bold ${
                         isHizb 
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' 
-                            : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                            ? 'bg-secondary/14 text-secondary-text border border-secondary/30' 
+                            : 'bg-accent/14 text-accent-text border border-accent/30'
                     }`}>
                         {isHizb ? <UnifiedHizbIcon className="w-4.5 h-4.5" /> : '۩'}
                     </span>
@@ -135,21 +135,21 @@ export const QuranSymbolPopover: React.FC<QuranSymbolPopoverProps> = ({
                 <div className="space-y-2.5 text-xs">
                     {/* Location badges */}
                     <div className="grid grid-cols-2 gap-1.5 text-center">
-                        <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                            <span className="text-[10px] text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center gap-1 font-medium">
+                        <div className="p-2 rounded-xl bg-secondary/12 border border-secondary/25">
+                            <span className="text-[10px] text-secondary-text inline-flex items-center justify-center gap-1 font-medium">
                                 <UnifiedHizbIcon className="w-3 h-3" />
                                 <span>الحزب القرآني</span>
                             </span>
-                            <span className="font-bold text-sm text-emerald-800 dark:text-emerald-200 block">
+                            <span className="font-bold text-sm text-text-primary block">
                                 {hizbNum ? `الحزب ${hizbNum}` : 'تقسيم الحزب'}
                             </span>
                         </div>
-                        <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                            <span className="text-[10px] text-amber-700 dark:text-amber-300 inline-flex items-center justify-center gap-1 font-medium">
+                        <div className="p-2 rounded-xl bg-accent/12 border border-accent/25">
+                            <span className="text-[10px] text-accent-text inline-flex items-center justify-center gap-1 font-medium">
                                 <UnifiedJuzIcon className="w-3 h-3" />
                                 <span>الجزء</span>
                             </span>
-                            <span className="font-bold text-sm text-amber-800 dark:text-amber-200 block">
+                            <span className="font-bold text-sm text-text-primary block">
                                 {juzNumber ? `الجزء ${juzNumber}` : 'المصحف'}
                             </span>
                         </div>
@@ -162,13 +162,13 @@ export const QuranSymbolPopover: React.FC<QuranSymbolPopoverProps> = ({
                     )}
 
                     {/* Brief explanation */}
-                    <div className="p-2.5 rounded-xl bg-surface-card border border-border-default/70 space-y-1.5 leading-relaxed text-[11px] text-text-secondary">
+                    <div className="p-2.5 rounded-xl bg-surface-subtle border border-border-default/70 space-y-1.5 leading-relaxed text-[11px] text-text-secondary">
                         <div className="font-bold text-text-primary flex items-center gap-1">
                             <span>💡</span>
                             <span>ماذا تعني النجمة في المصحف؟</span>
                         </div>
                         <p>
-                            رمز النجمة الثمانية <span className="font-bold text-emerald-600 dark:text-emerald-400 font-serif text-sm">۞</span> هو علامة تقسيم في رسم المصحف الشريف تشير إلى بداية ربع حزب.
+                            رمز النجمة الثمانية <span className="font-bold text-secondary-text font-serif text-sm">۞</span> هو علامة تقسيم في رسم المصحف الشريف تشير إلى بداية ربع حزب.
                         </p>
                         <p className="text-[10.5px] text-text-muted">
                             المصحف مقسم إلى 30 جزءاً، وكل جزء يضم حزبين (60 حزباً)، وكل حزب ينقسم إلى 4 أرباع (المجموع 240 ربعاً) لتيسير الحفظ والورد اليومي.
@@ -178,25 +178,25 @@ export const QuranSymbolPopover: React.FC<QuranSymbolPopoverProps> = ({
             ) : (
                 <div className="space-y-2.5 text-xs">
                     {/* Sajdah Location */}
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between">
-                        <span className="text-amber-700 dark:text-amber-300 font-medium text-xs">
+                    <div className="p-2.5 rounded-xl bg-accent/12 border border-accent/25 flex items-center justify-between">
+                        <span className="text-accent-text font-medium text-xs">
                             سجدة تلاوة مشروعة
                         </span>
-                        <span className="font-bold text-amber-800 dark:text-amber-200 bg-amber-500/20 px-2 py-0.5 rounded-md font-mono text-xs">
+                        <span className="font-bold text-accent-text bg-accent/18 px-2 py-0.5 rounded-md font-mono text-xs">
                             {sajdahInfo ? `السجدة ${sajdahInfo.sajdahNumber} من 15` : 'سجدة تلاوة'}
                         </span>
                     </div>
 
                     {/* Brief explanation */}
-                    <div className="p-2.5 rounded-xl bg-surface-card border border-border-default/70 space-y-1.5 leading-relaxed text-[11px] text-text-secondary">
+                    <div className="p-2.5 rounded-xl bg-surface-subtle border border-border-default/70 space-y-1.5 leading-relaxed text-[11px] text-text-secondary">
                         <div className="font-bold text-text-primary flex items-center gap-1">
                             <span>🕌</span>
                             <span>حكمها والدعاء المأثور:</span>
                         </div>
                         <p>
-                            يُسن للقارئ والمستمع عند المرور برمز المحراب <span className="font-bold text-amber-600 dark:text-amber-400 font-serif text-sm">۩</span> أن يكبر ويسجد سجدة واحدة.
+                            يُسن للقارئ والمستمع عند المرور برمز المحراب <span className="font-bold text-accent-text font-serif text-sm">۩</span> أن يكبر ويسجد سجدة واحدة.
                         </p>
-                        <div className="p-2 rounded-lg bg-amber-500/5 border border-amber-500/20 text-amber-900 dark:text-amber-200 text-[10.5px] font-serif leading-loose">
+                        <div className="p-2 rounded-lg bg-accent/10 border border-accent/25 text-text-primary text-[10.5px] font-serif leading-loose">
                             «سَجَدَ وَجْهِي لِلَّذِي خَلَقَهُ وَصَوَّرَهُ، وَشَقَّ سَمْعَهُ وَبَصَرَهُ، بِحَوْلِهِ وَقُوَّتِهِ»
                         </div>
                     </div>

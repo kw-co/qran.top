@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useTheme } from './useTheme';
+import { useTheme, THEME_DETAILS } from './useTheme';
 
 const patternTemplates = [
   "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'><polygon fill='none' stroke='%%COLOR%%' stroke-opacity='%%OPACITY%%' stroke-width='1.5' points='50,10 65,35 90,50 65,65 50,90 35,65 10,50 35,35'/></svg>",
@@ -20,28 +20,9 @@ export const useRandomPattern = () => {
   const [patternStyle, setPatternStyle] = useState({});
 
   useEffect(() => {
-    let color = '#000000';
-    let opacity = 0.1;
-
-    switch (theme) {
-      case 'duha':
-        color = '#2563eb';
-        opacity = 0.08;
-        break;
-      case 'isha':
-        color = '#d97706';
-        opacity = 0.07;
-        break;
-      case 'dark':
-        color = '#10b981';
-        opacity = 0.08;
-        break;
-      case 'light':
-      default:
-        color = '#16a34a';
-        opacity = 0.08;
-        break;
-    }
+    const meta = THEME_DETAILS[theme] || THEME_DETAILS.light;
+    const color = meta.patternColor;
+    const opacity = meta.isDark ? 0.065 : 0.075;
     
     const svgString = patternTemplate
       .replace(/%%COLOR%%/g, color)

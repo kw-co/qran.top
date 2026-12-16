@@ -107,12 +107,12 @@ const WordActionPopover: React.FC<WordActionPopoverProps> = ({
                 if (isHizbSymbol || isSajdahSymbol) {
                     return (
                         <div className="space-y-2.5 text-xs p-1">
-                            <div className={`${isHizbSymbol ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-amber-500/10 border-amber-500/20'} border rounded-xl p-3 text-right space-y-2`}>
+                            <div className={`${isHizbSymbol ? 'bg-secondary/12 border-secondary/25' : 'bg-accent/12 border-accent/25'} border rounded-xl p-3 text-right space-y-2`}>
                                 <div className="flex items-center gap-2">
-                                    <span className={`text-xl font-serif leading-none inline-flex items-center justify-center ${isHizbSymbol ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                                    <span className={`text-xl font-serif leading-none inline-flex items-center justify-center ${isHizbSymbol ? 'text-secondary-text' : 'text-accent-text'}`}>
                                         {isHizbSymbol ? <UnifiedHizbIcon className="w-5 h-5" /> : '۩'}
                                     </span>
-                                    <span className={`font-bold text-sm ${isHizbSymbol ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'}`}>
+                                    <span className={`font-bold text-sm ${isHizbSymbol ? 'text-secondary-text' : 'text-accent-text'}`}>
                                         {isHizbSymbol ? 'علامة ربع الحزب (النجمة القرآنية)' : 'علامة سجدة التلاوة'}
                                     </span>
                                 </div>
@@ -142,9 +142,9 @@ const WordActionPopover: React.FC<WordActionPopoverProps> = ({
                                 onSearchWord(cleanWordForSearch);
                                 onClose();
                             }}
-                            className="w-full flex items-center gap-2.5 p-2 rounded-xl text-right hover:bg-primary/10 hover:text-primary transition-colors font-medium cursor-pointer"
+                            className="w-full flex items-center gap-2.5 p-2 rounded-xl text-right hover:bg-primary/10 hover:text-primary-text transition-colors font-medium cursor-pointer"
                         >
-                            <div className="p-1.5 rounded-lg bg-primary/10 text-primary">
+                            <div className="p-1.5 rounded-lg bg-primary/12 text-primary-text">
                                 <SearchIcon className="w-4 h-4" />
                             </div>
                             <div>
@@ -160,9 +160,9 @@ const WordActionPopover: React.FC<WordActionPopoverProps> = ({
                                     onOpenMorphology();
                                     onClose();
                                 }}
-                                className="w-full flex items-center gap-2.5 p-2 rounded-xl text-right hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors font-medium cursor-pointer"
+                                className="w-full flex items-center gap-2.5 p-2 rounded-xl text-right hover:bg-accent/12 hover:text-accent-text transition-colors font-medium cursor-pointer"
                             >
-                                <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                <div className="p-1.5 rounded-lg bg-accent/12 text-accent-text">
                                     <SparklesIcon className="w-4 h-4" />
                                 </div>
                                 <div>
@@ -178,9 +178,9 @@ const WordActionPopover: React.FC<WordActionPopoverProps> = ({
                                 onClick={() => {
                                     onPlayAudio();
                                 }}
-                                className="w-full flex items-center gap-2.5 p-2 rounded-xl text-right hover:bg-blue-500/10 hover:text-blue-600 dark:hover:text-blue-400 transition-colors font-medium cursor-pointer"
+                                className="w-full flex items-center gap-2.5 p-2 rounded-xl text-right hover:bg-secondary/12 hover:text-secondary-text transition-colors font-medium cursor-pointer"
                             >
-                                <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                                <div className="p-1.5 rounded-lg bg-secondary/12 text-secondary-text">
                                     <SpeakerWaveIcon className="w-4 h-4" />
                                 </div>
                                 <div>

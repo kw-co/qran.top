@@ -15,86 +15,143 @@
   --color-primary-hover: var(--color-primary-hover);
   --color-primary-text: var(--color-primary-text);
   --color-primary-text-strong: var(--color-primary-text-strong);
+  --color-accent: var(--color-accent);
+  --color-accent-hover: var(--color-accent-hover);
+  --color-accent-text: var(--color-accent-text);
+  --color-secondary: var(--color-secondary);
+  --color-secondary-hover: var(--color-secondary-hover);
+  --color-secondary-text: var(--color-secondary-text);
+  --color-ayah: var(--color-ayah);
+  --color-surah: var(--color-surah);
+  --color-danger: var(--color-danger);
+  --color-danger-text: var(--color-danger-text);
   --color-border-default: var(--color-border-default);
   --color-border-subtle: var(--color-border-subtle);
 }
 
-/* --- THEME DEFINITIONS (4 ACADEMIC & EYE-FRIENDLY THEMES: ALTERNATING LIGHT -> DARK -> LIGHT -> DARK) --- */
+/* ==========================================================================
+   4 SANZO WADA–HARMONIZED ACADEMIC QURAN THEMES (WCAG AAA / AA)
+   Alternating Cycle: Dark 1 (dark) -> Light 1 (light) -> Dark 2 (isha) -> Light 2 (duha)
+   ========================================================================== */
 
-/* ☀️ Light 1: Warm Paper (ورقي دافئ - نهاري 1) */
+/* ☀️ Light 1 (Default :root): ورق المصحف — Madinah Chamois Parchment
+   Sanzo Wada Triad: Ivory Parchment + Dusky Green (#176342) + Antique Manuscript Gold (#9E6E16) */
 :root, .theme-light {
-  --color-background: #FAF7F2;
-  --color-surface: #FFFFFF;
-  --color-surface-hover: #F3EFE7;
-  --color-surface-active: #E8E2D7;
-  --color-surface-subtle: #F5F1EA;
-  --color-text-primary: #2A2521;
-  --color-text-secondary: #544E48;
-  --color-text-muted: #7C746C;
-  --color-text-subtle: #9C9389;
-  --color-primary: #15803D;
-  --color-primary-hover: #166534;
-  --color-primary-text: #15803D;
-  --color-primary-text-strong: #14532D;
-  --color-border-default: #E8E2D7;
-  --color-border-subtle: #F2ECE2;
+  --color-background: #F5EFE3;
+  --color-surface: #FCF9F2;
+  --color-surface-hover: #EAE0CD;
+  --color-surface-active: #DFD3BC;
+  --color-surface-subtle: #EFE7D8;
+  --color-text-primary: #231E18;
+  --color-text-secondary: #4E453B;
+  --color-text-muted: #6D6256;
+  --color-text-subtle: #8C8072;
+  --color-primary: #176342;
+  --color-primary-hover: #114E33;
+  --color-primary-text: #155D3E;
+  --color-primary-text-strong: #0E422B;
+  --color-accent: #9E6E16;
+  --color-accent-hover: #855A0E;
+  --color-accent-text: #855A0E;
+  --color-secondary: #2B666B;
+  --color-secondary-hover: #215155;
+  --color-secondary-text: #23575C;
+  --color-ayah: #9E413B;
+  --color-surah: #4D4F7A;
+  --color-danger: #B43E3B;
+  --color-danger-text: #9E302D;
+  --color-border-default: #DDD2BC;
+  --color-border-subtle: #EAE1CF;
 }
 
-/* 🌙 Dark 1: Slate Charcoal Navy (كحلي هادئ - ليلي 1) */
+/* 🌙 Dark 1: غاسق اللازورد — Ottoman/Mamluk Lapis & Illuminated Gold Night
+   Sanzo Wada Triad: Dark Tyrian Lapis (#0F1624) + Artemesia Jade (#2B9B82) + Isabella Gold (#D4A84E) */
 .theme-dark {
-  --color-background: #0F172A;
-  --color-surface: #1E293B;
-  --color-surface-hover: #334155;
-  --color-surface-active: #475569;
-  --color-surface-subtle: #182232;
-  --color-text-primary: #F8FAFC;
-  --color-text-secondary: #CBD5E1;
-  --color-text-muted: #94A3B8;
-  --color-text-subtle: #64748B;
-  --color-primary: #10B981;
-  --color-primary-hover: #059669;
-  --color-primary-text: #34D399;
-  --color-primary-text-strong: #6EE7B7;
-  --color-border-default: #334155;
-  --color-border-subtle: #1E293B;
+  --color-background: #0F1624;
+  --color-surface: #162032;
+  --color-surface-hover: #223049;
+  --color-surface-active: #2A3B58;
+  --color-surface-subtle: #1B273C;
+  --color-text-primary: #EFECE4;
+  --color-text-secondary: #C4CBD8;
+  --color-text-muted: #93A0B8;
+  --color-text-subtle: #6E7C96;
+  --color-primary: #2B9B82;
+  --color-primary-hover: #23826D;
+  --color-primary-text: #56C6AC;
+  --color-primary-text-strong: #87DFCA;
+  --color-accent: #C99A3B;
+  --color-accent-hover: #B2852E;
+  --color-accent-text: #E4BD6B;
+  --color-secondary: #5E9AD0;
+  --color-secondary-hover: #4A85BA;
+  --color-secondary-text: #86BBE8;
+  --color-ayah: #D8827B;
+  --color-surah: #A99BE0;
+  --color-danger: #D66764;
+  --color-danger-text: #EB8B88;
+  --color-border-default: #2C3B55;
+  --color-border-subtle: #1F2C42;
 }
 
-/* 📄 Light 2: Academic Cool Light (أكاديمي نقي - نهاري 2) */
-.theme-duha {
-  --color-background: #F8FAFC;
-  --color-surface: #FFFFFF;
-  --color-surface-hover: #F1F5F9;
-  --color-surface-active: #E2E8F0;
-  --color-surface-subtle: #F8FAFC;
-  --color-text-primary: #0F172A;
-  --color-text-secondary: #334155;
-  --color-text-muted: #64748B;
-  --color-text-subtle: #94A3B8;
-  --color-primary: #2563EB;
-  --color-primary-hover: #1D4ED8;
-  --color-primary-text: #2563EB;
-  --color-primary-text-strong: #1E40AF;
-  --color-border-default: #E2E8F0;
-  --color-border-subtle: #F1F5F9;
-}
-
-/* 🌌 Dark 2: Deep Forest Olive (زيتي ليلي - ليلي 2) */
+/* 🌌 Dark 2: سُكون السِّنديان — Warm Low-Blue-Light Qiyam Umber & Maple Gold Night
+   Sanzo Wada Triad: Vandyke Umber (#151310) + Burnished Maple Gold (#B68028) + Andover Sage (#74A66F) */
 .theme-isha {
-  --color-background: #111614;
-  --color-surface: #1B221E;
-  --color-surface-hover: #27322B;
-  --color-surface-active: #35423B;
-  --color-surface-subtle: #171D1A;
-  --color-text-primary: #E8EBE4;
-  --color-text-secondary: #B8C0B4;
-  --color-text-muted: #8A9586;
-  --color-text-subtle: #626D5F;
-  --color-primary: #D97706;
-  --color-primary-hover: #B45309;
-  --color-primary-text: #FBBF24;
-  --color-primary-text-strong: #FDE68A;
-  --color-border-default: #2A352F;
-  --color-border-subtle: #1F2823;
+  --color-background: #151310;
+  --color-surface: #1E1B16;
+  --color-surface-hover: #2F2A22;
+  --color-surface-active: #3A342A;
+  --color-surface-subtle: #26221C;
+  --color-text-primary: #ECE4D6;
+  --color-text-secondary: #C6BBAE;
+  --color-text-muted: #9E9283;
+  --color-text-subtle: #786D5F;
+  --color-primary: #B68028;
+  --color-primary-hover: #9C6B1D;
+  --color-primary-text: #E2AE55;
+  --color-primary-text-strong: #F2CB80;
+  --color-accent: #74A66F;
+  --color-accent-hover: #5E8E5A;
+  --color-accent-text: #94C28F;
+  --color-secondary: #C87A5C;
+  --color-secondary-hover: #B1674B;
+  --color-secondary-text: #E09B7E;
+  --color-ayah: #D6826D;
+  --color-surah: #B5A282;
+  --color-danger: #D46B5C;
+  --color-danger-text: #E89083;
+  --color-border-default: #3A3329;
+  --color-border-subtle: #28231C;
+}
+
+/* 🌤️ Light 2: قرطاس الأندلس — Crisp Alabaster-Sage & Andalusian Medici Teal
+   Sanzo Wada Triad: Alabaster Linen (#EFF3F2) + Dark Medici Teal (#1D616A) + Cinnamon Terracotta (#A45328) */
+.theme-duha {
+  --color-background: #EFF3F2;
+  --color-surface: #F9FBFA;
+  --color-surface-hover: #DCE5E3;
+  --color-surface-active: #CFDAD7;
+  --color-surface-subtle: #E6ECEA;
+  --color-text-primary: #162427;
+  --color-text-secondary: #3D5156;
+  --color-text-muted: #586E73;
+  --color-text-subtle: #7A8F94;
+  --color-primary: #1D616A;
+  --color-primary-hover: #164D55;
+  --color-primary-text: #1A5961;
+  --color-primary-text-strong: #124148;
+  --color-accent: #A45328;
+  --color-accent-hover: #8B441F;
+  --color-accent-text: #8F451E;
+  --color-secondary: #3B6E4C;
+  --color-secondary-hover: #2E593D;
+  --color-secondary-text: #2F5B3E;
+  --color-ayah: #9B3F4C;
+  --color-surah: #3E5278;
+  --color-danger: #B33F45;
+  --color-danger-text: #9B3036;
+  --color-border-default: #CED9D6;
+  --color-border-subtle: #E3EAE8;
 }
 
 html, body {
@@ -208,19 +265,19 @@ body {
   animation: fade-in 0.5s ease-out;
 }
 
-/* Highlight Pulse Animation */
+/* Highlight Pulse Animation (Theme-Adaptive Sanzo Wada Accent) */
 @keyframes highlight-pulse {
-  0% { background-color: rgba(253, 224, 71, 0.6); } /* bg-yellow-300 with opacity */
-  50% { background-color: rgba(253, 224, 71, 0.2); }
-  100% { background-color: rgba(253, 224, 71, 0.6); }
+  0% { background-color: color-mix(in srgb, var(--color-accent) 28%, transparent); }
+  50% { background-color: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+  100% { background-color: color-mix(in srgb, var(--color-accent) 28%, transparent); }
 }
 html.dark .animate-highlight-pulse {
   animation-name: highlight-pulse-dark;
 }
 @keyframes highlight-pulse-dark {
-  0% { background-color: rgba(250, 204, 21, 0.3); } /* bg-yellow-400 with opacity */
-  50% { background-color: rgba(250, 204, 21, 0.1); }
-  100% { background-color: rgba(250, 204, 21, 0.1); }
+  0% { background-color: color-mix(in srgb, var(--color-accent) 32%, transparent); }
+  50% { background-color: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+  100% { background-color: color-mix(in srgb, var(--color-accent) 18%, transparent); }
 }
 .animate-highlight-pulse {
   animation: highlight-pulse 1.5s ease-in-out 2; /* Pulse for 3 seconds total */
@@ -348,7 +405,7 @@ html.dark .animate-highlight-pulse {
 }
 .ayah-marker:hover .ayah-marker-medallion {
   transform: scale(1.08);
-  filter: drop-shadow(0 0 3px rgba(16, 185, 129, 0.35));
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-primary) 40%, transparent));
 }
 .ayah-marker-medallion {
   transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), filter 0.2s ease;
@@ -438,8 +495,8 @@ html.dark .animate-highlight-pulse {
   position: absolute;
   inset: 0.5rem;
   border-radius: 1rem;
-  background-color: rgba(34, 197, 94, 0.1);
-  border: 1px solid rgba(34, 197, 94, 0.3);
+  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
   transform: rotate(45deg);
   animation: spinSlow 12s linear infinite;
 }
@@ -448,8 +505,8 @@ html.dark .animate-highlight-pulse {
   position: absolute;
   inset: 0.5rem;
   border-radius: 1rem;
-  background-color: rgba(34, 197, 94, 0.05);
-  border: 1px solid rgba(34, 197, 94, 0.2);
+  background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
   transform: rotate(-12deg);
 }
 
@@ -606,30 +663,30 @@ html.dark .animate-highlight-pulse {
   transition: color 0.2s ease-in-out, text-shadow 0.2s ease-in-out;
 }
 
-/* Light 1: Warm Paper (ورقي دافئ) - Deep Antique Quranic Gold (ذهب قرآني عتيق عالي الوضوح) */
+/* Light 1: ورق المصحف (نهاري ١) - Antique Manuscript Gold */
 :root:not(.dark):not(.theme-duha):not(.theme-dark):not(.theme-isha) .noorani-letter-highlight,
 .theme-light .noorani-letter-highlight {
-  color: #a16207 !important; /* Rich deep burnished gold with high contrast on paper */
-  text-shadow: 0 0 1px rgba(161, 98, 7, 0.35);
+  color: #855A0E !important;
+  text-shadow: 0 0 1px rgba(133, 90, 14, 0.3);
 }
 
-/* Light 2: Duha Academic (أكاديمي ناصع) - Royal Imperial Gold (ذهب ملكي ناصع الوضوح) */
+/* Light 2: قرطاس الأندلس (نهاري ٢) - Andalusian Cinnamon Ochre */
 .theme-duha .noorani-letter-highlight {
-  color: #b45309 !important; /* Warm vibrant amber-gold, crisp and distinct against white */
-  text-shadow: 0 0 1px rgba(180, 83, 9, 0.35);
+  color: #8F451E !important;
+  text-shadow: 0 0 1px rgba(143, 69, 30, 0.3);
 }
 
-/* Dark 1: Slate Navy (كحلي ليلي) - Radiant Illuminated Gold (ذهب مشرق متوهج) */
+/* Dark 1: غاسق اللازورد (ليلي ١) - Illuminated Manuscript Gold */
 .theme-dark .noorani-letter-highlight,
 .dark:not(.theme-isha) .noorani-letter-highlight {
-  color: #fbbf24 !important; /* Luminous warm gold, stands out brilliantly on dark navy */
-  text-shadow: 0 0 3px rgba(251, 191, 36, 0.45);
+  color: #E4BD6B !important;
+  text-shadow: 0 0 3px rgba(228, 189, 107, 0.35);
 }
 
-/* Dark 2: Isha Deep Forest (زيتي ملكي) - Shimmering Champagne Gold (ذهب وهاج براق) */
+/* Dark 2: سُكون السِّنديان (ليلي ٢) - Burnished Maple Champagne Gold */
 .theme-isha .noorani-letter-highlight {
-  color: #fcd34d !important; /* Brilliant champagne gold with glowing amber undertone */
-  text-shadow: 0 0 3px rgba(252, 211, 77, 0.5);
+  color: #F2CB80 !important;
+  text-shadow: 0 0 3px rgba(242, 203, 128, 0.35);
 }
 
 /* Skip off-screen layout/paint for long search result lists */
