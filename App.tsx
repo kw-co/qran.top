@@ -420,6 +420,7 @@ const App: React.FC = () => {
                             currentlyPlayingAyahGlobalNumber={currentlyPlayingAyahGlobalNumber}
                             playbackInfo={playbackInfo}
                             handleStartPlayback={handleStartPlayback as (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number, options?: any) => void}
+                            handlePlayPause={handlePlayPause}
                             hizbQuarterStartMap={hizbQuarterStartMap}
                             setIsSearching={setIsSearching}
                             performSearchByAyahNumberAsync={performSearchByAyahNumberAsync}
@@ -524,6 +525,13 @@ const App: React.FC = () => {
                                 if (!playbackInfo) return;
                                 if (playbackInfo.isExplicitPlaylist) {
                                     handleStartPlayback(playbackInfo.playlist, newId, playbackInfo.currentIndex, { isExplicitPlaylist: true });
+                                } else if (playbackInfo.activeJuzNumber) {
+                                    const currentItem = playbackInfo.playlist[playbackInfo.currentIndex];
+                                    handleStartPlayback([], newId, 0, {
+                                        targetJuzNumber: playbackInfo.activeJuzNumber,
+                                        targetSurahNumber: currentItem?.surah?.number,
+                                        targetAyahInSurah: currentItem?.numberInSurah,
+                                    });
                                 } else {
                                     const currentItem = playbackInfo.playlist[playbackInfo.currentIndex];
                                     const startIdx = currentItem && currentItem.numberInSurah > 0 ? Math.max(0, currentItem.numberInSurah - 1) : 0;

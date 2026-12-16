@@ -59,7 +59,8 @@ interface AppRouterProps {
     handleSearchByAyahNumber: (num: number) => void;
     currentlyPlayingAyahGlobalNumber: number | null;
     playbackInfo: any;
-    handleStartPlayback: (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number) => void;
+    handleStartPlayback: (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number, options?: any) => void;
+    handlePlayPause?: () => void;
     hizbQuarterStartMap: Map<number, number>;
     setIsSearching: (isSearching: boolean) => void;
     performSearchByAyahNumberAsync: (num: number, hawameemOnly?: boolean, includeDigitSum?: boolean) => Promise<Ayah[]>;
@@ -85,7 +86,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         handleReorderItems, handleMoveItem, handleClearAll,
         handleExportNotebook,
         handleImportNotebook, handleSearch, handleSaveItem,
-        handleSearchByAyahNumber, currentlyPlayingAyahGlobalNumber, playbackInfo, handleStartPlayback,
+        handleSearchByAyahNumber, currentlyPlayingAyahGlobalNumber, playbackInfo, handleStartPlayback, handlePlayPause,
         hizbQuarterStartMap, setIsSearching, performSearchByAyahNumberAsync, performSearchByJummalAsync, performSearchByUthmaniStatAsync, performSearchAsync,
         setIsSidePanelOpen
     } = props;
@@ -889,7 +890,18 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
             const position = queryParams.get('s') ? { surah: parseInt(queryParams.get('s')!), ayah: parseInt(queryParams.get('a')!), wordIndex: parseInt(queryParams.get('w')!) } : undefined;
             return <SearchView {...commonProps} query={searchTextResult.parsedQuery || query} results={searchTextResult.results} correctedQuery={searchTextResult.correctedQuery} autoOpenDiscussion={!!queryParams.get('from')} searchEdition={searchTextResult.finalSearchEdition} position={position} isRootSearch={isRootSearch} targetSurahNumber={searchTextResult.targetSurahNumber} initialFilters={{ exact: isExactMatch }} />;
         }
-        return <HomeView surahList={QURAN_INDEX} juzList={JUZ_INDEX} hizbList={HIZB_INDEX} />;
+        return (
+            <HomeView
+                surahList={QURAN_INDEX}
+                juzList={JUZ_INDEX}
+                hizbList={HIZB_INDEX}
+                onStartPlayback={handleStartPlayback}
+                onPlayPause={handlePlayPause}
+                activeJuzNumber={playbackInfo?.activeJuzNumber ?? null}
+                isAudioPlaying={Boolean(playbackInfo?.isPlaying)}
+                isAudioLoading={Boolean(playbackInfo?.trigger)}
+            />
+        );
     };
 
     return (

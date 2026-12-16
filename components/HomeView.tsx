@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import type { SurahReference } from '../types';
+import type { Ayah, SurahReference } from '../types';
 import SurahListItem from './SurahListItem';
 import {
   ClearIcon,
@@ -8,6 +8,8 @@ import {
   CheckIcon,
   SparklesIcon,
   ArrowLeftIcon,
+  PlayIcon,
+  PauseIcon,
 } from './icons';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { normalizeArabicText, formatSurahNameForDisplay, normalizeDigits } from '../utils/text';
@@ -41,6 +43,11 @@ interface HomeViewProps {
   surahList: SurahReference[];
   juzList: { number: number; startAyah: number; startSurah: number; startSurahName: string }[];
   hizbList: { number: number; startAyah: number; startSurah: number; startSurahName: string }[];
+  onStartPlayback?: (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number, options?: any) => void;
+  onPlayPause?: () => void;
+  activeJuzNumber?: number | null;
+  isAudioPlaying?: boolean;
+  isAudioLoading?: boolean;
 }
 
 type ActiveTab = 'surahs' | 'pages' | 'juz' | 'hizbs' | 'symbols';
@@ -97,7 +104,16 @@ const QURAN_NOTATION_SIGNS = [
   }
 ];
 
-const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => {
+const HomeView: React.FC<HomeViewProps> = ({
+  surahList,
+  juzList,
+  hizbList,
+  onStartPlayback,
+  onPlayPause,
+  activeJuzNumber,
+  isAudioPlaying,
+  isAudioLoading,
+}) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('surahs');
   const [searchFilter, setSearchFilter] = useState('');
   
@@ -109,8 +125,21 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
   const [copiedDuaaPrimary, setCopiedDuaaPrimary] = useState(false);
   const [copiedDuaaSecondary, setCopiedDuaaSecondary] = useState(false);
 
-  const { setFontStyle, setSelectedEdition } = useSettingsContext();
+  const { setFontStyle, setSelectedEdition, selectedAudioEdition } = useSettingsContext();
   const [tabBundleData, setTabBundleData] = useState<HomeTabBundleData | null>(null);
+
+  const handlePlayJuz = (juzNumber: number) => {
+    if (activeJuzNumber === juzNumber && onPlayPause) {
+      onPlayPause();
+      return;
+    }
+    if (onStartPlayback) {
+      onStartPlayback([], selectedAudioEdition, 0, {
+        targetJuzNumber: juzNumber,
+        resetRepeat: true,
+      });
+    }
+  };
 
   useEffect(() => {
     if (activeTab !== 'pages' && activeTab !== 'juz' && activeTab !== 'symbols') return;
@@ -490,11 +519,18 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
               const nameInfo = tabBundleData?.juzNames[juz.number] || { title: `الجزء ${juz.number}`, commonName: `الجزء ${juz.number}`, summary: '' };
               const pageRange = tabBundleData?.juzPageRanges[juz.number] || { madinahStart: 1, madinahEnd: 21, surahs: [] };
               const sajdahsInJuz = tabBundleData ? tabBundleData.allSajdahs.filter(s => s.juz === juz.number) : [];
+              const isThisJuzActive = activeJuzNumber === juz.number;
+              const isThisJuzPlaying = isThisJuzActive && Boolean(isAudioPlaying);
+              const isThisJuzLoading = isThisJuzActive && Boolean(isAudioLoading);
 
               return (
                 <div
                   key={`juz-card-${juz.number}`}
-                  className="bg-surface border border-border-default hover:border-primary/50 rounded-2xl p-4 transition-all duration-200 shadow-xs hover:shadow-md flex flex-col justify-between space-y-3"
+                  className={`bg-surface border rounded-2xl p-4 transition-all duration-200 shadow-xs hover:shadow-md flex flex-col justify-between space-y-3 ${
+                    isThisJuzActive
+                      ? 'border-emerald-500/60 ring-1 ring-emerald-500/20'
+                      : 'border-border-default hover:border-primary/50'
+                  }`}
                 >
                   <div className="space-y-2">
                     {/* Header */}
@@ -541,19 +577,59 @@ const HomeView: React.FC<HomeViewProps> = ({ surahList, juzList, hizbList }) => 
                     )}
                   </div>
 
-                  {/* Read Juz Button */}
-                  <a
-                    href={`#/surah/${juz.startSurah}?ayah=${juz.startAyah}&navOnly=true`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      enableUthmaniPageMode();
-                      window.location.hash = `#/surah/${juz.startSurah}?ayah=${juz.startAyah}&navOnly=true`;
-                    }}
-                    className="w-full py-2 px-3 rounded-xl bg-primary text-white hover:bg-primary-hover font-bold text-xs sm:text-sm text-center flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-98"
-                  >
-                    <span>قراءة الجزء من مطلع {formatSurahNameForDisplay(juz.startSurahName)}</span>
-                    <ArrowLeftIcon className="w-4 h-4" />
-                  </a>
+                  {/* Juz Actions: Read + Audio Playback */}
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`#/surah/${juz.startSurah}?ayah=${juz.startAyah}&navOnly=true`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        enableUthmaniPageMode();
+                        window.location.hash = `#/surah/${juz.startSurah}?ayah=${juz.startAyah}&navOnly=true`;
+                      }}
+                      className="flex-1 min-w-0 py-2 px-3 rounded-xl bg-primary text-white hover:bg-primary-hover font-bold text-xs sm:text-sm text-center flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-98"
+                    >
+                      <span className="truncate">قراءة الجزء من مطلع {formatSurahNameForDisplay(juz.startSurahName)}</span>
+                      <ArrowLeftIcon className="w-4 h-4 shrink-0" />
+                    </a>
+
+                    {onStartPlayback && (
+                      <button
+                        type="button"
+                        onClick={() => handlePlayJuz(juz.number)}
+                        className={`shrink-0 py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 border transition-all shadow-xs cursor-pointer active:scale-95 ${
+                          isThisJuzPlaying
+                            ? 'bg-emerald-600 text-white hover:bg-emerald-700 border-emerald-600'
+                            : isThisJuzActive
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 border-emerald-500/40'
+                            : 'bg-primary/10 text-primary hover:bg-primary/20 border-primary/25'
+                        }`}
+                        title={
+                          isThisJuzPlaying
+                            ? `إيقاف مؤقت لتلاوة ${nameInfo.title}`
+                            : isThisJuzActive
+                            ? `متابعة تلاوة ${nameInfo.title}`
+                            : `تشغيل القراءة الصوتية لـ ${nameInfo.title}`
+                        }
+                        aria-label={
+                          isThisJuzPlaying
+                            ? `إيقاف مؤقت لتلاوة ${nameInfo.title}`
+                            : isThisJuzActive
+                            ? `متابعة تلاوة ${nameInfo.title}`
+                            : `تشغيل القراءة الصوتية لـ ${nameInfo.title}`
+                        }
+                        aria-pressed={isThisJuzPlaying}
+                      >
+                        {isThisJuzLoading ? (
+                          <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin shrink-0" />
+                        ) : isThisJuzPlaying ? (
+                          <PauseIcon className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <PlayIcon className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>{isThisJuzPlaying ? 'إيقاف' : isThisJuzActive ? 'متابعة' : 'استماع'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}
