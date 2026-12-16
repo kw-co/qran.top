@@ -3,16 +3,16 @@ import type { Ayah, QuranEdition, SurahData } from '../types';
 import { getAudioUrl, getBismillahAudioUrl, getFallbackAudioUrls, getSurahAudioUrl, getGlobalAyahNumber, getSurahAndAyahFromGlobalNumber } from '../utils/audio';
 import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION, DEFAULT_SECONDARY_AUDIO_EDITION } from '../data/audioEditions';
 import { QURAN_INDEX } from '../quranIndex';
-import { JUZ_INDEX } from '../quranPartitions';
+import { JUZ_INDEX, HIZB_INDEX } from '../quranPartitions';
 
-interface JuzBounds {
+interface PartitionBounds {
     startSurah: number;
     startAyah: number;
     nextSurah: number | null;
     nextAyah: number | null;
 }
 
-const getJuzBounds = (juzNumber: number): JuzBounds | null => {
+const getJuzBounds = (juzNumber: number): PartitionBounds | null => {
     const juz = JUZ_INDEX.find(j => j.number === juzNumber);
     if (!juz) return null;
     const nextJuz = JUZ_INDEX.find(j => j.number === juzNumber + 1) || null;
@@ -24,18 +24,36 @@ const getJuzBounds = (juzNumber: number): JuzBounds | null => {
     };
 };
 
-const isSurahInJuzBounds = (surahNum: number, bounds: JuzBounds): boolean => {
+const getHizbBounds = (hizbNumber: number): PartitionBounds | null => {
+    const hizb = HIZB_INDEX.find(h => h.number === hizbNumber);
+    if (!hizb) return null;
+    const nextHizb = HIZB_INDEX.find(h => h.number === hizbNumber + 1) || null;
+    return {
+        startSurah: hizb.startSurah,
+        startAyah: hizb.startAyah,
+        nextSurah: nextHizb ? nextHizb.startSurah : null,
+        nextAyah: nextHizb ? nextHizb.startAyah : null,
+    };
+};
+
+const getPartitionBounds = (juzNumber?: number, hizbNumber?: number): PartitionBounds | null => {
+    if (hizbNumber) return getHizbBounds(hizbNumber);
+    if (juzNumber) return getJuzBounds(juzNumber);
+    return null;
+};
+
+const isSurahInPartitionBounds = (surahNum: number, bounds: PartitionBounds): boolean => {
     if (surahNum < bounds.startSurah) return false;
     if (bounds.nextSurah === null) return true;
     if (surahNum < bounds.nextSurah) return true;
     return surahNum === bounds.nextSurah && (bounds.nextAyah ?? 1) > 1;
 };
 
-const isAyahInJuzBounds = (surahNum: number, ayahNum: number, bounds: JuzBounds): boolean => {
+const isAyahInPartitionBounds = (surahNum: number, ayahNum: number, bounds: PartitionBounds): boolean => {
     if (ayahNum === 0) {
         const startsAtSurahBeginning = surahNum > bounds.startSurah || (surahNum === bounds.startSurah && bounds.startAyah === 1);
-        const beforeNextJuz = bounds.nextSurah === null || surahNum < bounds.nextSurah || (surahNum === bounds.nextSurah && (bounds.nextAyah ?? 1) > 1);
-        return startsAtSurahBeginning && beforeNextJuz;
+        const beforeNextPartition = bounds.nextSurah === null || surahNum < bounds.nextSurah || (surahNum === bounds.nextSurah && (bounds.nextAyah ?? 1) > 1);
+        return startsAtSurahBeginning && beforeNextPartition;
     }
     const afterStart = surahNum > bounds.startSurah || (surahNum === bounds.startSurah && ayahNum >= bounds.startAyah);
     const beforeEnd = bounds.nextSurah === null || surahNum < bounds.nextSurah || (surahNum === bounds.nextSurah && ayahNum < (bounds.nextAyah ?? 1));
@@ -67,6 +85,7 @@ export interface PlaybackOptions {
     targetSurahNumber?: number;
     targetAyahInSurah?: number;
     targetJuzNumber?: number;
+    targetHizbNumber?: number;
     resetRepeat?: boolean;
 }
 
@@ -84,6 +103,7 @@ export const useAudioPlayer = (
         activeEditionIdentifier?: string;
         playbackScope?: 'ayah' | 'surah';
         activeJuzNumber?: number;
+        activeHizbNumber?: number;
         trigger?: { 
             ayahsForPlaylist: Ayah[]; 
             audioEditionIdentifier: string; 
@@ -164,8 +184,8 @@ export const useAudioPlayer = (
         // Full-Surah single-file mode (e.g., MP3Quran reciters like Sheikh Muhammad Al-Faqih)
         if (effectiveEdition.playbackScope === 'surah') {
             const startSurahPlaybackWithTimings = (getSurahAyahTimingsFn: GetSurahAyahTimingsFn) => {
-                const juzBounds = options?.targetJuzNumber ? getJuzBounds(options.targetJuzNumber) : null;
-                let targetSurahNumber: number | null = options?.targetSurahNumber ?? (juzBounds ? juzBounds.startSurah : null);
+                const partitionBounds = getPartitionBounds(options?.targetJuzNumber, options?.targetHizbNumber);
+                let targetSurahNumber: number | null = options?.targetSurahNumber ?? (partitionBounds ? partitionBounds.startSurah : null);
                 let targetAyahInSurah: number | null = options?.targetAyahInSurah ?? null;
 
                 if (!targetSurahNumber && pathParts[0] === 'surah' && pathParts[1]) {
@@ -212,9 +232,9 @@ export const useAudioPlayer = (
                     targetSurahNumber = 1;
                 }
 
-                const startSurahIdx = Math.max(0, QURAN_INDEX.findIndex(s => s.number === (juzBounds ? juzBounds.startSurah : targetSurahNumber)));
-                const candidateSurahs = juzBounds
-                    ? QURAN_INDEX.filter(s => isSurahInJuzBounds(s.number, juzBounds))
+                const startSurahIdx = Math.max(0, QURAN_INDEX.findIndex(s => s.number === (partitionBounds ? partitionBounds.startSurah : targetSurahNumber)));
+                const candidateSurahs = partitionBounds
+                    ? QURAN_INDEX.filter(s => isSurahInPartitionBounds(s.number, partitionBounds))
                     : QURAN_INDEX.slice(startSurahIdx);
                 const surahPlaylist: Ayah[] = [];
                 let initialTrackIndex = 0;
@@ -235,7 +255,7 @@ export const useAudioPlayer = (
                     if (timings && timings.length > 0) {
                         const qSurahData = (allQuranData?.['quran-uthmani-quran-academy'] || allQuranData?.['quran-simple-clean'])?.find(qs => qs.number === s.number);
                         for (const seg of timings) {
-                            if (juzBounds && !isAyahInJuzBounds(s.number, seg.ayah, juzBounds)) {
+                            if (partitionBounds && !isAyahInPartitionBounds(s.number, seg.ayah, partitionBounds)) {
                                 continue;
                             }
                             const globalNum = seg.ayah > 0 ? getGlobalAyahNumber(s.number, seg.ayah) : 0;
@@ -296,6 +316,7 @@ export const useAudioPlayer = (
                         activeEditionIdentifier: effectiveEdition!.identifier,
                         playbackScope: 'surah',
                         activeJuzNumber: options?.targetJuzNumber,
+                        activeHizbNumber: options?.targetHizbNumber,
                         isExplicitPlaylist: false,
                     });
                 } else {
@@ -328,53 +349,51 @@ export const useAudioPlayer = (
 
             const uthmaniData = allQuranData?.['quran-uthmani-quran-academy'] || allQuranData?.['quran-uthmani'] || allQuranData?.['quran-simple-clean'];
 
-            // Case -1: Explicit Juz Playback (exact Juz boundaries)
-            if (options?.targetJuzNumber) {
-                const juzBounds = getJuzBounds(options.targetJuzNumber);
-                if (juzBounds) {
-                    const juzAyahs: Ayah[] = [];
-                    if (uthmaniData && uthmaniData.length > 0) {
-                        for (const surah of uthmaniData) {
-                            if (!isSurahInJuzBounds(surah.number, juzBounds)) continue;
-                            const surahMeta = {
-                                number: surah.number,
-                                name: surah.name,
-                                englishName: surah.englishName,
-                                englishNameTranslation: surah.englishNameTranslation,
-                                revelationType: surah.revelationType,
-                                numberOfAyahs: surah.numberOfAyahs,
-                            };
-                            for (const ayah of surah.ayahs) {
-                                if (isAyahInJuzBounds(surah.number, ayah.numberInSurah, juzBounds)) {
-                                    juzAyahs.push({ ...ayah, surah: surahMeta });
-                                }
-                            }
-                        }
-                    } else {
-                        for (const surah of QURAN_INDEX) {
-                            if (!isSurahInJuzBounds(surah.number, juzBounds)) continue;
-                            const surahMeta = {
-                                number: surah.number,
-                                name: surah.name,
-                                englishName: surah.englishName,
-                                englishNameTranslation: surah.englishNameTranslation,
-                                revelationType: surah.revelationType,
-                                numberOfAyahs: surah.numberOfAyahs,
-                            };
-                            for (let a = 1; a <= surah.numberOfAyahs; a++) {
-                                if (isAyahInJuzBounds(surah.number, a, juzBounds)) {
-                                    juzAyahs.push({
-                                        number: getGlobalAyahNumber(surah.number, a),
-                                        numberInSurah: a,
-                                        text: `الآية ${a}`,
-                                        surah: surahMeta,
-                                    });
-                                }
+            // Case -1: Explicit Juz or Hizb Playback (exact partition boundaries)
+            const partitionBounds = getPartitionBounds(options?.targetJuzNumber, options?.targetHizbNumber);
+            if (partitionBounds) {
+                const partitionAyahs: Ayah[] = [];
+                if (uthmaniData && uthmaniData.length > 0) {
+                    for (const surah of uthmaniData) {
+                        if (!isSurahInPartitionBounds(surah.number, partitionBounds)) continue;
+                        const surahMeta = {
+                            number: surah.number,
+                            name: surah.name,
+                            englishName: surah.englishName,
+                            englishNameTranslation: surah.englishNameTranslation,
+                            revelationType: surah.revelationType,
+                            numberOfAyahs: surah.numberOfAyahs,
+                        };
+                        for (const ayah of surah.ayahs) {
+                            if (isAyahInPartitionBounds(surah.number, ayah.numberInSurah, partitionBounds)) {
+                                partitionAyahs.push({ ...ayah, surah: surahMeta });
                             }
                         }
                     }
-                    return juzAyahs;
+                } else {
+                    for (const surah of QURAN_INDEX) {
+                        if (!isSurahInPartitionBounds(surah.number, partitionBounds)) continue;
+                        const surahMeta = {
+                            number: surah.number,
+                            name: surah.name,
+                            englishName: surah.englishName,
+                            englishNameTranslation: surah.englishNameTranslation,
+                            revelationType: surah.revelationType,
+                            numberOfAyahs: surah.numberOfAyahs,
+                        };
+                        for (let a = 1; a <= surah.numberOfAyahs; a++) {
+                            if (isAyahInPartitionBounds(surah.number, a, partitionBounds)) {
+                                partitionAyahs.push({
+                                    number: getGlobalAyahNumber(surah.number, a),
+                                    numberInSurah: a,
+                                    text: `الآية ${a}`,
+                                    surah: surahMeta,
+                                });
+                            }
+                        }
+                    }
                 }
+                return partitionAyahs;
             }
 
             if (!uthmaniData) return [];
@@ -497,7 +516,7 @@ export const useAudioPlayer = (
         console.log('[AudioPlayer] Generated finalPlaylist length:', finalPlaylist?.length);
         if (finalPlaylist && finalPlaylist.length > 0) {
             let initialTrackIndex = 0;
-            if (options?.targetJuzNumber && options.targetSurahNumber !== undefined && options.targetAyahInSurah !== undefined) {
+            if ((options?.targetJuzNumber || options?.targetHizbNumber) && options.targetSurahNumber !== undefined && options.targetAyahInSurah !== undefined) {
                 const foundIdx = finalPlaylist.findIndex(
                     a => a.surah?.number === options.targetSurahNumber && a.numberInSurah === options.targetAyahInSurah
                 );
@@ -512,6 +531,7 @@ export const useAudioPlayer = (
                 activeEditionIdentifier: audioEditionDetails.identifier,
                 playbackScope: 'ayah',
                 activeJuzNumber: options?.targetJuzNumber,
+                activeHizbNumber: options?.targetHizbNumber,
                 isExplicitPlaylist: ayahsForPlaylist && ayahsForPlaylist.length > 0 
             });
         } else if (audioEditionDetails.sourceApi === 'alquran.cloud' && !allQuranData?.[audioEditionDetails.identifier]) {
@@ -523,6 +543,7 @@ export const useAudioPlayer = (
                 activeEditionIdentifier: audioEditionDetails.identifier,
                 playbackScope: 'ayah',
                 activeJuzNumber: options?.targetJuzNumber,
+                activeHizbNumber: options?.targetHizbNumber,
                 trigger: { ayahsForPlaylist, audioEditionIdentifier: audioEditionDetails.identifier, startIndex, options } 
             });
         } else {
@@ -678,13 +699,13 @@ export const useAudioPlayer = (
             const targetAyahInSurah = currentItem?.numberInSurah ?? 1;
             const isBismillahStart = targetAyahInSurah === 0;
             const effectiveStartAyah = Math.max(1, targetAyahInSurah);
-            const juzBounds = current.activeJuzNumber ? getJuzBounds(current.activeJuzNumber) : null;
+            const partitionBounds = getPartitionBounds(current.activeJuzNumber, current.activeHizbNumber);
             const uthmaniData = allQuranData?.['quran-uthmani-quran-academy'] || allQuranData?.['quran-uthmani'] || allQuranData?.['quran-simple-clean'];
 
             if (uthmaniData && uthmaniData.length > 0) {
                 for (const surah of uthmaniData) {
                     if (surah.number < targetSurah) continue;
-                    if (juzBounds && !isSurahInJuzBounds(surah.number, juzBounds)) continue;
+                    if (partitionBounds && !isSurahInPartitionBounds(surah.number, partitionBounds)) continue;
                     const surahMeta = {
                         number: surah.number,
                         name: surah.name,
@@ -695,7 +716,7 @@ export const useAudioPlayer = (
                     };
                     for (const ayah of surah.ayahs) {
                         if (surah.number === targetSurah && ayah.numberInSurah < effectiveStartAyah) continue;
-                        if (juzBounds && !isAyahInJuzBounds(surah.number, ayah.numberInSurah, juzBounds)) continue;
+                        if (partitionBounds && !isAyahInPartitionBounds(surah.number, ayah.numberInSurah, partitionBounds)) continue;
                         const enriched: Ayah = { ...ayah, surah: surahMeta };
                         const primaryUrl = getAudioUrl(enriched, secondaryEdition);
                         const fallbackUrls = getFallbackAudioUrls(enriched, secondaryEdition, primaryUrl);
@@ -711,7 +732,7 @@ export const useAudioPlayer = (
             } else {
                 for (const surah of QURAN_INDEX) {
                     if (surah.number < targetSurah) continue;
-                    if (juzBounds && !isSurahInJuzBounds(surah.number, juzBounds)) continue;
+                    if (partitionBounds && !isSurahInPartitionBounds(surah.number, partitionBounds)) continue;
                     const surahMeta = {
                         number: surah.number,
                         name: surah.name,
@@ -722,7 +743,7 @@ export const useAudioPlayer = (
                     };
                     const startA = surah.number === targetSurah ? effectiveStartAyah : 1;
                     for (let a = startA; a <= surah.numberOfAyahs; a++) {
-                        if (juzBounds && !isAyahInJuzBounds(surah.number, a, juzBounds)) continue;
+                        if (partitionBounds && !isAyahInPartitionBounds(surah.number, a, partitionBounds)) continue;
                         const globalNum = getGlobalAyahNumber(surah.number, a);
                         const enriched: Ayah = {
                             number: globalNum,
@@ -787,6 +808,7 @@ export const useAudioPlayer = (
             activeEditionIdentifier: secondaryEdition.identifier,
             playbackScope: 'ayah',
             activeJuzNumber: current.activeJuzNumber,
+            activeHizbNumber: current.activeHizbNumber,
             isExplicitPlaylist: current.isExplicitPlaylist,
         });
         return true;

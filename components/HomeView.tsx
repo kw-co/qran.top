@@ -46,6 +46,7 @@ interface HomeViewProps {
   onStartPlayback?: (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number, options?: any) => void;
   onPlayPause?: () => void;
   activeJuzNumber?: number | null;
+  activeHizbNumber?: number | null;
   isAudioPlaying?: boolean;
   isAudioLoading?: boolean;
 }
@@ -111,6 +112,7 @@ const HomeView: React.FC<HomeViewProps> = ({
   onStartPlayback,
   onPlayPause,
   activeJuzNumber,
+  activeHizbNumber,
   isAudioPlaying,
   isAudioLoading,
 }) => {
@@ -136,6 +138,19 @@ const HomeView: React.FC<HomeViewProps> = ({
     if (onStartPlayback) {
       onStartPlayback([], selectedAudioEdition, 0, {
         targetJuzNumber: juzNumber,
+        resetRepeat: true,
+      });
+    }
+  };
+
+  const handlePlayHizb = (hizbNumber: number) => {
+    if (activeHizbNumber === hizbNumber && onPlayPause) {
+      onPlayPause();
+      return;
+    }
+    if (onStartPlayback) {
+      onStartPlayback([], selectedAudioEdition, 0, {
+        targetHizbNumber: hizbNumber,
         resetRepeat: true,
       });
     }
@@ -652,10 +667,18 @@ const HomeView: React.FC<HomeViewProps> = ({
           <div className="grid gap-2.5 sm:gap-3 grid-cols-2 min-[450px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {hizbList.map(hizb => {
               const belongingJuz = Math.floor((hizb.number - 1) / 2) + 1;
+              const isThisHizbActive = activeHizbNumber === hizb.number;
+              const isThisHizbPlaying = isThisHizbActive && Boolean(isAudioPlaying);
+              const isThisHizbLoading = isThisHizbActive && Boolean(isAudioLoading);
+
               return (
                 <div
                   key={`hizb-${hizb.number}`}
-                  className="bg-surface border border-border-default hover:border-primary/50 rounded-xl p-3 transition-all duration-200 shadow-2xs hover:shadow-xs flex flex-col justify-between space-y-2 text-right"
+                  className={`bg-surface border rounded-xl p-3 transition-all duration-200 shadow-2xs hover:shadow-xs flex flex-col justify-between space-y-2 text-right ${
+                    isThisHizbActive
+                      ? 'border-emerald-500/60 ring-1 ring-emerald-500/20'
+                      : 'border-border-default hover:border-primary/50'
+                  }`}
                 >
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
@@ -679,18 +702,61 @@ const HomeView: React.FC<HomeViewProps> = ({
                     </span>
                   </div>
 
-                  <a
-                    href={`#/surah/${hizb.startSurah}?ayah=${hizb.startAyah}&navOnly=true`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      enableUthmaniPageMode();
-                      window.location.hash = `#/surah/${hizb.startSurah}?ayah=${hizb.startAyah}&navOnly=true`;
-                    }}
-                    className="w-full py-1.5 px-2 rounded-lg bg-surface-subtle hover:bg-primary hover:text-white text-text-primary font-bold text-xs text-center border border-border-default hover:border-primary transition-all flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <span>قراءة الحزب</span>
-                    <ArrowLeftIcon className="w-3.5 h-3.5" />
-                  </a>
+                  {/* Hizb Actions: Read + Audio Playback */}
+                  <div className="flex items-center gap-1.5">
+                    <a
+                      href={`#/surah/${hizb.startSurah}?ayah=${hizb.startAyah}&navOnly=true`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        enableUthmaniPageMode();
+                        window.location.hash = `#/surah/${hizb.startSurah}?ayah=${hizb.startAyah}&navOnly=true`;
+                      }}
+                      title={`قراءة الحزب ${hizb.number}`}
+                      aria-label={`قراءة الحزب ${hizb.number}`}
+                      className="flex-1 min-w-0 py-1.5 px-2 rounded-lg bg-surface-subtle hover:bg-primary hover:text-white text-text-primary font-bold text-xs text-center border border-border-default hover:border-primary transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                    >
+                      <span>قراءة</span>
+                      <ArrowLeftIcon className="w-3.5 h-3.5 shrink-0" />
+                    </a>
+
+                    {onStartPlayback && (
+                      <button
+                        type="button"
+                        onClick={() => handlePlayHizb(hizb.number)}
+                        className={`flex-1 min-w-0 py-1.5 px-2 rounded-lg font-bold text-xs flex items-center justify-center gap-1 border transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
+                          isThisHizbPlaying
+                            ? 'bg-emerald-600 text-white hover:bg-emerald-700 border-emerald-600'
+                            : isThisHizbActive
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 border-emerald-500/40'
+                            : 'bg-primary/10 text-primary hover:bg-primary/20 border-primary/25'
+                        }`}
+                        title={
+                          isThisHizbPlaying
+                            ? `إيقاف مؤقت لتلاوة الحزب ${hizb.number}`
+                            : isThisHizbActive
+                            ? `متابعة تلاوة الحزب ${hizb.number}`
+                            : `تشغيل القراءة الصوتية للحزب ${hizb.number}`
+                        }
+                        aria-label={
+                          isThisHizbPlaying
+                            ? `إيقاف مؤقت لتلاوة الحزب ${hizb.number}`
+                            : isThisHizbActive
+                            ? `متابعة تلاوة الحزب ${hizb.number}`
+                            : `تشغيل القراءة الصوتية للحزب ${hizb.number}`
+                        }
+                        aria-pressed={isThisHizbPlaying}
+                      >
+                        {isThisHizbLoading ? (
+                          <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin shrink-0" />
+                        ) : isThisHizbPlaying ? (
+                          <PauseIcon className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <PlayIcon className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>{isThisHizbPlaying ? 'إيقاف' : isThisHizbActive ? 'متابعة' : 'استماع'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}

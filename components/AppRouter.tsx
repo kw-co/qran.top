@@ -898,6 +898,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                 onStartPlayback={handleStartPlayback}
                 onPlayPause={handlePlayPause}
                 activeJuzNumber={playbackInfo?.activeJuzNumber ?? null}
+                activeHizbNumber={playbackInfo?.activeHizbNumber ?? null}
                 isAudioPlaying={Boolean(playbackInfo?.isPlaying)}
                 isAudioLoading={Boolean(playbackInfo?.trigger)}
             />
