@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { QURAN_INDEX } from '../quranIndex';
 import type { JummalMethod } from '../types';
-import { normalizeArabicText, normalizeDigits, cleanAyahSearchQuery } from '../utils/text';
+import { normalizeArabicText, normalizeDigits, cleanAyahSearchQuery, containsDaggerAlifPattern, normalizeForDaggerAlifSearch } from '../utils/text';
 import { levenshtein } from '../utils/levenshtein';
 import { findWordsByRoot } from '../utils/roots';
 import { matchesDigitSum } from '../utils/digitSum';
@@ -109,6 +109,7 @@ let simpleAyahs: CompactWorkerAyah[] = [];
 let uthmaniAyahs: CompactWorkerAyah[] = [];
 let normalizedSimple: (string | undefined)[] = [];
 let normalizedUthmani: (string | undefined)[] = [];
+let normalizedUthmaniDagger: (string | undefined)[] = [];
 let wordListCache: { version: number; words: Set<string> } = { version: -1, words: new Set() };
 
 const lruCache = new Map<string, any>();
@@ -148,6 +149,14 @@ const getUthmaniNormalized = (idx: number): string => {
     const item = uthmaniAyahs[idx];
     val = item.normalizedText !== undefined ? item.normalizedText : normalizeArabicText(item.text);
     normalizedUthmani[idx] = val;
+    return val;
+};
+
+const getUthmaniDaggerNormalized = (idx: number): string => {
+    let val = normalizedUthmaniDagger[idx];
+    if (val !== undefined) return val;
+    val = normalizeForDaggerAlifSearch(uthmaniAyahs[idx].text);
+    normalizedUthmaniDagger[idx] = val;
     return val;
 };
 
@@ -279,6 +288,39 @@ const handleSearchText = (req: Extract<SearchWorkerRequest, { type: 'SEARCH_TEXT
         const content = cleanAyahSearchQuery(rawContent);
         if (!content) return { ayahNumbers: [], finalSearchEdition: 'quran-simple-clean' };
 
+        const isDaggerAlifQuery = containsDaggerAlifPattern(content);
+        if (isDaggerAlifQuery) {
+            const daggerSearchWords = content
+                .split(/\s+/)
+                .map(normalizeForDaggerAlifSearch)
+                .filter(w => w.length > 0);
+            if (daggerSearchWords.length === 0 || uthmaniAyahs.length === 0) {
+                return { ayahNumbers: [], finalSearchEdition: 'quran-uthmani-quran-academy' };
+            }
+            const searchPhrase = daggerSearchWords.join(' ');
+            const matches: number[] = [];
+            for (let i = 0; i < uthmaniAyahs.length; i++) {
+                const ayahText = getUthmaniDaggerNormalized(i);
+                if (isExactPhrase) {
+                    if (ayahText.includes(searchPhrase)) {
+                        matches.push(uthmaniAyahs[i].number);
+                    }
+                } else {
+                    let allMatch = true;
+                    for (let w = 0; w < daggerSearchWords.length; w++) {
+                        if (!ayahText.includes(daggerSearchWords[w])) {
+                            allMatch = false;
+                            break;
+                        }
+                    }
+                    if (allMatch) {
+                        matches.push(uthmaniAyahs[i].number);
+                    }
+                }
+            }
+            return { ayahNumbers: matches, finalSearchEdition: 'quran-uthmani-quran-academy' };
+        }
+
         const searchWords = content
             .split(/\s+/)
             .map(normalizeArabicText)
@@ -346,9 +388,10 @@ const handleSearchText = (req: Extract<SearchWorkerRequest, { type: 'SEARCH_TEXT
         }
     } else {
         resultObj = executeSearch(finalQuery);
+        const isDaggerQuery = containsDaggerAlifPattern(finalQuery);
         const normalizedQuery = normalizeArabicText(finalQuery);
         const queryLen = normalizedQuery.length;
-        if (resultObj.ayahNumbers.length === 0 && !finalQuery.includes(' ') && !finalQuery.startsWith('"') && queryLen >= 3) {
+        if (!isDaggerQuery && resultObj.ayahNumbers.length === 0 && !finalQuery.includes(' ') && !finalQuery.startsWith('"') && queryLen >= 3) {
             const quranicWordList = getQuranicWordList();
             if (quranicWordList.size > 0) {
                 let minDistance = 3;
@@ -693,6 +736,7 @@ self.onmessage = async (event: MessageEvent<SearchWorkerRequest>) => {
             uthmaniDatasetVersion = req.datasetVersion;
             uthmaniAyahs = req.ayahs;
             normalizedUthmani = new Array(req.ayahs.length);
+            normalizedUthmaniDagger = new Array(req.ayahs.length);
             lruCache.clear();
             return;
         }

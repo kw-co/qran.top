@@ -1,7 +1,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import type { SurahData } from '../types';
 import { MicrophoneIcon, SearchIcon } from './icons';
-import { extractNumericSearchInput } from '../utils/text';
+import { extractNumericSearchInput, containsDaggerAlifPattern, formatDaggerAlifPatternForDisplay } from '../utils/text';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { useJummalEngine } from '../utils/jummalLoader';
 
@@ -39,6 +39,7 @@ const SearchForm: React.FC<SearchFormProps> = ({
     const [showDropdown, setShowDropdown] = useState(false);
     const [dropdownScope, setDropdownScope] = useState<'word' | 'ayah'>('word');
     const dropdownRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
 
     const { enableJummal } = useSettingsContext();
     const jummalEngine = useJummalEngine(enableJummal);
@@ -51,10 +52,16 @@ const SearchForm: React.FC<SearchFormProps> = ({
         ? (isRangeInput ? `${detectedNumber}–${detectedRangeEnd}` : `${detectedNumber}`)
         : '';
 
+    const isDaggerAlifInput = useMemo(() => detectedNumber === null && containsDaggerAlifPattern(query), [detectedNumber, query]);
+    const formattedDaggerPreview = useMemo(
+        () => (isDaggerAlifInput ? formatDaggerAlifPatternForDisplay(query) : ''),
+        [isDaggerAlifInput, query]
+    );
+
     const textJummalHint = useMemo(() => {
-        if (!enableJummal || !jummalEngine || detectedNumber !== null) return null;
+        if (!enableJummal || !jummalEngine || detectedNumber !== null || isDaggerAlifInput) return null;
         return jummalEngine.calculateQueryUthmaniJummal(query, uthmaniData, simpleCleanData);
-    }, [enableJummal, jummalEngine, detectedNumber, query, uthmaniData, simpleCleanData]);
+    }, [enableJummal, jummalEngine, detectedNumber, isDaggerAlifInput, query, uthmaniData, simpleCleanData]);
 
     React.useEffect(() => {
         try {
@@ -85,10 +92,28 @@ const SearchForm: React.FC<SearchFormProps> = ({
         const hasJummalMatch = enableJummal && jummalEngine
             ? jummalEngine.calculateQueryUthmaniJummal(val, uthmaniData, simpleCleanData) !== null
             : false;
-        if (extractNumericSearchInput(val) !== null || hasJummalMatch) {
+        if (extractNumericSearchInput(val) !== null || hasJummalMatch || containsDaggerAlifPattern(val)) {
             setShowDropdown(true);
         }
         window.dispatchEvent(new CustomEvent('quran-live-search', { detail: { query: val } }));
+    };
+
+    const handleInsertDaggerAlif = () => {
+        const input = inputRef.current;
+        const symbol = "'";
+        if (input && typeof input.selectionStart === 'number' && typeof input.selectionEnd === 'number') {
+            const start = input.selectionStart;
+            const end = input.selectionEnd;
+            const nextVal = query.slice(0, start) + symbol + query.slice(end);
+            handleInputChange(nextVal);
+            requestAnimationFrame(() => {
+                input.focus();
+                input.setSelectionRange(start + symbol.length, start + symbol.length);
+            });
+        } else {
+            handleInputChange(query + symbol);
+            inputRef.current?.focus();
+        }
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -272,6 +297,7 @@ const SearchForm: React.FC<SearchFormProps> = ({
             <form onSubmit={handleSubmit} className="flex-grow w-full max-w-xl flex items-center relative">
                 <div className="relative w-full">
                     <input
+                        ref={inputRef}
                         id="search-quran-input"
                         name="q"
                         type="search"
@@ -293,8 +319,65 @@ const SearchForm: React.FC<SearchFormProps> = ({
                         </button>
                     </div>
                 </div>
-                {showDropdown && (detectedNumber !== null || textJummalHint !== null || recentSearches.length > 0) && (
+                {showDropdown && (
                     <div ref={dropdownRef} dir="rtl" className="absolute top-full left-0 right-0 mt-2 bg-surface border border-border-default rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto">
+                        {isDaggerAlifInput && (
+                            <button
+                                type="button"
+                                onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    handleSelectRecent(query.trim());
+                                }}
+                                className="w-full px-3 py-2.5 bg-accent/10 hover:bg-accent/15 border-b border-border-subtle flex items-center justify-between gap-2 text-right transition-colors cursor-pointer"
+                            >
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-text-primary">
+                                        <span className="text-accent-text font-uthmani text-base leading-none">ـٰ</span>
+                                        <span className="truncate">
+                                            بحث بالألف الخنجرية: <strong className="font-uthmani text-accent-text text-base">«{formattedDaggerPreview}»</strong>
+                                        </span>
+                                    </div>
+                                    <div className="text-[10px] sm:text-[11px] text-text-muted mt-0.5 truncate">
+                                        الرسم العثماني (يشمل كل صور ـٰ) مع ملخص شيفرة الهدهد
+                                    </div>
+                                </div>
+                                <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-md bg-accent/20 text-accent-text font-bold border border-accent/30">
+                                    بحث
+                                </span>
+                            </button>
+                        )}
+                        {detectedNumber === null && !isDaggerAlifInput && (
+                            <div className="px-3 py-1.5 bg-surface-subtle/40 border-b border-border-subtle flex items-center justify-between gap-2 flex-wrap text-[11px] text-text-muted">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                    <button
+                                        type="button"
+                                        onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            handleInsertDaggerAlif();
+                                        }}
+                                        className="px-2 py-0.5 rounded-md bg-accent/10 hover:bg-accent/20 text-accent-text border border-accent/30 font-bold transition-colors cursor-pointer flex items-center gap-1 shrink-0"
+                                        title="إدراج رمز الألف الخنجرية (') للبحث في الرسم العثماني"
+                                    >
+                                        <span>+ ألف خنجرية</span>
+                                        <span className="font-uthmani text-sm leading-none">ـٰ</span>
+                                    </button>
+                                    <span className="truncate hidden sm:inline">
+                                        اختصار: اكتب <kbd className="px-1 py-0.2 rounded bg-surface border border-border-default font-mono text-[10px] text-text-primary">'</kbd> أو <kbd className="px-1 py-0.2 rounded bg-surface border border-border-default font-mono text-[10px] text-text-primary">^</kbd>
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        handleSelectRecent("'ن");
+                                    }}
+                                    className="px-2 py-0.5 rounded-md bg-surface hover:bg-surface-hover border border-border-default/70 text-[11px] text-text-secondary hover:text-primary transition-colors cursor-pointer shrink-0"
+                                    title="جرّب مثال البحث عن الألف الخنجرية قبل النون (عمرٰن، عدوٰن، الرحمـٰن...)"
+                                >
+                                    مثال: <span className="font-mono font-bold text-text-primary" dir="ltr">'ن</span>
+                                </button>
+                            </div>
+                        )}
                         {detectedNumber === null && textJummalHint && (
                             <div className="px-3 py-1.5 bg-surface-subtle/50 border-b border-border-subtle flex items-center justify-between gap-2 flex-wrap text-[11px] text-text-muted">
                                 <div className="flex items-center gap-1 min-w-0">

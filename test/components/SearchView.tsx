@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useDeferredValue, useCallb
 import type { Ayah, SurahData, SavedAyahItem, SavedSearchItem, JummalMethod, NumericSearchMode } from '../types';
 import type { JummalMatchedWordVariant } from '../hooks/useSearch';
 import { SearchIcon, ClearIcon, DocumentDuplicateIcon } from './icons';
-import { normalizeArabicText, formatSurahNameForDisplay, formatAyahForCopy, copyToClipboard, normalizeDigits } from '../utils/text';
+import { normalizeArabicText, formatSurahNameForDisplay, formatAyahForCopy, copyToClipboard, normalizeDigits, containsDaggerAlifPattern, normalizeForDaggerAlifSearch } from '../utils/text';
 import { useJummalEngine } from '../utils/jummalLoader';
 import { useSearchLogic } from '../hooks/useSearchLogic';
 import { useSettingsContext } from '../contexts/SettingsContext';
@@ -121,9 +121,16 @@ export const SearchView: React.FC<SearchViewProps> = ({
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_BATCH_SIZE);
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
 
+  const isDaggerAlifSearch = useMemo(() => {
+    return searchType === 'text' && !isRootSearch && containsDaggerAlifPattern(correctedQuery || query);
+  }, [searchType, isRootSearch, correctedQuery, query]);
+
   const effectiveEditionData = useMemo(() => {
+    if (isDaggerAlifSearch && uthmaniData && uthmaniData.length > 0) {
+      return uthmaniData;
+    }
     return (imlaeiSimpleData && imlaeiSimpleData.length > 0) ? imlaeiSimpleData : displayEditionData;
-  }, [imlaeiSimpleData, displayEditionData]);
+  }, [isDaggerAlifSearch, uthmaniData, imlaeiSimpleData, displayEditionData]);
 
   const {
     exactMatch, setExactMatch,
@@ -211,7 +218,10 @@ export const SearchView: React.FC<SearchViewProps> = ({
   useEffect(() => {
     const handleLiveSearch = (e: any) => {
       const raw = typeof e?.detail?.query === 'string' ? e.detail.query.trim() : '';
-      if (raw && normalizeArabicText(raw) !== normalizeArabicText(query)) {
+      const isSameQuery = isDaggerAlifSearch
+        ? normalizeForDaggerAlifSearch(raw) === normalizeForDaggerAlifSearch(query)
+        : normalizeArabicText(raw) === normalizeArabicText(query);
+      if (raw && !isSameQuery) {
         setInResultsFilter(raw);
       } else {
         setInResultsFilter('');
@@ -219,7 +229,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
     };
     window.addEventListener('quran-live-search', handleLiveSearch);
     return () => window.removeEventListener('quran-live-search', handleLiveSearch);
-  }, [query]);
+  }, [query, isDaggerAlifSearch]);
 
   // Reset in-results filter and Jummal/Stat word capsules when query/mode/scope changes
   useEffect(() => {
@@ -291,6 +301,17 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
     const trimmed = inResultsFilter.trim();
     if (!trimmed) return list;
+
+    if (containsDaggerAlifPattern(trimmed)) {
+      const daggerFilter = normalizeForDaggerAlifSearch(trimmed);
+      if (!daggerFilter) return list;
+      const daggerTokens = daggerFilter.split(/\s+/).filter(Boolean);
+      if (daggerTokens.length === 0) return list;
+      return list.filter(ayah => {
+        const uDaggerNorm = normalizeForDaggerAlifSearch(uthmaniAyahLookup.get(ayah.number) || ayah.text || '');
+        return uDaggerNorm.length > 0 && daggerTokens.every(token => uDaggerNorm.includes(token));
+      });
+    }
 
     const normFilter = normalizeArabicText(trimmed);
     if (!normFilter) return list;
@@ -443,7 +464,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   };
 
   const handleCopyAll = () => {
-    const useUthmaniExport = Boolean(jummalMethod || numericMode === 'word_count' || numericMode === 'letter_count');
+    const useUthmaniExport = Boolean(isDaggerAlifSearch || jummalMethod || numericMode === 'word_count' || numericMode === 'letter_count');
     const exportEdition = useUthmaniExport && uthmaniData && uthmaniData.length > 0 ? uthmaniData : displayEditionData;
     const textToCopy = formatResultsForExport(exportEdition);
     if (textToCopy) navigator.clipboard.writeText(textToCopy).then(() => {
@@ -484,7 +505,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   };
 
   const handleDownloadAll = () => {
-    const useUthmaniExport = Boolean(jummalMethod || numericMode === 'word_count' || numericMode === 'letter_count');
+    const useUthmaniExport = Boolean(isDaggerAlifSearch || jummalMethod || numericMode === 'word_count' || numericMode === 'letter_count');
     const exportEdition = useUthmaniExport && uthmaniData && uthmaniData.length > 0 ? uthmaniData : displayEditionData;
     const textToDownload = formatResultsForExport(exportEdition);
     if (textToDownload) {
@@ -726,6 +747,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           neighboringWords={neighboringWords}
           onNeighborClick={(word) => onNewSearch(`${editableQuery.trim()} ${word}`)}
           isRootSearch={isRootSearch}
+          isDaggerAlifSearch={isDaggerAlifSearch}
         />
       )}
 

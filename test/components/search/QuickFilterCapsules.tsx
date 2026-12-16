@@ -3,7 +3,7 @@ import type { PhraseFilterItem, DiacriticVariantItem } from './SearchFiltersDraw
 import type { Ayah } from '../../types';
 import FormattedDiacriticWord from './FormattedDiacriticWord';
 import { ClearIcon, CheckIcon, DocumentDuplicateIcon, ListBulletIcon } from '../icons';
-import { escapeRegExp, formatSurahNameForDisplay, copyToClipboard, normalizeArabicText } from '../../utils/text';
+import { escapeRegExp, formatSurahNameForDisplay, copyToClipboard, normalizeArabicText, normalizeForDaggerAlifSearch, cleanVoweledText, formatDaggerAlifPatternForDisplay } from '../../utils/text';
 import {
   analyzeWordDiacritics,
   HARAKAH_CATEGORY_META,
@@ -25,6 +25,7 @@ interface QuickFilterCapsulesProps {
   neighboringWords?: string[];
   onNeighborClick?: (word: string) => void;
   isRootSearch?: boolean;
+  isDaggerAlifSearch?: boolean;
   // Detailed analysis copy props
   query?: string;
   allResults?: Ayah[];
@@ -37,14 +38,6 @@ export interface EnrichedDiacriticItem extends DiacriticVariantItem {
 }
 
 const INITIAL_LIMIT = 8;
-
-const cleanVoweledText = (text: string | undefined | null): string => {
-  if (!text) return '';
-  return String(text)
-    .replace(/[\u0610-\u061A\u06D6-\u06ED۝۞۩*٭★☆✪✦✧𖣔܍֍«»﴿﴾\(\)\[\]"'ـ]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-};
 
 const SORT_OPTIONS: { id: DiacriticSortMode; label: string; title: string; diacriticsOnly?: boolean }[] = [
   { id: 'freq', label: 'الأكثر تكراراً', title: 'ترتيب تنازلي حسب عدد مرات الورود في القرآن' },
@@ -64,25 +57,26 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
   neighboringWords = [],
   onNeighborClick,
   isRootSearch = false,
+  isDaggerAlifSearch = false,
   query,
   allResults = [],
   displayedResults = [],
   displayEditionData = [],
 }) => {
   const [activeMode, setActiveMode] = useState<'diacritics' | 'phrases' | 'neighbors'>(
-    isRootSearch || diacriticVariants.length > 1
+    isRootSearch || isDaggerAlifSearch || diacriticVariants.length > 1
       ? 'diacritics'
       : phraseFilters.length > 1
       ? 'phrases'
       : 'diacritics'
   );
 
-  // When switching into root search, ensure Hudhud Cipher tab is active
+  // When switching into root search or dagger-alif search, ensure Hudhud Cipher tab is active
   useEffect(() => {
-    if (isRootSearch) {
+    if (isRootSearch || isDaggerAlifSearch) {
       setActiveMode('diacritics');
     }
-  }, [isRootSearch]);
+  }, [isRootSearch, isDaggerAlifSearch]);
 
   const [sortMode, setSortMode] = useState<DiacriticSortMode>('freq');
   const [isExpanded, setIsExpanded] = useState(false);
@@ -98,10 +92,11 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
     return activePhraseFilter.split(',').map(s => s.trim()).filter(Boolean);
   }, [activePhraseFilter]);
 
-  const hasMultipleDiacritics = diacriticVariants.length > 1 || (isRootSearch && diacriticVariants.length > 0);
+  const hasMultipleDiacritics =
+    diacriticVariants.length > 1 || ((isRootSearch || isDaggerAlifSearch) && diacriticVariants.length > 0);
   // In root search, do not duplicate unvoweled root words in the phrases tab
   const hasPhrases = !isRootSearch && phraseFilters.length > 0;
-  const hasNeighbors = !isRootSearch && neighboringWords.length > 0;
+  const hasNeighbors = !isRootSearch && !isDaggerAlifSearch && neighboringWords.length > 0;
 
   // Enrich all diacritic variants with morphological & harakah analysis
   const enrichedDiacritics = useMemo<EnrichedDiacriticItem[]>(() => {
@@ -312,7 +307,7 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
 
     for (const { token, harakahNote } of targetItems) {
       const cleanTarget = cleanVoweledText(token);
-      const normTarget = normalizeArabicText(token);
+      const normTarget = isDaggerAlifSearch ? normalizeForDaggerAlifSearch(token) : normalizeArabicText(token);
       const matchedAyahs: {
         surahName: string;
         ayahNumber: number;
@@ -349,7 +344,9 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
             }
           }
         } else {
-          const normAyah = normalizeArabicText(ayah.text || rawText);
+          const normAyah = isDaggerAlifSearch
+            ? normalizeForDaggerAlifSearch(rawText)
+            : normalizeArabicText(ayah.text || rawText);
           const normAyahWords = normAyah.split(/\s+/).filter(Boolean);
 
           if (!normTarget.includes(' ')) {
@@ -366,7 +363,9 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
           totalWordOccurrences += matchesInThisAyah;
           const rawSurahName = displaySurah?.name || ayah.surah?.name || '';
           const cleanSurahName = formatSurahNameForDisplay(rawSurahName) || `سورة ${sNum}`;
-          const cleanVocalized = rawText.replace(/[\u06D6-\u06ED]/g, '').trim();
+          const cleanVocalized = isDaggerAlifSearch
+            ? rawText.replace(/[\u200A\u2060\u200B\u06D6-\u06DC\u06DE\u06E9]/g, '').trim()
+            : rawText.replace(/[\u06D6-\u06ED]/g, '').trim();
 
           matchedAyahs.push({
             surahName: cleanSurahName,
@@ -441,6 +440,7 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
     displayEditionData,
     query,
     sortMode,
+    isDaggerAlifSearch,
   ]);
 
   const showDetailedCopyButton =
@@ -477,6 +477,7 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
             word={item.word}
             isActive={isSelected}
             fontSizeClass="text-sm sm:text-base"
+            useUthmaniFont={isDaggerAlifSearch}
           />
         </span>
         <span
@@ -495,27 +496,28 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
       {/* Row 1: Mode Switcher + 3 Sort Buttons + Action Controls */}
       <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
         {/* Right side: Mode Selector Tabs */}
-        <div className="flex items-center gap-1 bg-surface p-1 rounded-lg border border-border-subtle text-xs font-bold">
-          {hasMultipleDiacritics && (
-            <button
-              type="button"
-              onClick={() => handleModeChange('diacritics')}
-              className={`px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
-                activeMode === 'diacritics'
-                  ? 'bg-primary text-white shadow-2xs'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <span>شيفرة الهدهد</span>
-              <span
-                className={`px-1.5 py-0.2 rounded font-mono text-[10px] ${
-                  activeMode === 'diacritics' ? 'bg-white/20 text-white' : 'bg-surface-subtle text-text-muted'
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 bg-surface p-1 rounded-lg border border-border-subtle text-xs font-bold">
+            {hasMultipleDiacritics && (
+              <button
+                type="button"
+                onClick={() => handleModeChange('diacritics')}
+                className={`px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
+                  activeMode === 'diacritics'
+                    ? 'bg-primary text-white shadow-2xs'
+                    : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
-                {diacriticVariants.length}
-              </span>
-            </button>
-          )}
+                <span>شيفرة الهدهد</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded font-mono text-[10px] ${
+                    activeMode === 'diacritics' ? 'bg-white/20 text-white' : 'bg-surface-subtle text-text-muted'
+                  }`}
+                >
+                  {diacriticVariants.length}
+                </span>
+              </button>
+            )}
 
           {hasPhrases && (
             <button
@@ -538,25 +540,35 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
             </button>
           )}
 
-          {hasNeighbors && onNeighborClick && (
-            <button
-              type="button"
-              onClick={() => handleModeChange('neighbors')}
-              className={`px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
-                activeMode === 'neighbors'
-                  ? 'bg-primary text-white shadow-2xs'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <span>الكلمات المجاورة</span>
-              <span
-                className={`px-1.5 py-0.2 rounded font-mono text-[10px] ${
-                  activeMode === 'neighbors' ? 'bg-white/20 text-white' : 'bg-surface-subtle text-text-muted'
+            {hasNeighbors && onNeighborClick && (
+              <button
+                type="button"
+                onClick={() => handleModeChange('neighbors')}
+                className={`px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
+                  activeMode === 'neighbors'
+                    ? 'bg-primary text-white shadow-2xs'
+                    : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
-                {neighboringWords.length}
-              </span>
-            </button>
+                <span>الكلمات المجاورة</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded font-mono text-[10px] ${
+                    activeMode === 'neighbors' ? 'bg-white/20 text-white' : 'bg-surface-subtle text-text-muted'
+                  }`}
+                >
+                  {neighboringWords.length}
+                </span>
+              </button>
+            )}
+          </div>
+          {isDaggerAlifSearch && query && (
+            <span
+              className="px-2 py-1 rounded-lg text-[11px] font-bold bg-accent/15 text-accent-text border border-accent/30 flex items-center gap-1"
+              title="بحث في الرسم العثماني بالألف الخنجرية (ـٰ)"
+            >
+              <span>الألف الخنجرية</span>
+              <span className="font-uthmani text-sm leading-none">«{formatDaggerAlifPatternForDisplay(query)}»</span>
+            </span>
           )}
         </div>
 

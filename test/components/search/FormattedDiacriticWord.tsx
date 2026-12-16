@@ -12,30 +12,35 @@ interface FormattedDiacriticWordProps {
     isActive?: boolean;
     className?: string;
     fontSizeClass?: string;
+    useUthmaniFont?: boolean;
 }
+
+const UTHMANI_SCRIPT_MARK_REGEX = /[\u0670\u0671\u06DF-\u06ED\u08F0-\u08F2]/;
 
 /**
  * FormattedDiacriticWord:
  * Renders an Arabic word with high typographic contrast in the distinct UI font (Tajawal),
- * keeping search tools visually distinct from the Uthmani Mushaf script.
+ * and automatically switches to the Uthmani Mushaf font when displaying Uthmani script forms
+ * (such as Dagger-Alif words like ٱلرَّحۡمَـٰنِ / عِمۡرَٰنَ) so every mark renders crisply.
  */
 export const FormattedDiacriticWord: React.FC<FormattedDiacriticWordProps> = ({
     word,
     isActive = false,
     className = '',
     fontSizeClass = 'text-xl sm:text-2xl',
+    useUthmaniFont = false,
 }) => {
-    // If the word has no diacritics or if we want clean rendering:
-    // We can render the word directly with our dedicated quran-diacritic-word font class
-    // which has optimal kerning, ligatures, and optical sizing.
+    const shouldUseUthmani = useUthmaniFont || UTHMANI_SCRIPT_MARK_REGEX.test(word);
     return (
         <span
-            className={`quran-diacritic-word ${fontSizeClass} tracking-wide font-normal select-none ${
+            className={`${shouldUseUthmani ? 'font-uthmani' : 'quran-diacritic-word'} ${fontSizeClass} tracking-wide font-normal select-none ${
                 isActive ? 'text-white' : 'text-text-primary'
             } ${className}`}
-            style={{
-                fontFamily: "'Tajawal', system-ui, -apple-system, sans-serif",
-            }}
+            style={
+                shouldUseUthmani
+                    ? undefined
+                    : { fontFamily: "'Tajawal', system-ui, -apple-system, sans-serif" }
+            }
             dir="rtl"
         >
             {word}
