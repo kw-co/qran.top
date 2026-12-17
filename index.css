@@ -1,4 +1,11 @@
 @import "tailwindcss";
+@source not "./public";
+@source not "./server";
+@source not "./scripts";
+@source not "./workers";
+@source not "./data";
+@source not "./test";
+@source not "./dist";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
@@ -463,93 +470,6 @@ html.dark .animate-highlight-pulse {
     margin: 0.25rem 0.5rem;
     font-size: 0.75rem;
   }
-}
-
-/* --- Static Loader Styles (shown before React mounts) --- */
-.static-loader {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  background-color: var(--color-background);
-  color: var(--color-text-primary);
-  padding: 1.5rem;
-  opacity: 1;
-  transition: opacity 0.3s ease-out;
-  user-select: none;
-  font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
-}
-
-.loader-star-box {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 6rem;
-  height: 6rem;
-  margin-bottom: 1.5rem;
-}
-
-.loader-star-aura {
-  position: absolute;
-  inset: 0.5rem;
-  border-radius: 1rem;
-  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
-  transform: rotate(45deg);
-  animation: spinSlow 12s linear infinite;
-}
-
-.loader-star-aura-inner {
-  position: absolute;
-  inset: 0.5rem;
-  border-radius: 1rem;
-  background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
-  transform: rotate(-12deg);
-}
-
-.loader-star-char {
-  position: relative;
-  font-size: 3.75rem;
-  color: var(--color-primary);
-  font-family: 'Amiri Quran', serif;
-  font-weight: bold;
-  line-height: 1;
-}
-
-.loader-brand-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: var(--color-text-primary);
-  margin-bottom: 0.25rem;
-}
-
-.loader-brand-title span {
-  color: var(--color-primary);
-}
-
-.loader-brand-sub {
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-  margin-bottom: 1.5rem;
-}
-
-.loader-status-text {
-  font-size: 0.85rem;
-  color: var(--color-text-secondary);
-  font-style: italic;
-  padding: 0.5rem 1rem;
-  background-color: var(--color-surface-subtle);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 0.75rem;
-}
-
-@keyframes spinSlow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
 }
 
 /* --- TAJWEED COLOR CODING RULES (Quran.com API v4 Tajweed markup) --- */

@@ -6,8 +6,7 @@ import { findWordsByRoot } from './roots';
 import { matchesDigitSum } from './digitSum';
 import { loadJummalEngine } from './jummalLoader';
 import type { JummalMatchedWordVariant, JummalSearchResponse, TextSearchResponse, UthmaniStatSearchResponse } from '../hooks/useSearch';
-
-const HAWAMEEM_SURAH_NUMBERS = [40, 41, 42, 43, 44, 45, 46];
+import { HAWAMEEM_SURAH_NUMBERS } from '../data/quranConstants';
 
 let cachedSurahNameMap: Map<string, number> | null = null;
 const getSurahNameMap = (): Map<string, number> => {

@@ -1,6 +1,6 @@
 import type { Ayah, SurahData } from '../types';
 import { normalizeArabicText } from './text';
-import { FULL_29_MUQATTAAT_LIST } from '../components/search/SearchResultsHeader';
+import { FULL_29_MUQATTAAT_LIST } from '../data/quranConstants';
 
 const stripForUthmaniJummal = (rawWord: string): string => {
   if (!rawWord) return '';

@@ -4,6 +4,9 @@ import { QURAN_INDEX } from '../quranIndex';
 import { normalizeArabicText, normalizeDigits, containsDaggerAlifPattern } from '../utils/text';
 import { loadJummalEngine } from '../utils/jummalLoader';
 import type { CompactWorkerAyah, SearchWorkerRequest, SearchWorkerResponse } from '../workers/searchWorker';
+import { HAWAMEEM_SURAH_NUMBERS } from '../data/quranConstants';
+
+export { HAWAMEEM_SURAH_NUMBERS };
 
 export interface JummalMatchedWordVariant {
     word: string;       // Most frequent vocalized Uthmani form for display
@@ -32,8 +35,6 @@ export interface TextSearchResponse {
     targetMuqattaat?: string;
     parsedQuery?: string;
 }
-
-export const HAWAMEEM_SURAH_NUMBERS = [40, 41, 42, 43, 44, 45, 46];
 
 let cachedFallbackModulePromise: Promise<typeof import('../utils/searchFallback')> | null = null;
 const loadSearchFallback = () => {
