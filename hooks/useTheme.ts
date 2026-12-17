@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { safeLocalStorage } from '../utils/storage';
+import { runViewTransition } from '../utils/navigation';
 
 export type Theme = 'dark' | 'light' | 'isha' | 'duha';
 
@@ -136,13 +137,14 @@ export const useTheme = () => {
   });
 
   const applyTheme = useCallback((newTheme: Theme) => {
-    setThemeState(newTheme);
     safeLocalStorage.setItem('theme', newTheme);
-    syncDocumentTheme(newTheme);
-
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('app-theme-changed', { detail: newTheme }));
-    }
+    runViewTransition(() => {
+      syncDocumentTheme(newTheme);
+      setThemeState(newTheme);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('app-theme-changed', { detail: newTheme }));
+      }
+    });
   }, []);
 
   // Ensure document classes and meta theme-color are synced on mount
