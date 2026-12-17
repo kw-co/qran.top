@@ -4,6 +4,7 @@ import type { Ayah } from '../../types';
 import FormattedDiacriticWord from './FormattedDiacriticWord';
 import { ClearIcon, CheckIcon, DocumentDuplicateIcon, ListBulletIcon } from '../icons';
 import { escapeRegExp, formatSurahNameForDisplay, copyToClipboard, normalizeArabicText, normalizeForDaggerAlifSearch, cleanVoweledText, formatDaggerAlifPatternForDisplay, type WordPositionMode } from '../../utils/text';
+import { getAyahInEdition } from '../../utils/quranLookup';
 import {
   analyzeWordDiacritics,
   HARAKAH_CATEGORY_META,
@@ -332,8 +333,9 @@ export const QuickFilterCapsules: React.FC<QuickFilterCapsulesProps> = ({
 
       for (const ayah of pool) {
         const sNum = ayah.surah?.number || (typeof ayah.surah === 'number' ? ayah.surah : 0);
-        const displaySurah = displayEditionData?.find((s: any) => s.number === sNum);
-        const displayAyah = displaySurah?.ayahs?.find((a: any) => a.numberInSurah === ayah.numberInSurah);
+        const found = getAyahInEdition(displayEditionData, sNum, ayah.numberInSurah);
+        const displaySurah = found?.surah;
+        const displayAyah = found?.ayah;
         const rawText = String(displayAyah?.text || ayah.text || '').trim();
         if (!rawText) continue;
 

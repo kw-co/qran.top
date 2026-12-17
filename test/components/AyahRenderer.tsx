@@ -246,6 +246,10 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
         }
     };
 
+    const tajweedByVerseMap = enableTajweed && v4TajweedData.length > 0
+        ? new Map<number, QuranV4TajweedVerse>(v4TajweedData.map(v => [v.verse_number, v]))
+        : null;
+
     return (
         <>
             {ayahsToRender.map((ayah, index) => {
@@ -261,8 +265,8 @@ const AyahRenderer: React.FC<AyahRendererProps> = ({
                 const ayahKey = `${surah.number}:${ayah.numberInSurah}`;
                 const matchingResearch = researchData ? Object.values(researchData).filter(r => r.evidenceAyah.includes(ayahKey)) : [];
 
-                // Find matching v4 tajweed ayah if available
-                const tajweedVerse = enableTajweed ? v4TajweedData.find(v => v.verse_number === ayah.numberInSurah) : null;
+                // Find matching v4 tajweed ayah in O(1)
+                const tajweedVerse = tajweedByVerseMap ? tajweedByVerseMap.get(ayah.numberInSurah) || null : null;
 
                 // Clean trailing numbers/end markers and normalize symbols so ۞ and ۩ are separated
                 const cleanedTextToDisplay = textToDisplay 

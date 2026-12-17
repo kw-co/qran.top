@@ -21,7 +21,7 @@ const SurahListItem: React.FC<SurahListItemProps> = React.memo(({ surah, surahRe
   };
 
   return (
-    <li className="relative group">
+    <li className="cv-auto-card relative group">
       <a
         href={`#/surah/${surah.number}`}
         onClick={handleClick}
