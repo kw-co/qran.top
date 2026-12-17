@@ -101,7 +101,7 @@ export default defineConfig(() => {
       autoVersionStampPlugin(),
       compression({
         algorithms: ['gzip', 'brotliCompress'],
-        exclude: [/version\.json$/, /service-worker\.js$/],
+        exclude: [/version\.json$/, /service-worker\.js$/, /(^|\/)data\/.*\.json$/],
         skipIfLargerOrEqual: true,
         logLevel: 'silent',
       }),

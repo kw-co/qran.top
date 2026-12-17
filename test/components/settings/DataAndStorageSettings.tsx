@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { TrashIcon, RefreshIcon, CheckIcon, BookOpenIcon, DownloadIcon } from '../icons';
 import { useSettingsContext } from '../../contexts/SettingsContext';
-import { idbGet, idbSet } from '../../utils/idb';
+import { idbGet, idbSetCompressed } from '../../utils/idb';
 import { AUDIO_OFFLINE_CACHE_NAME } from '../../services/audioCacheService';
 
 const DataAndStorageSettings: React.FC = () => {
@@ -71,21 +71,35 @@ const DataAndStorageSettings: React.FC = () => {
         setTimeout(() => setStatusMessage(null), 4000);
     };
 
+    const fetchEditionWithFallback = async (editionId: string) => {
+        for (const url of [`./data/editions/${editionId}.json`, `https://api.alquran.cloud/v1/quran/${editionId}`]) {
+            try {
+                const res = await fetch(url);
+                if (res.ok) {
+                    const json = await res.json();
+                    if (json?.data?.surahs) return json.data.surahs;
+                }
+            } catch {}
+        }
+        return null;
+    };
+
     const handleDownloadAllQuranText = async () => {
         setIsDownloadingText(true);
         setTextDownloadProgress(15);
         try {
-            const res1 = await fetch('https://api.alquran.cloud/v1/quran/quran-simple-clean');
-            const data1 = await res1.json();
-            if (data1?.data?.surahs) {
-                await idbSet('edition_quran-simple-clean', data1.data.surahs);
+            const surahs1 = await fetchEditionWithFallback('quran-simple-clean');
+            if (surahs1) {
+                await idbSetCompressed('edition_quran-simple-clean', surahs1);
             }
             setTextDownloadProgress(65);
 
-            const res2 = await fetch('https://api.alquran.cloud/v1/quran/quran-uthmani-quran-academy');
-            const data2 = await res2.json();
-            if (data2?.data?.surahs) {
-                await idbSet('edition_quran-uthmani-quran-academy', data2.data.surahs);
+            const surahs2 = await fetchEditionWithFallback('quran-uthmani-quran-academy');
+            if (surahs2) {
+                await idbSetCompressed('edition_quran-uthmani-quran-academy', surahs2);
+            }
+            if (!surahs1 && !surahs2) {
+                throw new Error('Failed to download editions');
             }
             setTextDownloadProgress(100);
             setIsTextDownloaded(true);

@@ -9,11 +9,11 @@ const IS_PREVIEW_HOST =
   self.location.hostname.endsWith('.run.app') ||
   self.location.hostname.endsWith('.googleusercontent.com');
 
-// Core data files that are essential for the app to work offline.
+// Core data files that are essential for the app to work offline (self-hosted on GitHub Pages).
 const CORE_DATA_URLS = [
-  'https://api.alquran.cloud/v1/quran/quran-simple-clean',
-  'https://api.alquran.cloud/v1/quran/quran-uthmani-quran-academy',
-  'https://api.alquran.cloud/v1/quran/quran-simple',
+  './data/editions/quran-simple-clean.json',
+  './data/editions/quran-uthmani-quran-academy.json',
+  './data/editions/quran-simple.json',
 ];
 
 // Minimal offline fallback shell
@@ -198,6 +198,7 @@ self.addEventListener('fetch', event => {
     url.pathname.endsWith('.woff2') ||
     url.pathname.endsWith('.woff') ||
     url.pathname.endsWith('.ttf') ||
+    (url.pathname.includes('/data/') && url.pathname.endsWith('.json')) ||
     url.hostname === 'storage.googleapis.com' ||
     url.hostname === 'api.alquran.cloud' ||
     url.hostname === 'api.quran.com' ||
