@@ -4,89 +4,9 @@ import { SparklesIcon } from '../icons';
 import { QURAN_INDEX } from '../../quranIndex';
 import { normalizeArabicText } from '../../utils/text';
 import { getAllMatchingAyahNumbers } from '../../utils/digitSum';
+import { FULL_29_MUQATTAAT_LIST } from '../../data/quranConstants';
 
-// Complete list of all 14 unique Muqatta'at (fawatih) formulas across the 29 surahs in the Holy Quran
-const ALL_MUQATTAAT_CONFIG: { letters: string; allSurahs: number[] }[] = [
-    { letters: "الم", allSurahs: [2, 3, 29, 30, 31, 32] },
-    { letters: "المص", allSurahs: [7] },
-    { letters: "الر", allSurahs: [10, 11, 12, 14, 15] },
-    { letters: "المر", allSurahs: [13] },
-    { letters: "كهيعص", allSurahs: [19] },
-    { letters: "طه", allSurahs: [20] },
-    { letters: "طسم", allSurahs: [26, 28] },
-    { letters: "طس", allSurahs: [27] },
-    { letters: "يس", allSurahs: [36] },
-    { letters: "ص", allSurahs: [38] },
-    { letters: "حم", allSurahs: [40, 41, 43, 44, 45, 46] },
-    { letters: "حم عسق", allSurahs: [42] },
-    { letters: "ق", allSurahs: [50] },
-    { letters: "ن", allSurahs: [68] }
-];
-
-// Complete list of all 29 Muqatta'at Surahs with Arabic names and letters in Quranic order
-export const FULL_29_MUQATTAAT_LIST = [
-    { surah: 2,  name: "البقرة",    letters: "الم" },
-    { surah: 3,  name: "آل عمران",  letters: "الم" },
-    { surah: 7,  name: "الأعراف",   letters: "المص" },
-    { surah: 10, name: "يونس",      letters: "الر" },
-    { surah: 11, name: "هود",       letters: "الر" },
-    { surah: 12, name: "يوسف",      letters: "الر" },
-    { surah: 13, name: "الرعد",     letters: "المر" },
-    { surah: 14, name: "إبراهيم",   letters: "الر" },
-    { surah: 15, name: "الحجر",     letters: "الر" },
-    { surah: 19, name: "مريم",      letters: "كهيعص" },
-    { surah: 20, name: "طه",        letters: "طه" },
-    { surah: 26, name: "الشعراء",   letters: "طسم" },
-    { surah: 27, name: "النمل",     letters: "طس" },
-    { surah: 28, name: "القصص",     letters: "طسم" },
-    { surah: 29, name: "العنكبوت",  letters: "الم" },
-    { surah: 30, name: "الروم",     letters: "الم" },
-    { surah: 31, name: "لقمان",     letters: "الم" },
-    { surah: 32, name: "السجدة",    letters: "الم" },
-    { surah: 36, name: "يس",        letters: "يس" },
-    { surah: 38, name: "ص",         letters: "ص" },
-    { surah: 40, name: "غافر",      letters: "حم" },
-    { surah: 41, name: "فصلت",      letters: "حم" },
-    { surah: 42, name: "الشورى",    letters: "حم عسق" },
-    { surah: 43, name: "الزخرف",    letters: "حم" },
-    { surah: 44, name: "الدخان",    letters: "حم" },
-    { surah: 45, name: "الجاثية",   letters: "حم" },
-    { surah: 46, name: "الأحقاف",   letters: "حم" },
-    { surah: 50, name: "ق",         letters: "ق" },
-    { surah: 68, name: "القلم",     letters: "ن" }
-];
-
-const SURAH_MUQATTAAT_MAP: Record<number, string> = {
-    2: "الم",
-    3: "الم",
-    7: "المص",
-    10: "الر",
-    11: "الر",
-    12: "الر",
-    13: "المر",
-    14: "الر",
-    15: "الر",
-    19: "كهيعص",
-    20: "طه",
-    26: "طسم",
-    27: "طس",
-    28: "طسم",
-    29: "الم",
-    30: "الم",
-    31: "الم",
-    32: "الم",
-    36: "يس",
-    38: "ص",
-    40: "حم",
-    41: "حم",
-    42: "حم عسق",
-    43: "حم",
-    44: "حم",
-    45: "حم",
-    46: "حم",
-    50: "ق",
-    68: "ن"
-};
+export { FULL_29_MUQATTAAT_LIST };
 
 interface SearchResultsHeaderProps {
     searchType: 'text' | 'number';

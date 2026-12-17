@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import type { Ayah, SurahData, SavedAyahItem, SavedSearchItem } from '../types';
 import { SearchIcon, MicrophoneIcon, ClearIcon, BookOpenIcon, SparklesIcon, InformationCircleIcon } from './icons';
 import { SearchView } from './SearchView';
-import { HAWAMEEM_SURAH_NUMBERS } from '../hooks/useSearch';
+import { HAWAMEEM_SURAH_NUMBERS } from '../data/quranConstants';
 import { formatSurahNameForDisplay } from '../utils/text';
 
 export const HAWAMEEM_SURAH_DETAILS = [

@@ -4,12 +4,7 @@ import type { Ayah } from '../types';
 import { normalizeArabicText, formatSurahNameForDisplay, escapeRegExp, cleanAyahSearchQuery, containsDaggerAlifPattern, normalizeForDaggerAlifSearch, cleanVoweledText, matchesWordByPosition, type WordPositionMode } from '../utils/text';
 import { getAyahInEdition } from '../utils/quranLookup';
 import { safeLocalStorage } from '../utils/storage';
-const SURAH_MUQATTAAT_MAP: Record<number, string> = {
-    2: "الم", 3: "الم", 7: "المص", 10: "الر", 11: "الر", 12: "الر", 13: "المر", 14: "الر", 15: "الر",
-    19: "كهيعص", 20: "طه", 26: "طسم", 27: "طس", 28: "طسم", 29: "الم", 30: "الم", 31: "الم", 32: "الم",
-    36: "يس", 38: "ص", 40: "حم", 41: "حم", 42: "حم عسق", 43: "حم", 44: "حم", 45: "حم", 46: "حم",
-    50: "ق", 68: "ن"
-};
+import { SURAH_MUQATTAAT_MAP } from '../data/quranConstants';
 
 
 const EXPORT_TEMPLATE_KEY = 'qran_app_export_template';
