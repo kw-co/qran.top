@@ -44,6 +44,7 @@
 /* ☀️ Light 1 (Default :root): ورق المصحف — Madinah Chamois Parchment
    Sanzo Wada Triad: Ivory Parchment + Dusky Green (#176342) + Antique Manuscript Gold (#9E6E16) */
 :root, .theme-light {
+  color-scheme: light;
   --color-background: #F5EFE3;
   --color-surface: #FCF9F2;
   --color-surface-hover: #EAE0CD;
@@ -74,6 +75,7 @@
 /* 🌙 Dark 1: غاسق اللازورد — Ottoman/Mamluk Lapis & Illuminated Gold Night
    Sanzo Wada Triad: Dark Tyrian Lapis (#0F1624) + Artemesia Jade (#2B9B82) + Isabella Gold (#D4A84E) */
 .theme-dark {
+  color-scheme: dark;
   --color-background: #0F1624;
   --color-surface: #162032;
   --color-surface-hover: #223049;
@@ -104,6 +106,7 @@
 /* 🌌 Dark 2: سُكون السِّنديان — Warm Low-Blue-Light Qiyam Umber & Maple Gold Night
    Sanzo Wada Triad: Vandyke Umber (#151310) + Burnished Maple Gold (#B68028) + Andover Sage (#74A66F) */
 .theme-isha {
+  color-scheme: dark;
   --color-background: #151310;
   --color-surface: #1E1B16;
   --color-surface-hover: #2F2A22;
@@ -134,6 +137,7 @@
 /* 🌤️ Light 2: قرطاس الأندلس — Crisp Alabaster-Sage & Andalusian Medici Teal
    Sanzo Wada Triad: Alabaster Linen (#EFF3F2) + Dark Medici Teal (#1D616A) + Cinnamon Terracotta (#A45328) */
 .theme-duha {
+  color-scheme: light;
   --color-background: #EFF3F2;
   --color-surface: #F9FBFA;
   --color-surface-hover: #DCE5E3;
@@ -159,6 +163,10 @@
   --color-danger-text: #9B3036;
   --color-border-default: #CED9D6;
   --color-border-subtle: #E3EAE8;
+}
+
+html {
+  scrollbar-gutter: stable;
 }
 
 html, body {
@@ -637,6 +645,33 @@ p {
   text-wrap: pretty;
 }
 
+/* ==========================================================================
+   NATIVE VIEW TRANSITIONS API (Chrome 111+ & Safari 18+ Baseline)
+   Keeps header & audio player pinned while smoothly cross-fading pages & themes
+   ========================================================================== */
+.vt-header {
+  view-transition-name: app-header;
+}
+
+.vt-audio-bar {
+  view-transition-name: audio-player-bar;
+}
+
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(app-header),
+::view-transition-new(app-header),
+::view-transition-old(audio-player-bar),
+::view-transition-new(audio-player-bar) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-group(app-header),
+::view-transition-group(audio-player-bar) {
+  z-index: 50;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;
@@ -644,5 +679,10 @@ p {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

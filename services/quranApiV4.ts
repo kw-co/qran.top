@@ -1,5 +1,6 @@
 import { idbGet, idbSet } from '../utils/idb';
 import { reportNetworkDegraded } from '../hooks/useNetworkStatus';
+import { levenshtein } from '../utils/levenshtein';
 
 export interface QuranV4Word {
     id: number;
@@ -46,120 +47,165 @@ const TAJWEED_CACHE_PREFIX = 'quran_v4_tajweed_';
 
 const memoryCache = new Map<number, QuranV4Verse[]>();
 const tajweedMemoryCache = new Map<number, QuranV4TajweedVerse[]>();
+const inFlightChapterRequests = new Map<number, Promise<QuranV4Verse[]>>();
+const inFlightTajweedRequests = new Map<number, Promise<QuranV4TajweedVerse[]>>();
+
+/**
+ * Fetches with a hard timeout using native AbortSignal.timeout() when available,
+ * with a clean AbortController fallback for older browsers.
+ */
+async function fetchWithTimeout(url: string, timeoutMs = 12000): Promise<Response> {
+    if (typeof AbortSignal !== 'undefined' && typeof (AbortSignal as typeof AbortSignal & { timeout?: (ms: number) => AbortSignal }).timeout === 'function') {
+        return fetch(url, { signal: (AbortSignal as typeof AbortSignal & { timeout: (ms: number) => AbortSignal }).timeout(timeoutMs) });
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(url, { signal: controller.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 /**
  * Fetch verses with word-by-word data from Quran.com API v4
+ * (with in-flight deduplication and weak-network timeout guard)
  */
 export async function fetchChapterVersesV4(chapterNumber: number): Promise<QuranV4Verse[]> {
     if (memoryCache.has(chapterNumber)) {
         return memoryCache.get(chapterNumber)!;
     }
 
-    try {
-        // Check fast IndexedDB first
-        const dbCached = await idbGet<QuranV4Verse[]>(`${CACHE_KEY_PREFIX}${chapterNumber}`);
-        if (dbCached && Array.isArray(dbCached) && dbCached.length > 0) {
-            memoryCache.set(chapterNumber, dbCached);
-            return dbCached;
-        }
-
-        // Fallback check legacy localStorage if available and clean up after IDB migration
-        const legacyKey = `${CACHE_KEY_PREFIX}${chapterNumber}`;
-        const localCached = localStorage.getItem(legacyKey);
-        if (localCached) {
-            const parsed = JSON.parse(localCached);
-            memoryCache.set(chapterNumber, parsed);
-            idbSet(legacyKey, parsed)
-                .then(saved => {
-                    if (saved) {
-                        try { localStorage.removeItem(legacyKey); } catch {}
-                    }
-                })
-                .catch(() => {});
-            return parsed;
-        }
-
-        const url = `https://api.quran.com/api/v4/verses/by_chapter/${chapterNumber}?words=true&word_fields=text_uthmani,location,audio_url,code_v1,v1_page,char_type_name&per_page=300`;
-        const res = await fetch(url);
-        
-        if (!res.ok) {
-            throw new Error(`API response error: ${res.status}`);
-        }
-
-        const data = await res.json();
-        if (data.verses && data.verses.length > 0) {
-            memoryCache.set(chapterNumber, data.verses);
-            idbSet(`${CACHE_KEY_PREFIX}${chapterNumber}`, data.verses).catch(() => {});
-            return data.verses;
-        }
-        return [];
-    } catch (error) {
-        console.warn(`[QuranApiV4] Failed to fetch chapter ${chapterNumber} from Quran.com API v4:`, error);
-        return [];
+    const existingPromise = inFlightChapterRequests.get(chapterNumber);
+    if (existingPromise) {
+        return existingPromise;
     }
+
+    const requestPromise = (async (): Promise<QuranV4Verse[]> => {
+        try {
+            // Check fast IndexedDB first
+            const dbCached = await idbGet<QuranV4Verse[]>(`${CACHE_KEY_PREFIX}${chapterNumber}`);
+            if (dbCached && Array.isArray(dbCached) && dbCached.length > 0) {
+                memoryCache.set(chapterNumber, dbCached);
+                return dbCached;
+            }
+
+            // Fallback check legacy localStorage if available and clean up after IDB migration
+            const legacyKey = `${CACHE_KEY_PREFIX}${chapterNumber}`;
+            const localCached = localStorage.getItem(legacyKey);
+            if (localCached) {
+                const parsed = JSON.parse(localCached);
+                memoryCache.set(chapterNumber, parsed);
+                idbSet(legacyKey, parsed)
+                    .then(saved => {
+                        if (saved) {
+                            try { localStorage.removeItem(legacyKey); } catch {}
+                        }
+                    })
+                    .catch(() => {});
+                return parsed;
+            }
+
+            const url = `https://api.quran.com/api/v4/verses/by_chapter/${chapterNumber}?words=true&word_fields=text_uthmani,location,audio_url,code_v1,v1_page,char_type_name&per_page=300`;
+            const res = await fetchWithTimeout(url, 12000);
+            
+            if (!res.ok) {
+                throw new Error(`API response error: ${res.status}`);
+            }
+
+            const data = await res.json();
+            if (data.verses && data.verses.length > 0) {
+                memoryCache.set(chapterNumber, data.verses);
+                idbSet(`${CACHE_KEY_PREFIX}${chapterNumber}`, data.verses).catch(() => {});
+                return data.verses;
+            }
+            return [];
+        } catch (error) {
+            console.warn(`[QuranApiV4] Failed to fetch chapter ${chapterNumber} from Quran.com API v4:`, error);
+            return [];
+        } finally {
+            inFlightChapterRequests.delete(chapterNumber);
+        }
+    })();
+
+    inFlightChapterRequests.set(chapterNumber, requestPromise);
+    return requestPromise;
 }
 
 /**
  * Fetch Tajweed-formatted text (with HTML rule classes) from Quran.com API v4
+ * (with in-flight deduplication and weak-network timeout guard)
  */
 export async function fetchChapterTajweedVerses(chapterNumber: number): Promise<QuranV4TajweedVerse[]> {
     if (tajweedMemoryCache.has(chapterNumber)) {
         return tajweedMemoryCache.get(chapterNumber)!;
     }
 
-    try {
-        // Check fast IndexedDB first
-        const dbCached = await idbGet<QuranV4TajweedVerse[]>(`${TAJWEED_CACHE_PREFIX}${chapterNumber}`);
-        if (dbCached && Array.isArray(dbCached) && dbCached.length > 0) {
-            tajweedMemoryCache.set(chapterNumber, dbCached);
-            return dbCached;
-        }
-
-        // Fallback check legacy localStorage if available and clean up after IDB migration
-        const legacyTajweedKey = `${TAJWEED_CACHE_PREFIX}${chapterNumber}`;
-        const localCached = localStorage.getItem(legacyTajweedKey);
-        if (localCached) {
-            const parsed = JSON.parse(localCached);
-            tajweedMemoryCache.set(chapterNumber, parsed);
-            idbSet(legacyTajweedKey, parsed)
-                .then(saved => {
-                    if (saved) {
-                        try { localStorage.removeItem(legacyTajweedKey); } catch {}
-                    }
-                })
-                .catch(() => {});
-            return parsed;
-        }
-
-        const url = `https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?chapter_number=${chapterNumber}`;
-        const res = await fetch(url);
-
-        if (!res.ok) {
-            throw new Error(`API response error: ${res.status}`);
-        }
-
-        const data = await res.json();
-        if (data.verses && Array.isArray(data.verses)) {
-            const result: QuranV4TajweedVerse[] = data.verses.map((v: any) => {
-                const parts = (v.verse_key || '').split(':');
-                const vNum = parts.length > 1 ? parseInt(parts[1], 10) : v.id;
-                return {
-                    id: v.id,
-                    verse_key: v.verse_key,
-                    verse_number: vNum,
-                    text_uthmani_tajweed: v.text_uthmani_tajweed || ''
-                };
-            });
-
-            tajweedMemoryCache.set(chapterNumber, result);
-            idbSet(`${TAJWEED_CACHE_PREFIX}${chapterNumber}`, result).catch(() => {});
-            return result;
-        }
-        return [];
-    } catch (error) {
-        console.warn(`[QuranApiV4] Failed to fetch tajweed for chapter ${chapterNumber}:`, error);
-        return [];
+    const existingPromise = inFlightTajweedRequests.get(chapterNumber);
+    if (existingPromise) {
+        return existingPromise;
     }
+
+    const requestPromise = (async (): Promise<QuranV4TajweedVerse[]> => {
+        try {
+            // Check fast IndexedDB first
+            const dbCached = await idbGet<QuranV4TajweedVerse[]>(`${TAJWEED_CACHE_PREFIX}${chapterNumber}`);
+            if (dbCached && Array.isArray(dbCached) && dbCached.length > 0) {
+                tajweedMemoryCache.set(chapterNumber, dbCached);
+                return dbCached;
+            }
+
+            // Fallback check legacy localStorage if available and clean up after IDB migration
+            const legacyTajweedKey = `${TAJWEED_CACHE_PREFIX}${chapterNumber}`;
+            const localCached = localStorage.getItem(legacyTajweedKey);
+            if (localCached) {
+                const parsed = JSON.parse(localCached);
+                tajweedMemoryCache.set(chapterNumber, parsed);
+                idbSet(legacyTajweedKey, parsed)
+                    .then(saved => {
+                        if (saved) {
+                            try { localStorage.removeItem(legacyTajweedKey); } catch {}
+                        }
+                    })
+                    .catch(() => {});
+                return parsed;
+            }
+
+            const url = `https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?chapter_number=${chapterNumber}`;
+            const res = await fetchWithTimeout(url, 12000);
+
+            if (!res.ok) {
+                throw new Error(`API response error: ${res.status}`);
+            }
+
+            const data = await res.json();
+            if (data.verses && Array.isArray(data.verses)) {
+                const result: QuranV4TajweedVerse[] = data.verses.map((v: any) => {
+                    const parts = (v.verse_key || '').split(':');
+                    const vNum = parts.length > 1 ? parseInt(parts[1], 10) : v.id;
+                    return {
+                        id: v.id,
+                        verse_key: v.verse_key,
+                        verse_number: vNum,
+                        text_uthmani_tajweed: v.text_uthmani_tajweed || ''
+                    };
+                });
+
+                tajweedMemoryCache.set(chapterNumber, result);
+                idbSet(`${TAJWEED_CACHE_PREFIX}${chapterNumber}`, result).catch(() => {});
+                return result;
+            }
+            return [];
+        } catch (error) {
+            console.warn(`[QuranApiV4] Failed to fetch tajweed for chapter ${chapterNumber}:`, error);
+            return [];
+        } finally {
+            inFlightTajweedRequests.delete(chapterNumber);
+        }
+    })();
+
+    inFlightTajweedRequests.set(chapterNumber, requestPromise);
+    return requestPromise;
 }
 
 /**
@@ -187,28 +233,6 @@ export function normalizeForWordMatch(text: string): string {
         .replace(/ة/g, 'ه')
         .replace(/[\u200B-\u200D\uFEFF]/g, '')
         .trim();
-}
-
-function getLevenshteinDistance(a: string, b: string): number {
-    if (a.length === 0) return b.length;
-    if (b.length === 0) return a.length;
-    const matrix: number[][] = [];
-    for (let i = 0; i <= b.length; i++) matrix[i] = [i];
-    for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
-    for (let i = 1; i <= b.length; i++) {
-        for (let j = 1; j <= a.length; j++) {
-            if (b.charAt(i - 1) === a.charAt(j - 1)) {
-                matrix[i][j] = matrix[i - 1][j - 1];
-            } else {
-                matrix[i][j] = Math.min(
-                    matrix[i - 1][j - 1] + 1,
-                    matrix[i][j - 1] + 1,
-                    matrix[i - 1][j] + 1
-                );
-            }
-        }
-    }
-    return matrix[b.length][a.length];
 }
 
 /**
@@ -250,7 +274,7 @@ export async function playSmartWordAudio(
                             } else if (vNorm.includes(cleanClicked) || cleanClicked.includes(vNorm)) {
                                 score += 75;
                             } else {
-                                const dist = getLevenshteinDistance(cleanClicked, vNorm);
+                                const dist = levenshtein(cleanClicked, vNorm);
                                 const maxLen = Math.max(cleanClicked.length, vNorm.length);
                                 if (maxLen > 0) {
                                     score += ((maxLen - dist) / maxLen) * 60;

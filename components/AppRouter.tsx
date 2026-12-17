@@ -5,8 +5,11 @@ import type { JummalSearchResponse, UthmaniStatSearchResponse, TextSearchRespons
 import HomeView from './HomeView';
 import { lazyRetry } from '../utils/lazyRetry';
 
-const SurahDetailView = lazyRetry(() => import('./SurahDetailView'));
-const SearchView = lazyRetry(() => import('./SearchView'));
+const loadSurahDetailView = () => import('./SurahDetailView');
+const loadSearchView = () => import('./SearchView');
+
+const SurahDetailView = lazyRetry(loadSurahDetailView);
+const SearchView = lazyRetry(loadSearchView);
 const HistoryView = lazyRetry(() => import('./HistoryView'));
 const FingerprintToolView = lazyRetry(() => import('./FingerprintToolView'));
 const SettingsView = lazyRetry(() => import('./SettingsView'));
@@ -35,6 +38,8 @@ import { QURAN_INDEX } from '../quranIndex';
 import { JUZ_INDEX, HIZB_INDEX } from '../quranPartitions';
 import { formatSurahNameForDisplay, safeDecodeURIComponent, normalizeDigits, tryParseSingleAyahNumber, cleanAyahSearchQuery } from '../utils/text';
 import { useSettingsContext } from '../contexts/SettingsContext';
+
+let hasPrefetchedCoreChunks = false;
 
 interface AppRouterProps {
     pathParts: string[];
@@ -90,6 +95,29 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         hizbQuarterStartMap, setIsSearching, performSearchByAyahNumberAsync, performSearchByJummalAsync, performSearchByUthmaniStatAsync, performSearchAsync,
         setIsSidePanelOpen
     } = props;
+
+    // Network-aware idle prefetch of the two highest-traffic lazy chunks (SurahDetailView & SearchView)
+    React.useEffect(() => {
+        if (hasPrefetchedCoreChunks || isInitialLoading || typeof window === 'undefined') return;
+        const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+        if (nav.onLine === false) return;
+        const conn = nav.connection;
+        if (conn?.saveData || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g') return;
+
+        const runPrefetch = () => {
+            if (hasPrefetchedCoreChunks) return;
+            hasPrefetchedCoreChunks = true;
+            void loadSurahDetailView().catch(() => {});
+            void loadSearchView().catch(() => {});
+        };
+
+        if ('requestIdleCallback' in window) {
+            const id = (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback: (id: number) => void }).requestIdleCallback(runPrefetch, { timeout: 3500 });
+            return () => (window as Window & { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(id);
+        }
+        const timer = setTimeout(runPrefetch, 1800);
+        return () => clearTimeout(timer);
+    }, [isInitialLoading]);
 
     // Use Context for AudioEditions and selections
     const { selectedAudioEdition, followPlayingAyah } = useSettingsContext();
