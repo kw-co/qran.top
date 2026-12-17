@@ -207,7 +207,7 @@ const Header: React.FC<HeaderProps> = ({
     }, [fontStyle, setFontStyle, setSelectedEdition, onSearch]);
 
     return (
-        <header className={`sticky top-0 z-30 bg-surface/95 backdrop-blur-md shadow-xs border-b border-border-default transition-transform duration-150 ease-out ${
+        <header className={`vt-header sticky top-0 z-30 bg-surface/95 backdrop-blur-md shadow-xs border-b border-border-default transition-transform duration-150 ease-out ${
             isSearchVisible ? 'translate-y-0' : '-translate-y-full md:translate-y-0'
         }`}>
             <div className="w-full max-w-7xl mx-auto px-2 sm:px-4">

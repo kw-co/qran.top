@@ -807,36 +807,94 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
             const surahName = currentAyah.surah?.name ? formatSurahNameForDisplay(currentAyah.surah.name) : '...';
             const ayahNum = currentAyah.numberInSurah ? `الآية ${currentAyah.numberInSurah}` : '';
             const dhikrStatus = repeatAyahTarget > 1 ? ` (ذكر: ${currentAyahRepeatCount}/${repeatAyahTarget})` : '';
+            const resolveArtwork = (rel: string) => {
+                try { return new URL(rel, window.location.href).href; } catch { return rel; }
+            };
 
             navigator.mediaSession.metadata = new MediaMetadata({
                 title: `سورة ${surahName} ${ayahNum}${dhikrStatus}`,
                 artist: audioEdition?.name || 'القرآن الكريم',
                 album: 'القرآن الكريم - منصة بينات',
                 artwork: [
-                    { src: '/thumbnail.svg', sizes: '512x512', type: 'image/svg+xml' },
-                    { src: '/icon-192x192.png', sizes: '192x192', type: 'image/png' },
-                    { src: '/icon-512x512.png', sizes: '512x512', type: 'image/png' }
+                    { src: resolveArtwork('./icon-192x192.png'), sizes: '192x192', type: 'image/png' },
+                    { src: resolveArtwork('./icon-512x512.png'), sizes: '512x512', type: 'image/png' }
                 ]
             });
         }
     }, [currentAyah, audioEdition, repeatAyahTarget, currentAyahRepeatCount]);
 
+    // MediaSession live progress state (shows scrubbable timeline on iOS Lock Screen & Android Notification)
+    useEffect(() => {
+        if (
+            'mediaSession' in navigator &&
+            typeof navigator.mediaSession.setPositionState === 'function' &&
+            Number.isFinite(duration) &&
+            duration > 0
+        ) {
+            try {
+                navigator.mediaSession.setPositionState({
+                    duration,
+                    playbackRate: playbackSpeed || 1,
+                    position: Math.max(0, Math.min(currentTime, duration)),
+                });
+            } catch {
+                // Ignore transient InvalidStateError during track switches
+            }
+        }
+    }, [duration, currentTime, playbackSpeed]);
+
     // MediaSession action handlers (kept stable across ayah transitions so Android lockscreen audio never flickers)
     useEffect(() => {
         if ('mediaSession' in navigator) {
-            navigator.mediaSession.setActionHandler('play', onPlay);
-            navigator.mediaSession.setActionHandler('pause', onPause);
-            navigator.mediaSession.setActionHandler('previoustrack', onPrev);
-            navigator.mediaSession.setActionHandler('nexttrack', onNext);
+            const setSafeHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+                try {
+                    navigator.mediaSession.setActionHandler(action, handler);
+                } catch {
+                    // Action unsupported on this browser version
+                }
+            };
+
+            setSafeHandler('play', onPlay);
+            setSafeHandler('pause', onPause);
+            setSafeHandler('previoustrack', onPrev);
+            setSafeHandler('nexttrack', onNext);
+            setSafeHandler('stop', onClose);
+            setSafeHandler('seekbackward', (details) => {
+                const offset = details.seekOffset || 5;
+                if (audioRef.current) {
+                    const next = Math.max(0, audioRef.current.currentTime - offset);
+                    audioRef.current.currentTime = next;
+                    setCurrentTime(next);
+                }
+            });
+            setSafeHandler('seekforward', (details) => {
+                const offset = details.seekOffset || 5;
+                if (audioRef.current) {
+                    const maxDur = Number.isFinite(audioRef.current.duration) ? audioRef.current.duration : 9999;
+                    const next = Math.min(maxDur, audioRef.current.currentTime + offset);
+                    audioRef.current.currentTime = next;
+                    setCurrentTime(next);
+                }
+            });
+            setSafeHandler('seekto', (details) => {
+                if (audioRef.current && typeof details.seekTime === 'number' && Number.isFinite(details.seekTime)) {
+                    audioRef.current.currentTime = Math.max(0, details.seekTime);
+                    setCurrentTime(audioRef.current.currentTime);
+                }
+            });
 
             return () => {
-                navigator.mediaSession.setActionHandler('play', null);
-                navigator.mediaSession.setActionHandler('pause', null);
-                navigator.mediaSession.setActionHandler('previoustrack', null);
-                navigator.mediaSession.setActionHandler('nexttrack', null);
+                setSafeHandler('play', null);
+                setSafeHandler('pause', null);
+                setSafeHandler('previoustrack', null);
+                setSafeHandler('nexttrack', null);
+                setSafeHandler('stop', null);
+                setSafeHandler('seekbackward', null);
+                setSafeHandler('seekforward', null);
+                setSafeHandler('seekto', null);
             };
         }
-    }, [onPlay, onPause, onPrev, onNext]);
+    }, [onPlay, onPause, onPrev, onNext, onClose]);
 
     const formatTime = (secs: number) => {
         if (isNaN(secs) || secs < 0) return '0:00';
@@ -854,7 +912,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
     return (
         <>
-            <div className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur-md z-40 border-t border-border-default shadow-[0_-4px_20px_rgba(0,0,0,0.14)] animate-fade-in" dir="rtl">
+            <div className="vt-audio-bar fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur-md z-40 border-t border-border-default shadow-[0_-4px_20px_rgba(0,0,0,0.14)] animate-fade-in" dir="rtl">
                 <audio 
                     ref={audioRef} 
                     preload="auto" 

@@ -125,10 +125,11 @@ const SidePanel: React.FC<SidePanelProps> = ({
 
             {/* Panel */}
             <aside
-                className={`fixed top-0 right-0 h-full bg-surface shadow-2xl z-40 transition-all duration-300 ease-in-out ${isOpen ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0 pointer-events-none'} overflow-y-auto w-64 max-w-[80vw]`}
+                className={`fixed top-0 right-0 h-full bg-surface shadow-2xl z-40 transition-all duration-300 ease-in-out ${isOpen ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0 pointer-events-none'} overflow-y-auto overscroll-contain w-64 max-w-[80vw]`}
                 role="dialog"
                 aria-modal="true"
                 aria-label="القائمة الجانبية"
+                inert={!isOpen}
             >
                 <div className="flex flex-col h-full">
                     {/* Brand & Theme Header Bar inside SidePanel */}
