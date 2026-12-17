@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { Ayah, QuranEdition, SurahData } from '../types';
 import { getAudioUrl, getBismillahAudioUrl, getFallbackAudioUrls, getSurahAudioUrl, getGlobalAyahNumber, getSurahAndAyahFromGlobalNumber } from '../utils/audio';
+import { getAyahInEdition } from '../utils/quranLookup';
 import { ALL_AUDIO_EDITIONS, DEFAULT_PRIMARY_AUDIO_EDITION, DEFAULT_SECONDARY_AUDIO_EDITION } from '../data/audioEditions';
 import { QURAN_INDEX } from '../quranIndex';
 import { JUZ_INDEX, HIZB_INDEX } from '../quranPartitions';
@@ -253,7 +254,7 @@ export const useAudioPlayer = (
                     const timings = getSurahAyahTimingsFn(effectiveEdition!.identifier, s.number);
 
                     if (timings && timings.length > 0) {
-                        const qSurahData = (allQuranData?.['quran-uthmani-quran-academy'] || allQuranData?.['quran-simple-clean'])?.find(qs => qs.number === s.number);
+                        const qSourceData = allQuranData?.['quran-uthmani-quran-academy'] || allQuranData?.['quran-simple-clean'];
                         for (const seg of timings) {
                             if (partitionBounds && !isAyahInPartitionBounds(s.number, seg.ayah, partitionBounds)) {
                                 continue;
@@ -261,7 +262,7 @@ export const useAudioPlayer = (
                             const globalNum = seg.ayah > 0 ? getGlobalAyahNumber(s.number, seg.ayah) : 0;
                             const textVal = seg.ayah === 0
                                 ? 'البسملة'
-                                : (qSurahData?.ayahs.find(a => a.numberInSurah === seg.ayah)?.text || `الآية ${seg.ayah}`);
+                                : (getAyahInEdition(qSourceData, s.number, seg.ayah)?.ayah.text || `الآية ${seg.ayah}`);
                             if (
                                 s.number === targetSurahNumber &&
                                 targetAyahInSurah !== null &&
@@ -467,8 +468,7 @@ export const useAudioPlayer = (
                 
                 if (audioEditionDetails.sourceApi === 'alquran.cloud') {
                     const audioData = allQuranData?.[audioEditionDetails.identifier];
-                    const audioSurah = audioData?.find(s => s.number === enrichedAyah.surah?.number);
-                    const audioAyah = audioSurah?.ayahs.find(a => a.numberInSurah === enrichedAyah.numberInSurah);
+                    const audioAyah = getAyahInEdition(audioData, enrichedAyah.surah?.number, enrichedAyah.numberInSurah)?.ayah;
                     if (audioAyah?.audio) {
                         audioUrl = String(audioAyah.audio).replace('http://', 'https://');
                     }

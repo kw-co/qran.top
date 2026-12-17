@@ -8,6 +8,7 @@ import AyahActionPopover from './AyahActionPopover';
 import AyahRenderer from './AyahRenderer';
 import { formatSurahNameForDisplay, formatAyahForCopy, formatMultipleAyahsForCopy, normalizeArabicText } from '../utils/text';
 import { getSurahAndAyahFromGlobalNumber } from '../utils/audio';
+import { getAyahInEdition, getSurahMeta } from '../utils/quranLookup';
 import { QURAN_INDEX } from '../quranIndex';
 import { getQuranTextStyle } from '../utils/font';
 import { useResearchData } from '../hooks/useResearchData';
@@ -180,8 +181,7 @@ ${fullText}`;
       const ayahsFormatted = selectedAyahs.map(a => {
           let txt = a.text;
           if (!txt && simpleCleanData) {
-              const foundSurah = simpleCleanData.find(s => s.number === a.surahNum);
-              const foundAyah = foundSurah?.ayahs.find(item => item.numberInSurah === a.ayahNum);
+              const foundAyah = getAyahInEdition(simpleCleanData, a.surahNum, a.ayahNum)?.ayah;
               if (foundAyah?.text) txt = foundAyah.text;
           }
           return {
@@ -471,7 +471,7 @@ ${fullText}`;
   const handleCopyCurrentPage = () => {
       if (!contentToRender || contentToRender.length === 0) return;
       const sections = contentToRender.map(segment => {
-          const sInfo = QURAN_INDEX.find(s => s.number === segment.number);
+          const sInfo = getSurahMeta(segment.number);
           const cleanName = formatSurahNameForDisplay(sInfo?.name || segment.name || '');
           const ayahsText = segment.ayahs.map(a => `${a.text} ﴿${a.numberInSurah}﴾`).join(" ");
           return `سورة ${cleanName} (ترتيبها ${segment.number}) - صفحة ${currentPage}\n\n${ayahsText}`;
@@ -490,12 +490,8 @@ ${fullText}`;
     if (!contentToRender || contentToRender.length === 0) return [];
     return contentToRender.flatMap(segment =>
       segment.ayahs.map(a => {
-        let simpleText = '';
-        if (simpleCleanData && simpleCleanData.length > 0) {
-          const foundSurah = simpleCleanData.find(s => s.number === segment.number);
-          const foundAyah = foundSurah?.ayahs?.find(item => item.numberInSurah === a.numberInSurah);
-          if (foundAyah?.text) simpleText = foundAyah.text;
-        }
+        const foundAyah = getAyahInEdition(simpleCleanData, segment.number, a.numberInSurah)?.ayah;
+        const simpleText = foundAyah?.text || '';
         return {
           surahNumber: segment.number,
           surahName: segment.name,
@@ -690,7 +686,7 @@ ${fullText}`;
           <div className="flex flex-col gap-2">
             {surah.ayahs.map(ayah => (
               ayah.audio ? (
-                <div key={ayah.number} className="flex items-center gap-4 py-2 px-3 my-1 bg-surface-subtle rounded-lg">
+                <div key={ayah.number} className="cv-auto-row flex items-center gap-4 py-2 px-3 my-1 bg-surface-subtle rounded-lg">
                   <span className="inline-flex items-center gap-1.5 font-bold text-primary-text flex-shrink-0">
                     <UnifiedAyahBadge ayahNumber={ayah.numberInSurah} asSpan size="sm" />
                     <span className="text-xs text-text-muted">آية</span>
@@ -768,8 +764,7 @@ ${fullText}`;
     const aNum = ayah.numberInSurah;
 
     if (!ayahText && simpleCleanData) {
-        const foundSurah = simpleCleanData.find(s => s.number === sNum);
-        const foundAyah = foundSurah?.ayahs.find(a => a.numberInSurah === aNum);
+        const foundAyah = getAyahInEdition(simpleCleanData, sNum, aNum)?.ayah;
         if (foundAyah?.text) {
             ayahText = foundAyah.text;
         }
@@ -795,8 +790,7 @@ ${fullText}`;
 
   const handleSearchByAyahText = (ayah: Ayah) => {
     const sNum = ayah.surah?.number || surah.number;
-    const simpleSurah = simpleCleanData.find(s => s.number === sNum);
-    const simpleAyah = simpleSurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);
+    const simpleAyah = getAyahInEdition(simpleCleanData, sNum, ayah.numberInSurah)?.ayah;
     const simpleTextToSearch = simpleAyah?.text;
 
     if (simpleTextToSearch) {
