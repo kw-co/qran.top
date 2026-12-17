@@ -5,7 +5,7 @@ import {
   ShareIcon, CheckIcon, DownloadIcon, BookmarkIcon, ClearIcon
 } from '../icons';
 import { QURAN_INDEX } from '../../quranIndex';
-import { FULL_29_MUQATTAAT_LIST } from './SearchResultsHeader';
+import { FULL_29_MUQATTAAT_LIST } from '../../data/quranConstants';
 import type { JummalMethod, NumericSearchMode, SurahData } from '../../types';
 import { useSettingsContext } from '../../contexts/SettingsContext';
 import { useJummalEngine } from '../../utils/jummalLoader';

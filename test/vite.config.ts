@@ -90,7 +90,12 @@ export default defineConfig(() => {
       react(),
       babel({
         presets: [reactCompilerRolldownPreset],
-        exclude: [/node_modules/, /\/data\/(surahTimings|hijaziStudyData|quranSymbolsData)\.ts/],
+        exclude: [
+          /node_modules/,
+          /\/(data|services|workers|server)\//,
+          /\/quran(Index|Partitions)\.ts$/,
+          /\/utils\/(?!(?:jummalLoader|lazyRetry)\.ts$).*\.ts$/,
+        ],
       }),
       tailwindcss(),
       autoVersionStampPlugin(),
@@ -110,6 +115,9 @@ export default defineConfig(() => {
     build: {
       chunkSizeWarningLimit: 600,
       rolldownOptions: {
+        treeshake: {
+          manualPureFunctions: ['console.log', 'console.debug'],
+        },
         output: {
           manualChunks(id) {
             if (id.includes('node_modules')) {

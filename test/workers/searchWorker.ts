@@ -5,6 +5,7 @@ import { normalizeArabicText, normalizeDigits, cleanAyahSearchQuery, containsDag
 import { levenshtein } from '../utils/levenshtein';
 import { findWordsByRoot } from '../utils/roots';
 import { matchesDigitSum } from '../utils/digitSum';
+import { HAWAMEEM_SET } from '../data/quranConstants';
 
 export interface CompactWorkerAyah {
     number: number;
@@ -92,9 +93,6 @@ export type SearchWorkerResponse =
           requestId: number;
           error: string;
       };
-
-const HAWAMEEM_SURAH_NUMBERS = [40, 41, 42, 43, 44, 45, 46];
-const HAWAMEEM_SET = new Set(HAWAMEEM_SURAH_NUMBERS);
 
 const surahNameMap = new Map<string, number>();
 for (let i = 0; i < QURAN_INDEX.length; i++) {
