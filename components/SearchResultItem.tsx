@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import type { Ayah, SurahData, QuranEdition, FontSize, FontStyleType, JummalMethod, NumericSearchMode } from '../types';
 import { SparklesIcon, BookmarkIcon, CopyIcon, CheckIcon, PlayIcon, SpinnerIcon, SpeakerWaveIcon, AncientManuscriptIcon } from './icons';
 import { normalizeArabicText, containsDaggerAlifPattern, normalizeForDaggerAlifSearch, cleanVoweledText, matchesWordByPosition, type WordPositionMode } from '../utils/text';
+import { getAyahInEdition } from '../utils/quranLookup';
 import * as textUtils from '../utils/text';
 import { getQuranTextStyle } from '../utils/font';
 import { useSettingsContext } from '../contexts/SettingsContext';
@@ -154,50 +155,49 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
     const isUthmaniStatMode = numericMode === 'word_count' || numericMode === 'letter_count';
     const isDaggerAlifSearch = searchType === 'text' && !isRootSearch && containsDaggerAlifPattern(currentQuery || '');
     const displayAyah = useMemo(() => {
-        if ((isDaggerAlifSearch || (searchType === 'number' && (jummalMethod || isUthmaniStatMode))) && uthmaniData && uthmaniData.length > 0 && ayah.surah) {
-            const uSurah = uthmaniData.find(s => s.number === ayah.surah!.number);
-            const uAyahData = uSurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);
-            if (uAyahData && uSurah) {
+        const sNum = ayah.surah?.number;
+        const aNum = ayah.numberInSurah;
+        if ((isDaggerAlifSearch || (searchType === 'number' && (jummalMethod || isUthmaniStatMode))) && uthmaniData && uthmaniData.length > 0 && sNum) {
+            const match = getAyahInEdition(uthmaniData, sNum, aNum);
+            if (match) {
                 return {
-                    ...uAyahData,
+                    ...match.ayah,
                     surah: {
-                        number: uSurah.number,
-                        name: uSurah.name,
-                        englishName: uSurah.englishName,
-                        englishNameTranslation: uSurah.englishNameTranslation,
-                        revelationType: uSurah.revelationType,
+                        number: match.surah.number,
+                        name: match.surah.name,
+                        englishName: match.surah.englishName,
+                        englishNameTranslation: match.surah.englishNameTranslation,
+                        revelationType: match.surah.revelationType,
                     }
                 };
             }
         }
-        if (imlaeiSimpleData && imlaeiSimpleData.length > 0 && ayah.surah) {
-            const imlaeiSurah = imlaeiSimpleData.find(s => s.number === ayah.surah!.number);
-            const imlaeiAyahData = imlaeiSurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);
-            if (imlaeiAyahData && imlaeiSurah) {
+        if (imlaeiSimpleData && imlaeiSimpleData.length > 0 && sNum) {
+            const match = getAyahInEdition(imlaeiSimpleData, sNum, aNum);
+            if (match) {
                 return { 
-                    ...imlaeiAyahData,
+                    ...match.ayah,
                     surah: {
-                        number: imlaeiSurah.number,
-                        name: imlaeiSurah.name,
-                        englishName: imlaeiSurah.englishName,
-                        englishNameTranslation: imlaeiSurah.englishNameTranslation,
-                        revelationType: imlaeiSurah.revelationType,
+                        number: match.surah.number,
+                        name: match.surah.name,
+                        englishName: match.surah.englishName,
+                        englishNameTranslation: match.surah.englishNameTranslation,
+                        revelationType: match.surah.revelationType,
                     }
                 };
             }
         }
-        if (displayEditionData && displayEditionData.length > 0 && ayah.surah) {
-            const displaySurah = displayEditionData.find(s => s.number === ayah.surah!.number);
-            const displayAyahData = displaySurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);
-            if (displayAyahData && displaySurah) {
+        if (displayEditionData && displayEditionData.length > 0 && sNum) {
+            const match = getAyahInEdition(displayEditionData, sNum, aNum);
+            if (match) {
                 return { 
-                    ...displayAyahData,
+                    ...match.ayah,
                     surah: {
-                        number: displaySurah.number,
-                        name: displaySurah.name,
-                        englishName: displaySurah.englishName,
-                        englishNameTranslation: displaySurah.englishNameTranslation,
-                        revelationType: displaySurah.revelationType,
+                        number: match.surah.number,
+                        name: match.surah.name,
+                        englishName: match.surah.englishName,
+                        englishNameTranslation: match.surah.englishNameTranslation,
+                        revelationType: match.surah.revelationType,
                     }
                 };
             }
@@ -205,28 +205,19 @@ const getSurahMuqattaat = (surahNumber?: number): string | null => {
         return ayah;
     }, [ayah, imlaeiSimpleData, displayEditionData, uthmaniData, searchType, jummalMethod, isUthmaniStatMode, isDaggerAlifSearch]);
 
-    // Resolve Madinah Mushaf Page Number (1 to 604)
+    // Resolve Madinah Mushaf Page Number (1 to 604) in O(1)
     const madinahPageNumber = useMemo(() => {
         if (displayAyah.page) return displayAyah.page;
         if (ayah.page) return ayah.page;
         const sNum = displayAyah.surah?.number || ayah.surah?.number;
         const aNum = displayAyah.numberInSurah || ayah.numberInSurah;
         if (sNum && aNum) {
-            if (displayEditionData) {
-                const s = displayEditionData.find(x => x.number === sNum);
-                const a = s?.ayahs.find(x => x.numberInSurah === aNum);
-                if (a?.page) return a.page;
-            }
-            if (simpleCleanData) {
-                const s = simpleCleanData.find(x => x.number === sNum);
-                const a = s?.ayahs.find(x => x.numberInSurah === aNum);
-                if (a?.page) return a.page;
-            }
-            if (imlaeiSimpleData) {
-                const s = imlaeiSimpleData.find(x => x.number === sNum);
-                const a = s?.ayahs.find(x => x.numberInSurah === aNum);
-                if (a?.page) return a.page;
-            }
+            const fromDisplay = getAyahInEdition(displayEditionData, sNum, aNum);
+            if (fromDisplay?.ayah.page) return fromDisplay.ayah.page;
+            const fromSimple = getAyahInEdition(simpleCleanData, sNum, aNum);
+            if (fromSimple?.ayah.page) return fromSimple.ayah.page;
+            const fromImlaei = getAyahInEdition(imlaeiSimpleData, sNum, aNum);
+            if (fromImlaei?.ayah.page) return fromImlaei.ayah.page;
         }
         return undefined;
     }, [displayAyah.page, ayah.page, displayAyah.surah?.number, ayah.surah?.number, displayAyah.numberInSurah, ayah.numberInSurah, displayEditionData, simpleCleanData, imlaeiSimpleData]);

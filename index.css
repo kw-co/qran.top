@@ -689,10 +689,20 @@ html.dark .animate-highlight-pulse {
   text-shadow: 0 0 3px rgba(242, 203, 128, 0.35);
 }
 
-/* Skip off-screen layout/paint for long search result lists */
+/* Skip off-screen layout/paint for long search result lists, Surah/Page/Juz/Hizb grids, and long ayah lists */
 .cv-auto-item {
   content-visibility: auto;
   contain-intrinsic-size: auto 130px;
+}
+
+.cv-auto-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
+}
+
+.cv-auto-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
 }
 
 .field-auto-size {
@@ -701,6 +711,10 @@ html.dark .animate-highlight-pulse {
 
 h1, h2 {
   text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 @media (prefers-reduced-motion: reduce) {

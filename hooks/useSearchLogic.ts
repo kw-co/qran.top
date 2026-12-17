@@ -2,6 +2,7 @@
 import { useState, useMemo, useCallback, useEffect, useDeferredValue, useRef } from 'react';
 import type { Ayah } from '../types';
 import { normalizeArabicText, formatSurahNameForDisplay, escapeRegExp, cleanAyahSearchQuery, containsDaggerAlifPattern, normalizeForDaggerAlifSearch, cleanVoweledText, matchesWordByPosition, type WordPositionMode } from '../utils/text';
+import { getAyahInEdition } from '../utils/quranLookup';
 import { safeLocalStorage } from '../utils/storage';
 const SURAH_MUQATTAAT_MAP: Record<number, string> = {
     2: "الم", 3: "الم", 7: "المص", 10: "الر", 11: "الر", 12: "الر", 13: "المر", 14: "الر", 15: "الر",
@@ -249,9 +250,8 @@ export const useSearchLogic = (
                     const key = `${ayah.surah?.number || 0}:${ayah.numberInSurah || 0}`;
                     let targetText = daggerLookup?.rawMap.get(key);
                     if (targetText === undefined) {
-                        const displaySurah = displayEditionData?.find((s: any) => s.number === ayah.surah?.number);
-                        const displayAyah = displaySurah?.ayahs.find((a: any) => a.numberInSurah === ayah.numberInSurah);
-                        targetText = String(displayAyah?.text || ayah.text || '');
+                        const found = getAyahInEdition(displayEditionData, ayah.surah?.number, ayah.numberInSurah);
+                        targetText = String(found?.ayah.text || ayah.text || '');
                     }
                     const cleanAyahText = cleanVoweledText(targetText);
                     const ayahWords = cleanAyahText.split(' ').filter(Boolean);
@@ -460,9 +460,8 @@ export const useSearchLogic = (
         if (isRootSearch) {
             const queryWordsSet = new Set(queryWords);
             for (const ayah of currentResults) {
-                const displaySurah = displayEditionData?.find((s: any) => s.number === ayah.surah?.number);
-                const displayAyah = displaySurah?.ayahs.find((a: any) => a.numberInSurah === ayah.numberInSurah);
-                const targetText = cleanVoweledText(displayAyah?.text || ayah.text);
+                const found = getAyahInEdition(displayEditionData, ayah.surah?.number, ayah.numberInSurah);
+                const targetText = cleanVoweledText(found?.ayah.text || ayah.text);
 
                 const rawWords = targetText.split(' ').filter(Boolean);
                 const matchedInAyah = new Set<string>();
@@ -483,9 +482,8 @@ export const useSearchLogic = (
                 const key = `${ayah.surah?.number || 0}:${ayah.numberInSurah || 0}`;
                 let rawAyahText = daggerLookup?.rawMap.get(key);
                 if (rawAyahText === undefined) {
-                    const displaySurah = displayEditionData?.find((s: any) => s.number === ayah.surah?.number);
-                    const displayAyah = displaySurah?.ayahs.find((a: any) => a.numberInSurah === ayah.numberInSurah);
-                    rawAyahText = displayAyah?.text || ayah.text;
+                    const found = getAyahInEdition(displayEditionData, ayah.surah?.number, ayah.numberInSurah);
+                    rawAyahText = found?.ayah.text || ayah.text;
                 }
                 const targetText = cleanVoweledText(rawAyahText);
                 
@@ -686,8 +684,9 @@ export const useSearchLogic = (
             const itemTemplate = match[1];
             const allResultsString = displayedResults.map(resultAyah => {
                 let itemString = itemTemplate;
-                const displaySurah = displayEditionData.find(s => s.number === resultAyah.surah!.number);
-                const displayAyah = displaySurah?.ayahs.find(a => a.numberInSurah === resultAyah.numberInSurah);
+                const found = getAyahInEdition(displayEditionData, resultAyah.surah?.number, resultAyah.numberInSurah);
+                const displaySurah = found?.surah;
+                const displayAyah = found?.ayah;
                 const textToExport = displayAyah?.text || resultAyah.text || '';
 
                 const rawSurahName = resultAyah.surah?.name || displaySurah?.name || '';

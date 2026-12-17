@@ -475,7 +475,7 @@ const HomeView: React.FC<HomeViewProps> = ({
             {filteredPages.map(pageMeta => {
               const { pageNumber, surahName, juzNumber, isJuzStart, sajdah } = pageMeta;
               return (
-                <li key={`page-${pageNumber}`}>
+                <li key={`page-${pageNumber}`} className="cv-auto-card">
                   <a
                     href={`#/page/${pageNumber}`}
                     onClick={(e) => {
@@ -547,7 +547,7 @@ const HomeView: React.FC<HomeViewProps> = ({
               return (
                 <div
                   key={`juz-card-${juz.number}`}
-                  className={`bg-surface border rounded-2xl p-4 transition-all duration-200 shadow-xs hover:shadow-md flex flex-col justify-between space-y-3 ${
+                  className={`cv-auto-item bg-surface border rounded-2xl p-4 transition-all duration-200 shadow-xs hover:shadow-md flex flex-col justify-between space-y-3 ${
                     isThisJuzActive
                       ? 'border-secondary/60 ring-1 ring-secondary/25'
                       : 'border-border-default hover:border-primary/50'
@@ -680,7 +680,7 @@ const HomeView: React.FC<HomeViewProps> = ({
               return (
                 <div
                   key={`hizb-${hizb.number}`}
-                  className={`bg-surface border rounded-xl p-3 transition-all duration-200 shadow-2xs hover:shadow-xs flex flex-col justify-between space-y-2 text-right ${
+                  className={`cv-auto-card bg-surface border rounded-xl p-3 transition-all duration-200 shadow-2xs hover:shadow-xs flex flex-col justify-between space-y-2 text-right ${
                     isThisHizbActive
                       ? 'border-secondary/60 ring-1 ring-secondary/25'
                       : 'border-border-default hover:border-primary/50'

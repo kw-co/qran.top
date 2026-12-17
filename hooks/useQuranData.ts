@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { SurahData, QuranEdition } from '../types';
 import { normalizeArabicText } from '../utils/text';
-import { idbGet, idbSet } from '../utils/idb';
+import { idbGetCompressed, idbSetCompressed } from '../utils/idb';
 import { reportNetworkDegraded } from './useNetworkStatus';
 
 const DATA_VERSION_STORAGE_KEY = 'qran_offline_data_version';
@@ -117,7 +117,7 @@ export const useQuranData = () => {
                     const json = await match.json();
                     const surahs = processApiData(json);
                     if (surahs && surahs.length > 0) {
-                        idbSet(`edition_${editionIdentifier}`, surahs).catch(() => {});
+                        idbSetCompressed(`edition_${editionIdentifier}`, surahs).catch(() => {});
                         return surahs;
                     }
                 }
@@ -137,10 +137,10 @@ export const useQuranData = () => {
         }
 
         const task = (async (): Promise<SurahData[] | null> => {
-            // Step 1: Instant Offline-First check in IndexedDB
+            // Step 1: Instant Offline-First check in IndexedDB (supports both gzip-compressed & legacy entries)
             if (!forceRefresh) {
                 try {
-                    const cachedFromDb = await idbGet<SurahData[]>(`edition_${editionIdentifier}`);
+                    const cachedFromDb = await idbGetCompressed<SurahData[]>(`edition_${editionIdentifier}`);
                     if (cachedFromDb && Array.isArray(cachedFromDb) && cachedFromDb.length > 0) {
                         loadedEditionsRef.current.add(editionIdentifier);
                         setAllQuranData(prev => ({ ...(prev || {}), [editionIdentifier]: cachedFromDb }));
@@ -219,7 +219,7 @@ export const useQuranData = () => {
                     return next;
                 });
                 setDataSourceStatus('primary');
-                idbSet(`edition_${editionIdentifier}`, successSurahs).catch(() => {});
+                idbSetCompressed(`edition_${editionIdentifier}`, successSurahs).catch(() => {});
             } else {
                 if (typeof navigator !== 'undefined' && navigator.onLine) {
                     reportNetworkDegraded(true);
@@ -261,7 +261,7 @@ export const useQuranData = () => {
 
             const loadEditionFromLocal = async (id: string): Promise<{ id: string; data: SurahData[] | null }> => {
                 try {
-                    const fromDb = await idbGet<SurahData[]>(`edition_${id}`);
+                    const fromDb = await idbGetCompressed<SurahData[]>(`edition_${id}`);
                     if (fromDb && Array.isArray(fromDb) && fromDb.length > 0) {
                         return { id, data: fromDb };
                     }

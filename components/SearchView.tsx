@@ -3,6 +3,7 @@ import type { Ayah, SurahData, SavedAyahItem, SavedSearchItem, JummalMethod, Num
 import type { JummalMatchedWordVariant } from '../hooks/useSearch';
 import { SearchIcon, ClearIcon, DocumentDuplicateIcon } from './icons';
 import { normalizeArabicText, formatSurahNameForDisplay, formatAyahForCopy, copyToClipboard, normalizeDigits, containsDaggerAlifPattern, normalizeForDaggerAlifSearch, type WordPositionMode } from '../utils/text';
+import { getAyahInEdition } from '../utils/quranLookup';
 import { useJummalEngine } from '../utils/jummalLoader';
 import { useSearchLogic } from '../hooks/useSearchLogic';
 import { useSettingsContext } from '../contexts/SettingsContext';
@@ -330,8 +331,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
     return list.filter(ayah => {
       const uthmaniNorm = normalizeArabicText(uthmaniAyahLookup.get(ayah.number) || ayah.text || '');
-      const simpleSurah = simpleCleanData?.find(s => s.number === ayah.surah?.number);
-      const simpleAyah = simpleSurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);
+      const simpleAyah = getAyahInEdition(simpleCleanData, ayah.surah?.number, ayah.numberInSurah)?.ayah;
       const simpleNorm = normalizeArabicText(simpleAyah?.text || '');
 
       return filterTokens.every(token => (uthmaniNorm.length > 0 && uthmaniNorm.includes(token)) || (simpleNorm.length > 0 && simpleNorm.includes(token)));
@@ -642,8 +642,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
     const aNum = ayah.numberInSurah;
 
     if (!ayahText && simpleCleanData && sNum) {
-        const foundSurah = simpleCleanData.find(s => s.number === sNum);
-        const foundAyah = foundSurah?.ayahs.find(a => a.numberInSurah === aNum);
+        const foundAyah = getAyahInEdition(simpleCleanData, sNum, aNum)?.ayah;
         if (foundAyah?.text) {
             ayahText = foundAyah.text;
         }
@@ -668,8 +667,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   }, [copyTextFormat, copyCitationFormat, fontStyle, simpleCleanData]);
 
   const handleSearchByAyahText = (ayah: Ayah) => {
-    const simpleSurah = simpleCleanData.find(s => s.number === ayah.surah!.number);
-    const simpleAyah = simpleSurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);
+    const simpleAyah = getAyahInEdition(simpleCleanData, ayah.surah?.number, ayah.numberInSurah)?.ayah;
     if (simpleAyah?.text) onNewSearch(simpleAyah.text, 'quran-simple-clean', { surah: ayah.surah!.number, ayah: ayah.numberInSurah, wordIndex: 0 });
     else if (ayah.text) onNewSearch(ayah.text, displayEdition.identifier, { surah: ayah.surah!.number, ayah: ayah.numberInSurah, wordIndex: 0 });
     setActivePopover(null);
@@ -898,8 +896,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
             ) : (
               <ul className="space-y-3.5">
                 {paginatedResults.map((ayah, index) => {
-                  const simpleSurah = simpleCleanData.find(s => s.number === ayah.surah?.number);
-                  const simpleAyah = simpleSurah?.ayahs.find(a => a.numberInSurah === ayah.numberInSurah);
+                  const simpleAyah = getAyahInEdition(simpleCleanData, ayah.surah?.number, ayah.numberInSurah)?.ayah;
                   return (
                     <SearchResultItem
                       key={ayah.number}

@@ -28,6 +28,13 @@ const STATIC_FILES_TO_CACHE = [
   './apple-touch-icon.png'
 ];
 
+// Tiny self-hosted Arabic WOFF2 subsets (~63 KB total) cached persistently so typography works offline from visit 1
+const LOCAL_ARABIC_FONTS = [
+  './fonts/tajawal-400-arabic.woff2',
+  './fonts/tajawal-700-arabic.woff2',
+  './fonts/amiri-quran-arabic.woff2'
+];
+
 async function cacheUrlsResiliently(cacheName, urls, skipIfCached = false) {
   const cache = await caches.open(cacheName);
   const results = await Promise.allSettled(
@@ -55,21 +62,23 @@ async function cacheUrlsResiliently(cacheName, urls, skipIfCached = false) {
 }
 
 // Install event: activate IMMEDIATELY so Chrome fires beforeinstallprompt in < 50ms,
-// while warming only the tiny offline shell (Quran text JSONs are cached on first text-first fetch by useQuranData + DATA_CACHE_NAME handler, avoiding duplicate multi-MB downloads on weak internet!).
+// while warming only the tiny offline shell & self-hosted Arabic WOFF2 fonts (~63 KB).
 self.addEventListener('install', event => {
   if (IS_PREVIEW_HOST) {
     event.waitUntil(self.skipWaiting());
     return;
   }
-  // Background warm-up of minimal app shell only
+  // Background warm-up of minimal app shell & local Arabic fonts
   Promise.allSettled([
-    cacheUrlsResiliently(STATIC_CACHE_NAME, STATIC_FILES_TO_CACHE, false)
+    cacheUrlsResiliently(STATIC_CACHE_NAME, STATIC_FILES_TO_CACHE, false),
+    cacheUrlsResiliently(DATA_CACHE_NAME, LOCAL_ARABIC_FONTS, true)
   ]).catch(() => {});
 
   event.waitUntil(self.skipWaiting());
 });
 
-// Activate event: delete old UI static caches while strictly preserving Quran data & Mushaf font caches.
+// Activate event: delete old UI static caches while strictly preserving Quran data & Mushaf font caches,
+// and enable Navigation Preload so navigation requests run in parallel with SW cold startup.
 self.addEventListener('activate', event => {
   if (IS_PREVIEW_HOST) {
     event.waitUntil(
@@ -86,7 +95,11 @@ self.addEventListener('activate', event => {
 
   const cacheWhitelist = [STATIC_CACHE_NAME, DATA_CACHE_NAME, 'qran-mushaf-v2-cache-v1', 'qran-audio-offline-v1'];
   event.waitUntil(
-    caches.keys().then(async cacheNames => {
+    (async () => {
+      if (self.registration.navigationPreload) {
+        await self.registration.navigationPreload.enable().catch(() => {});
+      }
+      const cacheNames = await caches.keys();
       await Promise.all(
         cacheNames.map(async cacheName => {
           const isPersistentDataOrFont =
@@ -123,7 +136,8 @@ self.addEventListener('activate', event => {
           return Promise.resolve();
         })
       );
-    }).then(() => self.clients.claim())
+      await self.clients.claim();
+    })()
   );
 });
 
@@ -252,7 +266,16 @@ self.addEventListener('fetch', event => {
         const cached = await cache.match(request, { ignoreSearch: true })
           || (request.mode === 'navigate' ? (await cache.match('./index.html') || await cache.match('./')) : undefined);
 
-        const networkFetch = fetch(request, { cache: 'no-cache' }).then(networkResponse => {
+        const networkFetch = (async () => {
+          let networkResponse = null;
+          if (request.mode === 'navigate' && event.preloadResponse) {
+            try {
+              networkResponse = await event.preloadResponse;
+            } catch {}
+          }
+          if (!networkResponse) {
+            networkResponse = await fetch(request, { cache: 'no-cache' });
+          }
           if (
             networkResponse &&
             (networkResponse.type === 'opaqueredirect' ||
@@ -266,7 +289,7 @@ self.addEventListener('fetch', event => {
             return networkResponse;
           }
           return cached || networkResponse;
-        });
+        })();
 
         // If offline or slow connection and we already have a cached shell, don't hang past 2.5s
         if (cached) {
