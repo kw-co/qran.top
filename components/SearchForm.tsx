@@ -4,6 +4,8 @@ import { MicrophoneIcon, SearchIcon } from './icons';
 import { extractNumericSearchInput, containsDaggerAlifPattern, formatDaggerAlifPatternForDisplay, parseWordPositionQuery } from '../utils/text';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { useJummalEngine } from '../utils/jummalLoader';
+import { ROTATING_SEARCH_HINTS } from '../utils/naturalSearch';
+import SearchHelpPanel from './SearchHelpPanel';
 
 interface SearchFormProps {
     onSearch: (query: string) => void;
@@ -37,6 +39,9 @@ const SearchForm: React.FC<SearchFormProps> = ({
     const recognitionRef = useRef<any>(null);
     const [recentSearches, setRecentSearches] = useState<string[]>([]);
     const [showDropdown, setShowDropdown] = useState(false);
+    const [showHelpPanel, setShowHelpPanel] = useState(false);
+    const [isInputFocused, setIsInputFocused] = useState(false);
+    const [hintIndex, setHintIndex] = useState(0);
     const [dropdownScope, setDropdownScope] = useState<'word' | 'ayah'>('word');
     const dropdownRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -93,11 +98,26 @@ const SearchForm: React.FC<SearchFormProps> = ({
         const handleClickOutside = (e: MouseEvent) => {
             if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node) && !(e.target as Element).closest('form')) {
                 setShowDropdown(false);
+                setShowHelpPanel(false);
             }
         };
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
+
+    React.useEffect(() => {
+        if (disabled || isInputFocused || query.length > 0 || showHelpPanel) return;
+        const prefersReducedMotion =
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (prefersReducedMotion) return;
+
+        const id = window.setInterval(() => {
+            setHintIndex((prev) => (prev + 1) % ROTATING_SEARCH_HINTS.length);
+        }, 4000);
+        return () => window.clearInterval(id);
+    }, [disabled, isInputFocused, query.length, showHelpPanel]);
 
 
     React.useEffect(() => {
@@ -114,24 +134,6 @@ const SearchForm: React.FC<SearchFormProps> = ({
             setShowDropdown(true);
         }
         window.dispatchEvent(new CustomEvent('quran-live-search', { detail: { query: val } }));
-    };
-
-    const handleInsertDaggerAlif = () => {
-        const input = inputRef.current;
-        const symbol = "'";
-        if (input && typeof input.selectionStart === 'number' && typeof input.selectionEnd === 'number') {
-            const start = input.selectionStart;
-            const end = input.selectionEnd;
-            const nextVal = query.slice(0, start) + symbol + query.slice(end);
-            handleInputChange(nextVal);
-            requestAnimationFrame(() => {
-                input.focus();
-                input.setSelectionRange(start + symbol.length, start + symbol.length);
-            });
-        } else {
-            handleInputChange(query + symbol);
-            inputRef.current?.focus();
-        }
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -322,13 +324,32 @@ const SearchForm: React.FC<SearchFormProps> = ({
                         autoComplete="off"
                         value={query}
                         onChange={(e) => handleInputChange(e.target.value)}
-                        onFocus={() => setShowDropdown(true)}
-                        placeholder={disabled ? "جاري التحميل..." : placeholder}
-                        className="w-full text-sm sm:text-base h-9 sm:h-10 pl-12 sm:pl-14 pr-3 sm:pr-4 bg-surface-subtle hover:bg-surface border border-border-default/70 rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all disabled:opacity-70 disabled:cursor-not-allowed"
+                        onFocus={() => {
+                            setIsInputFocused(true);
+                            setShowHelpPanel(false);
+                            setShowDropdown(true);
+                        }}
+                        onBlur={() => setIsInputFocused(false)}
+                        placeholder={disabled ? "جاري التحميل..." : (query ? placeholder : ROTATING_SEARCH_HINTS[hintIndex] || placeholder)}
+                        className="w-full text-sm sm:text-base h-9 sm:h-10 pl-[76px] sm:pl-[88px] pr-3 sm:pr-4 bg-surface-subtle hover:bg-surface border border-border-default/70 rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all disabled:opacity-70 disabled:cursor-not-allowed"
                         aria-label="بحث في المصحف الشريف"
                         disabled={disabled}
                     />
-                    <div className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 flex items-center gap-0.5 sm:gap-1">
+                    <div className="absolute left-2 sm:left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 sm:gap-1">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowDropdown(false);
+                                setShowHelpPanel((prev) => !prev);
+                            }}
+                            className={`w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-xs font-bold transition-colors cursor-pointer ${showHelpPanel ? 'bg-primary text-primary-text' : 'text-text-subtle hover:text-primary hover:bg-surface-hover'} disabled:opacity-50 disabled:cursor-not-allowed`}
+                            aria-label="مساعدة البحث"
+                            aria-expanded={showHelpPanel}
+                            title="أمثلة واختصارات البحث"
+                            disabled={disabled}
+                        >
+                            ؟
+                        </button>
                         <button type="button" onClick={handleVoiceSearch} className={`p-1 text-text-subtle rounded-full ${isListening ? 'text-red-500 animate-pulse-mic' : 'hover:text-primary'} disabled:opacity-50 disabled:cursor-not-allowed`} aria-label="بحث صوتي" title="بحث صوتي" disabled={disabled}>
                             <MicrophoneIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </button>
@@ -337,7 +358,12 @@ const SearchForm: React.FC<SearchFormProps> = ({
                         </button>
                     </div>
                 </div>
-                {showDropdown && (
+                <SearchHelpPanel
+                    isOpen={showHelpPanel}
+                    onClose={() => setShowHelpPanel(false)}
+                    onSelectExample={handleSelectRecent}
+                />
+                {showDropdown && !showHelpPanel && (
                     <div ref={dropdownRef} dir="rtl" className="absolute top-full left-0 right-0 mt-2 bg-surface border border-border-default rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto">
                         {(isDaggerAlifInput || hasWildcardPosition) && (
                             <button
@@ -375,47 +401,41 @@ const SearchForm: React.FC<SearchFormProps> = ({
                             </button>
                         )}
                         {detectedNumber === null && !isDaggerAlifInput && !hasWildcardPosition && (
-                            <div className="px-3 py-1.5 bg-surface-subtle/40 border-b border-border-subtle flex items-center justify-between gap-2 flex-wrap text-[11px] text-text-muted">
-                                <div className="flex items-center gap-1.5 min-w-0">
+                            <div className="px-3 py-2 bg-surface-subtle/40 border-b border-border-subtle space-y-1.5">
+                                <div className="flex items-center justify-between gap-2 text-[11px]">
+                                    <span className="font-bold text-text-secondary">أمثلة بحث سريعة</span>
                                     <button
                                         type="button"
                                         onMouseDown={(e) => {
                                             e.preventDefault();
-                                            handleInsertDaggerAlif();
+                                            setShowDropdown(false);
+                                            setShowHelpPanel(true);
                                         }}
-                                        className="px-2 py-0.5 rounded-md bg-accent/10 hover:bg-accent/20 text-accent-text border border-accent/30 font-bold transition-colors cursor-pointer flex items-center gap-1 shrink-0"
-                                        title="إدراج رمز الألف الخنجرية (') للبحث في الرسم العثماني"
+                                        className="text-primary font-semibold hover:underline cursor-pointer"
                                     >
-                                        <span>+ ألف خنجرية</span>
-                                        <span className="font-uthmani text-sm leading-none">ـٰ</span>
+                                        كل الاختصارات
                                     </button>
-                                    <span className="truncate hidden sm:inline">
-                                        اختصار: <kbd className="px-1 py-0.2 rounded bg-surface border border-border-default font-mono text-[10px] text-text-primary">'</kbd> أو <kbd className="px-1 py-0.2 rounded bg-surface border border-border-default font-mono text-[10px] text-text-primary">^</kbd> • نهاية: <kbd className="px-1 py-0.2 rounded bg-surface border border-border-default font-mono text-[10px] text-text-primary" dir="ltr">*^ن</kbd>
-                                    </span>
                                 </div>
-                                <div className="flex items-center gap-1 shrink-0">
-                                    <button
-                                        type="button"
-                                        onMouseDown={(e) => {
-                                            e.preventDefault();
-                                            handleSelectRecent("'ن");
-                                        }}
-                                        className="px-2 py-0.5 rounded-md bg-surface hover:bg-surface-hover border border-border-default/70 text-[11px] text-text-secondary hover:text-primary transition-colors cursor-pointer"
-                                        title="كل الكلمات التي تحتوي على ألف خنجرية قبل النون"
-                                    >
-                                        <span className="font-mono font-bold text-text-primary" dir="ltr">'ن</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onMouseDown={(e) => {
-                                            e.preventDefault();
-                                            handleSelectRecent("*^ن");
-                                        }}
-                                        className="px-2 py-0.5 rounded-md bg-surface hover:bg-surface-hover border border-border-default/70 text-[11px] text-text-secondary hover:text-primary transition-colors cursor-pointer"
-                                        title="الكلمات المنتهية بألف خنجرية ونون (مثل عمرٰن، عدوٰن، الرحمـٰن)"
-                                    >
-                                        نهاية: <span className="font-mono font-bold text-text-primary" dir="ltr">*^ن</span>
-                                    </button>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                    {[
+                                        'سورة يوسف حرف الجيم',
+                                        'الرحمة في جزء عم',
+                                        'الصبر في سورة البقرة',
+                                        'البقرة آية 255',
+                                        'جذر رحم',
+                                    ].map((exampleQuery) => (
+                                        <button
+                                            key={exampleQuery}
+                                            type="button"
+                                            onMouseDown={(e) => {
+                                                e.preventDefault();
+                                                handleSelectRecent(exampleQuery);
+                                            }}
+                                            className="px-2.5 py-1 rounded-lg bg-surface hover:bg-surface-hover border border-border-default/70 text-[11px] font-medium text-text-primary hover:text-primary transition-colors cursor-pointer"
+                                        >
+                                            {exampleQuery}
+                                        </button>
+                                    ))}
                                 </div>
                             </div>
                         )}

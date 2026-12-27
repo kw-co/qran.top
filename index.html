@@ -363,15 +363,47 @@
     <script>
       /**
        * Performs a guaranteed, cache-bypassing update of the application shell & tools
-       * while 100% preserving offline Quran texts, Mushaf pages, fonts, AND Service Worker installability.
+       * while 100% preserving offline Quran texts, Mushaf pages, fonts, audio, and installed PWA state.
        */
       window.__qranForceReload = async function(newVersionOpt) {
         if (window.__qranIsUpdatingNow) return;
         window.__qranIsUpdatingNow = true;
 
+        var remoteVer = newVersionOpt || '';
+        // 0. Verify we can actually reach the server before touching UI caches (prevents breaking offline users)
         try {
-          if (newVersionOpt) {
-            localStorage.setItem('qran_app_build_version', newVersionOpt);
+          var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          var tid = ctrl ? setTimeout(function() { ctrl.abort(); }, 3000) : null;
+          var verRes = await fetch('./version.json?t=' + Date.now(), {
+            cache: 'no-store',
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          if (tid) clearTimeout(tid);
+          if (!verRes || !verRes.ok) throw new Error('offline');
+          var verJson = await verRes.json().catch(function() { return null; });
+          if (verJson && verJson.v) {
+            remoteVer = verJson.v;
+          }
+        } catch (netErr) {
+          window.__qranIsUpdatingNow = false;
+          try {
+            window.dispatchEvent(new CustomEvent('app-toast', {
+              detail: {
+                message: 'تعذر الاتصال بالخادم حالياً — تأكد من اتصال الإنترنت وسيتحدث البرنامج تلقائياً عند توفره.',
+                type: 'offline'
+              }
+            }));
+          } catch (e) {}
+          return;
+        }
+
+        try {
+          if (remoteVer) {
+            try {
+              sessionStorage.setItem('qran_update_attempt_ver', remoteVer);
+              sessionStorage.setItem('qran_update_attempt_at', String(Date.now()));
+            } catch (e) {}
+            localStorage.setItem('qran_app_build_version', remoteVer);
           }
 
           // Show immediate visual confirmation banner
@@ -382,11 +414,11 @@
         } catch (e) {}
 
         try {
-          // 1. Delete ONLY UI/static caches — keep Quran data ('data'), Mushaf ('mushaf'/'font'), and saved audio ('audio-offline') intact!
+          // 1. Delete ONLY UI/static caches — keep Quran data ('data'), Mushaf ('mushaf'/'font'), and saved audio ('audio-offline'/'qran-audio') intact!
           if ('caches' in window) {
             var keys = await caches.keys();
             await Promise.all(
-              keys.map(function(k) {
+              keys.map(async function(k) {
                 var isPersistentCache =
                   k.indexOf('data') !== -1 ||
                   k.indexOf('mushaf') !== -1 ||
@@ -396,30 +428,43 @@
                 if (!isPersistentCache) {
                   return caches.delete(k);
                 }
+                // Defensive hygiene: if an older SW ever placed HTML shell inside a persistent cache, remove only the shell URL
+                try {
+                  var pCache = await caches.open(k);
+                  var reqs = await pCache.keys();
+                  for (var i = 0; i < reqs.length; i++) {
+                    var reqUrl = reqs[i].url || '';
+                    if (
+                      reqUrl === window.location.origin + '/' ||
+                      reqUrl.endsWith('/index.html') ||
+                      reqUrl.endsWith('/manifest.json')
+                    ) {
+                      await pCache.delete(reqs[i]);
+                    }
+                  }
+                } catch (e) {}
                 return Promise.resolve();
               })
             );
           }
 
-          // 2. Update active Service Workers (do NOT unregister on production so PWA install prompt stays active!)
+          // 2. Unregister active/stale Service Workers so no old SW fetch handler or 4h CDN-cached SW can hijack the reload.
+          // The reloaded page immediately re-registers the fresh ./service-worker.js in <head>, keeping PWA & offline intact.
           if ('serviceWorker' in navigator) {
             var regs = await navigator.serviceWorker.getRegistrations();
             await Promise.all(
               regs.map(function(r) {
-                if (r.waiting) {
-                  r.waiting.postMessage({ type: 'SKIP_WAITING' });
-                }
-                return r.update().catch(function() {});
+                return r.unregister().catch(function() {});
               })
             );
           }
 
-          // 3. Force browser HTTP disk cache to overwrite the root HTML entry
-          await fetch(window.location.pathname, { cache: 'reload' }).catch(function() {});
+          // 3. Force browser HTTP disk cache to overwrite the root HTML entry directly from network
+          await fetch(window.location.pathname || '/', { cache: 'reload' }).catch(function() {});
         } catch (e) {}
 
-        // 4. Navigate with a unique cache-busting query param (which is cleaned on boot via replaceState)
-        var targetUrl = window.location.pathname + '?_u=' + Date.now() + (window.location.hash || '');
+        // 4. Navigate with a unique cache-busting query param (bypasses CDN edge cache & cleaned on boot via replaceState)
+        var targetUrl = (window.location.pathname || '/') + '?_u=' + Date.now() + (window.location.hash || '');
         window.location.replace(targetUrl);
       };
 

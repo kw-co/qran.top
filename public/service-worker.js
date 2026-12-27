@@ -107,7 +107,8 @@ self.addEventListener('activate', event => {
             cacheName.includes('data') ||
             cacheName.includes('mushaf') ||
             cacheName.includes('font') ||
-            cacheName.includes('audio-offline');
+            cacheName.includes('audio-offline') ||
+            cacheName.includes('qran-audio');
           if (!isPersistentDataOrFont) {
             return caches.delete(cacheName);
           }
@@ -175,8 +176,12 @@ self.addEventListener('fetch', event => {
     return; // Pass through directly to native browser network engine
   }
 
-  // 2. Never intercept version.json, service-worker.js, or internal/live APIs
+  // 2. Never intercept cache-busted update URLs, version.json, service-worker.js, /test preview subpath, or internal/live APIs
   if (
+    url.searchParams.has('_u') ||
+    url.searchParams.has('t') ||
+    url.pathname === '/test' ||
+    url.pathname.startsWith('/test/') ||
     url.pathname.endsWith('/version.json') ||
     url.pathname.endsWith('/service-worker.js') ||
     url.searchParams.has('__aistudio_auth_token') ||
@@ -287,6 +292,10 @@ self.addEventListener('fetch', event => {
           }
           if (networkResponse && networkResponse.status === 200) {
             cache.put(request, networkResponse.clone());
+            if (request.mode === 'navigate' && !url.search) {
+              cache.put('./', networkResponse.clone()).catch(() => {});
+              cache.put('./index.html', networkResponse.clone()).catch(() => {});
+            }
             return networkResponse;
           }
           return cached || networkResponse;

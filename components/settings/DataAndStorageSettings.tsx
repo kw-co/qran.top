@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { TrashIcon, RefreshIcon, CheckIcon, BookOpenIcon, DownloadIcon } from '../icons';
 import { useSettingsContext } from '../../contexts/SettingsContext';
-import { idbGet, idbSetCompressed } from '../../utils/idb';
+import { idbGetCompressed, idbSetCompressed } from '../../utils/idb';
 import { AUDIO_OFFLINE_CACHE_NAME } from '../../services/audioCacheService';
 
 const DataAndStorageSettings: React.FC = () => {
@@ -26,8 +26,8 @@ const DataAndStorageSettings: React.FC = () => {
 
     const checkOfflineTextStatus = async () => {
         try {
-            const simple = await idbGet('edition_quran-simple-clean');
-            const uthmani = await idbGet('edition_quran-uthmani-quran-academy');
+            const simple = await idbGetCompressed('edition_quran-simple-clean');
+            const uthmani = await idbGetCompressed('edition_quran-uthmani-quran-academy');
             setIsTextDownloaded(Boolean(simple && uthmani && Array.isArray(simple) && Array.isArray(uthmani)));
         } catch {
             setIsTextDownloaded(false);
@@ -121,10 +121,13 @@ const DataAndStorageSettings: React.FC = () => {
         try {
             const preserveKeys = [
                 'qran_app_notebook',
+                'qran_app_notebook_unified_items',
+                'qran_app_collections',
                 'qran_app_bookmarks',
                 'theme',
                 'qran_app_reading_history',
                 'qran_app_build_version',
+                'qran_offline_data_version',
                 'qran_app_auto_cache_audio',
                 'qran_app_audio_edition',
             ];

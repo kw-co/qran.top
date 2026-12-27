@@ -20,7 +20,12 @@ export function lazyRetry<T extends React.ComponentType<any>>(
                                 const reloadKey = 'qran_chunk_reload_attempted';
                                 if (!sessionStorage.getItem(reloadKey)) {
                                     sessionStorage.setItem(reloadKey, 'true');
-                                    window.location.reload();
+                                    const win = window as any;
+                                    if (typeof win.__qranForceReload === 'function') {
+                                        win.__qranForceReload();
+                                    } else {
+                                        window.location.reload();
+                                    }
                                     return;
                                 }
                             } catch {}

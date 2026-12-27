@@ -19,6 +19,7 @@ import { RefreshIcon, WifiOffIcon, ArrowRightIcon, HomeIcon, CheckIcon } from '.
 import Header from './components/Header';
 import type { OpenQuranSymbolModalOptions } from './utils/symbolModal';
 import { parseNumericSearchIntent, normalizeDigits, cleanAyahSearchQuery, containsDaggerAlifPattern, parseWordPositionQuery } from './utils/text';
+import { parseNaturalSearchQuery, getJuzBounds } from './utils/naturalSearch';
 import { useWakeLock } from './hooks/useWakeLock';
 import { navigateWithViewTransition } from './utils/navigation';
 
@@ -204,6 +205,56 @@ const App: React.FC = () => {
         if (settings.fontStyle === 'mushaf') {
             settings.setFontStyle('uthmani');
         }
+        // 1. Natural Arabic search phrases (without requiring special symbols)
+        const naturalIntent = !position && !isRootSearch && !targetSurahNumber ? parseNaturalSearchQuery(query) : null;
+        if (naturalIntent) {
+            if (naturalIntent.kind === 'navigate_ayah') {
+                window.location.hash = `#/surah/${naturalIntent.surah}?ayah=${naturalIntent.ayah}`;
+                return;
+            }
+            if (naturalIntent.kind === 'navigate_juz') {
+                const bounds = getJuzBounds(naturalIntent.juzNumber);
+                if (bounds) {
+                    window.location.hash = `#/surah/${bounds.startSurah}?ayah=${bounds.startAyah}&navOnly=true`;
+                    return;
+                }
+            }
+            if (naturalIntent.kind === 'letter_count') {
+                setIsSearching(true);
+                if (!allQuranData?.['quran-uthmani-quran-academy']) {
+                    fetchCustomEditionData('quran-uthmani-quran-academy');
+                }
+                const params = new URLSearchParams();
+                params.set('letter', naturalIntent.letter);
+                params.set('search_edition', 'quran-uthmani-quran-academy');
+                if (naturalIntent.targetSurahNumber) params.set('ts', String(naturalIntent.targetSurahNumber));
+                if (naturalIntent.targetJuzNumber) params.set('juz', String(naturalIntent.targetJuzNumber));
+                if (naturalIntent.targetAyahNumber) params.set('an', String(naturalIntent.targetAyahNumber));
+                window.location.hash = `#/search/?${params.toString()}`;
+                return;
+            }
+            if (naturalIntent.kind === 'root') {
+                setIsSearching(true);
+                const params = new URLSearchParams();
+                params.set('search_edition', sourceEdition || 'quran-simple-clean');
+                params.set('mode', 'root');
+                if (naturalIntent.targetSurahNumber) params.set('ts', String(naturalIntent.targetSurahNumber));
+                if (naturalIntent.targetJuzNumber) params.set('juz', String(naturalIntent.targetJuzNumber));
+                window.location.hash = `#/search/${encodeURIComponent(naturalIntent.query)}?${params.toString()}`;
+                return;
+            }
+            if (naturalIntent.kind === 'text') {
+                setIsSearching(true);
+                const params = new URLSearchParams();
+                params.set('search_edition', sourceEdition || 'quran-simple-clean');
+                if (naturalIntent.targetSurahNumber) params.set('ts', String(naturalIntent.targetSurahNumber));
+                if (naturalIntent.targetJuzNumber) params.set('juz', String(naturalIntent.targetJuzNumber));
+                if (exactMatchOverride) params.set('exact', '1');
+                window.location.hash = `#/search/${encodeURIComponent(naturalIntent.query)}?${params.toString()}`;
+                return;
+            }
+        }
+
         const ayahRef = tryParseAyahReference(query);
         if (ayahRef && !position) {
             window.location.hash = `#/surah/${ayahRef.surah}?ayah=${ayahRef.ayah}`;

@@ -307,25 +307,25 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
     const armLoadWatchdog = useCallback(() => {
         clearLoadWatchdog();
-        if (!isPlaying) return;
+        if (!isPlayingRef.current) return;
         // 28-second generous watchdog for large full-surah mid-file seeks on mobile connections
         loadWatchdogTimerRef.current = window.setTimeout(() => {
             const audio = audioRef.current;
-            if (audio && isPlaying && audio.readyState < 2 && audio.networkState !== HTMLMediaElement.NETWORK_LOADING) {
+            if (audio && isPlayingRef.current && audio.readyState < 2 && audio.networkState !== HTMLMediaElement.NETWORK_LOADING) {
                 console.warn('Audio connection stalled/timed out. Triggering retry/failover...');
                 handleAudioError();
-            } else if (audio && isPlaying && audio.readyState < 2) {
+            } else if (audio && isPlayingRef.current && audio.readyState < 2) {
                 // Still actively loading large range chunk; give it one more grace cycle before failing over
                 loadWatchdogTimerRef.current = window.setTimeout(() => {
                     const el = audioRef.current;
-                    if (el && isPlaying && el.readyState < 2) {
+                    if (el && isPlayingRef.current && el.readyState < 2) {
                         console.warn('Audio connection timed out after extended grace period. Triggering retry/failover...');
                         handleAudioError();
                     }
                 }, 14000);
             }
         }, 28000);
-    }, [clearLoadWatchdog, handleAudioError, isPlaying]);
+    }, [clearLoadWatchdog, handleAudioError]);
 
     useEffect(() => {
         return () => clearLoadWatchdog();
@@ -385,8 +385,6 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         if (lastSyncedKeyRef.current === syncKey && Boolean(audio.getAttribute('src'))) {
             return;
         }
-        lastSyncedKeyRef.current = syncKey;
-        lastEndedKeyRef.current = '';
 
         let cancelled = false;
         setAudioErrorNotice(null);
@@ -423,6 +421,8 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         };
 
         if (isSameLogicalTrack) {
+            lastSyncedKeyRef.current = syncKey;
+            lastEndedKeyRef.current = '';
             if (Math.abs(audio.playbackRate - playbackSpeedRef.current) > 0.001) {
                 audio.playbackRate = playbackSpeedRef.current;
             }
@@ -436,34 +436,75 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 } else {
                     pendingSeekSecRef.current = targetSec > 0.05 ? targetSec : null;
                 }
+            } else if (audio.ended && audio.readyState >= 1) {
+                audio.currentTime = 0;
+                setCurrentTime(0);
             }
             playIfActive(isContinuousTransition);
             return;
         }
 
-        // Switching to a new audio file
-        activeLogicalPrimaryUrlRef.current = cleanPrimarySrc;
-        setCurrentTime(0);
-        setDuration(0);
-        fallbackAttemptRef.current = 0;
-        primaryRetryCountRef.current = 0;
-        disableSegmentTimingsRef.current = false;
-        pendingSeekSecRef.current =
-            currentAyah.startMs !== undefined && currentAyah.startMs > 200
-                ? currentAyah.startMs / 1000
-                : null;
-        skipNextAutoSeekRef.current = false;
+        const commitNewTrackSrc = (src: string, mode: 'offline' | 'online', shouldAutoCache: boolean) => {
+            if (cancelled) return;
+            // Commit refs ONLY when audio.src is actually updated so a cancelled async check
+            // never leaves lastSyncedKeyRef or activeLogicalPrimaryUrlRef pointing at an unloaded track.
+            lastSyncedKeyRef.current = syncKey;
+            lastEndedKeyRef.current = '';
+            activeLogicalPrimaryUrlRef.current = cleanPrimarySrc;
+            setCurrentTime(0);
+            setDuration(0);
+            fallbackAttemptRef.current = 0;
+            primaryRetryCountRef.current = 0;
+            disableSegmentTimingsRef.current = false;
+            pendingSeekSecRef.current =
+                currentAyah.startMs !== undefined && currentAyah.startMs > 200
+                    ? currentAyah.startMs / 1000
+                    : null;
+            skipNextAutoSeekRef.current = false;
 
-        // Fast synchronous check for already-warmed blob URL
-        const syncBlobUrl = audioCacheService.getCachedBlobUrlSync(cleanPrimarySrc);
-        if (syncBlobUrl) {
-            clearAutoCacheTimers();
-            audio.src = syncBlobUrl;
-            setSourceMode('offline');
+            audio.src = src;
+            setSourceMode(mode);
             if (Math.abs(audio.playbackRate - playbackSpeedRef.current) > 0.001) {
                 audio.playbackRate = playbackSpeedRef.current;
             }
             playIfActive(false);
+            if (shouldAutoCache && isPlayingRef.current) {
+                scheduleBackgroundAutoCache(primarySrc, currentAyah);
+            }
+        };
+
+        // Fast synchronous path 1: already-warmed blob URL in memory
+        const syncBlobUrl = audioCacheService.getCachedBlobUrlSync(cleanPrimarySrc);
+        if (syncBlobUrl) {
+            clearAutoCacheTimers();
+            commitNewTrackSrc(syncBlobUrl, 'offline', false);
+            return;
+        }
+
+        // Fast synchronous path 2: cache metadata hydrated & neither primary nor fallbacks are cached locally.
+        // Setting audio.src & calling play() synchronously preserves seamless ayah-to-ayah transitions
+        // on mobile browsers (iOS Safari / Android Chrome) and avoids async cancellation races.
+        const anyCachedSync =
+            audioCacheService.isCachedSync(cleanPrimarySrc) ||
+            (currentAyah.audioSecondary || []).some(u => audioCacheService.isCachedSync(u));
+
+        if (audioCacheService.isHydrated() && !anyCachedSync) {
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                lastSyncedKeyRef.current = syncKey;
+                lastEndedKeyRef.current = '';
+                activeLogicalPrimaryUrlRef.current = cleanPrimarySrc;
+                setSourceMode('online');
+                onPause();
+                window.dispatchEvent(new CustomEvent('app-toast', {
+                    detail: {
+                        message: 'هذه التلاوة غير محفوظة محلياً — اتصل بالإنترنت للتشغيل أو الحفظ لأول مرة',
+                        type: 'offline',
+                        duration: 4000,
+                    }
+                }));
+                return;
+            }
+            commitNewTrackSrc(primarySrc, 'online', true);
             return;
         }
 
@@ -474,17 +515,15 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
             if (cached) {
                 clearAutoCacheTimers();
-                audio.src = cached.blobUrl;
-                setSourceMode('offline');
-                if (Math.abs(audio.playbackRate - playbackSpeedRef.current) > 0.001) {
-                    audio.playbackRate = playbackSpeedRef.current;
-                }
-                playIfActive(false);
+                commitNewTrackSrc(cached.blobUrl, 'offline', false);
                 return;
             }
 
             // Not in local cache yet
             if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                lastSyncedKeyRef.current = syncKey;
+                lastEndedKeyRef.current = '';
+                activeLogicalPrimaryUrlRef.current = cleanPrimarySrc;
                 setSourceMode('online');
                 onPause();
                 window.dispatchEvent(new CustomEvent('app-toast', {
@@ -497,15 +536,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 return;
             }
 
-            audio.src = primarySrc;
-            setSourceMode('online');
-            if (Math.abs(audio.playbackRate - playbackSpeedRef.current) > 0.001) {
-                audio.playbackRate = playbackSpeedRef.current;
-            }
-            playIfActive(false);
-            if (isPlayingRef.current) {
-                scheduleBackgroundAutoCache(primarySrc, currentAyah);
-            }
+            commitNewTrackSrc(primarySrc, 'online', true);
         })();
 
         return () => {
