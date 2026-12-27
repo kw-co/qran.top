@@ -11,6 +11,8 @@ interface HeaderProps {
     currentPath: string;
     dataSourceStatus: 'primary' | 'fallback';
     onSearch: (query: string) => void;
+    onAiSearch?: (query: string) => void;
+    isAiSearching?: boolean;
     searchDisabled: boolean;
     loadingEditions: string[];
     onStartPlayback?: (ayahs: Ayah[], audioEditionIdentifier: string, startIndex?: number) => void;
@@ -105,6 +107,8 @@ const Header: React.FC<HeaderProps> = ({
     setIsSidePanelOpen,
     currentPath,
     onSearch,
+    onAiSearch,
+    isAiSearching = false,
     searchDisabled,
     uthmaniData,
     simpleCleanData,
@@ -177,7 +181,7 @@ const Header: React.FC<HeaderProps> = ({
         let query = "";
         if (isSearch) {
             const parts = path.split('/');
-            if (parts[2] === 'number') {
+            if (parts[2] === 'number' || parts[2] === 'ai') {
                 query = parts[3] ? decodeURIComponent(parts[3]) : '';
             } else {
                 query = parts[2] ? decodeURIComponent(parts[2]) : '';
@@ -206,6 +210,14 @@ const Header: React.FC<HeaderProps> = ({
         onSearch(query);
     }, [fontStyle, setFontStyle, setSelectedEdition, onSearch]);
 
+    const handleAiSearchWithReset = useCallback((query: string) => {
+        if (fontStyle === 'mushaf') {
+            setFontStyle('uthmani');
+            setSelectedEdition('quran-uthmani-quran-academy');
+        }
+        onAiSearch?.(query);
+    }, [fontStyle, setFontStyle, setSelectedEdition, onAiSearch]);
+
     return (
         <header className={`vt-header sticky top-0 z-30 bg-surface/95 backdrop-blur-md shadow-xs border-b border-border-default transition-transform duration-150 ease-out ${
             isSearchVisible ? 'translate-y-0' : '-translate-y-full md:translate-y-0'
@@ -233,6 +245,8 @@ const Header: React.FC<HeaderProps> = ({
                         <div className="w-full max-w-xl">
                             <SearchForm
                                 onSearch={handleSearchWithReset}
+                                onAiSearch={onAiSearch ? handleAiSearchWithReset : undefined}
+                                isAiSearching={isAiSearching}
                                 disabled={searchDisabled}
                                 initialQuery={searchQuery}
                                 uthmaniData={uthmaniData}

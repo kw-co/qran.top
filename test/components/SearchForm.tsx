@@ -1,6 +1,6 @@
 import React, { useState, useRef, useMemo } from 'react';
 import type { SurahData } from '../types';
-import { MicrophoneIcon, SearchIcon } from './icons';
+import { MicrophoneIcon, SearchIcon, SparklesIcon, SpinnerIcon } from './icons';
 import { extractNumericSearchInput, containsDaggerAlifPattern, formatDaggerAlifPatternForDisplay, parseWordPositionQuery } from '../utils/text';
 import { useSettingsContext } from '../contexts/SettingsContext';
 import { useJummalEngine } from '../utils/jummalLoader';
@@ -9,6 +9,8 @@ import SearchHelpPanel from './SearchHelpPanel';
 
 interface SearchFormProps {
     onSearch: (query: string) => void;
+    onAiSearch?: (query: string) => void;
+    isAiSearching?: boolean;
     disabled?: boolean;
     initialQuery?: string;
     placeholder?: string;
@@ -26,6 +28,8 @@ interface PermissionModalState {
 
 const SearchForm: React.FC<SearchFormProps> = ({
     onSearch,
+    onAiSearch,
+    isAiSearching = false,
     disabled = false,
     initialQuery = '',
     placeholder = 'ابحث في المصحف الشريف...',
@@ -314,8 +318,8 @@ const SearchForm: React.FC<SearchFormProps> = ({
 
     return (
         <>
-            <form onSubmit={handleSubmit} className="flex-grow w-full max-w-xl flex items-center relative">
-                <div className="relative w-full">
+            <form onSubmit={handleSubmit} className="flex-grow w-full max-w-xl flex items-center gap-1.5 relative">
+                <div className="relative flex-1 min-w-0">
                     <input
                         ref={inputRef}
                         id="search-quran-input"
@@ -353,11 +357,38 @@ const SearchForm: React.FC<SearchFormProps> = ({
                         <button type="button" onClick={handleVoiceSearch} className={`p-1 text-text-subtle rounded-full ${isListening ? 'text-red-500 animate-pulse-mic' : 'hover:text-primary'} disabled:opacity-50 disabled:cursor-not-allowed`} aria-label="بحث صوتي" title="بحث صوتي" disabled={disabled}>
                             <MicrophoneIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </button>
-                        <button type="submit" className="p-1 text-text-subtle hover:text-primary disabled:opacity-50 disabled:cursor-not-allowed" aria-label="بحث" disabled={disabled}>
+                        <button type="submit" className="p-1 text-text-subtle hover:text-primary disabled:opacity-50 disabled:cursor-not-allowed" aria-label="بحث أوفلاين" title="بحث سريع (يعمل أوفلاين)" disabled={disabled}>
                             <SearchIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </button>
                     </div>
                 </div>
+                {onAiSearch && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setShowDropdown(false);
+                            setShowHelpPanel(false);
+                            const trimmed = query.trim();
+                            if (trimmed) {
+                                const newRecent = [trimmed, ...recentSearches.filter(s => s !== trimmed)].slice(0, 8);
+                                setRecentSearches(newRecent);
+                                try { localStorage.setItem('qran_recent_searches', JSON.stringify(newRecent)); } catch {}
+                            }
+                            onAiSearch(trimmed);
+                        }}
+                        disabled={disabled || isAiSearching}
+                        className="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full bg-accent hover:bg-accent-hover text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95 shrink-0 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                        aria-label="بحث ذكي بالذكاء الاصطناعي (Gemini)"
+                        title="بحث ذكي عبر Gemini (مركّب، دلالي، وموضوعي)"
+                    >
+                        {isAiSearching ? (
+                            <SpinnerIcon className="w-4 h-4 animate-spin" />
+                        ) : (
+                            <SparklesIcon className="w-4 h-4" />
+                        )}
+                        <span className="hidden sm:inline">ذكي</span>
+                    </button>
+                )}
                 <SearchHelpPanel
                     isOpen={showHelpPanel}
                     onClose={() => setShowHelpPanel(false)}

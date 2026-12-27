@@ -22,6 +22,10 @@ import { parseNumericSearchIntent, normalizeDigits, cleanAyahSearchQuery, contai
 import { parseNaturalSearchQuery, getJuzBounds } from './utils/naturalSearch';
 import { useWakeLock } from './hooks/useWakeLock';
 import { navigateWithViewTransition } from './utils/navigation';
+import type { AiQueryExecutionResult } from './utils/aiQueryEngine';
+import { HIZB_INDEX } from './quranPartitions';
+
+const hasSavedGeminiKeySync = (): boolean => (safeLocalStorage.getItem('qran_gemini_api_key') || '').trim().length >= 10;
 
 const SidePanel = lazyRetry(() => import('./components/SidePanel'));
 const AudioPlayerBar = lazyRetry(() => import('./components/AudioPlayerBar'));
@@ -29,6 +33,15 @@ const Toolbox = lazyRetry(() => import('./components/Toolbox'));
 const ExternalLinkModal = lazyRetry(() => import('./components/ExternalLinkModal'));
 const DownloadMushafModal = lazyRetry(() => import('./components/DownloadMushafModal'));
 const QuranSymbolInfoModal = lazyRetry(() => import('./components/QuranSymbolInfoModal'));
+const GeminiApiKeyModal = lazyRetry(() => import('./components/GeminiApiKeyModal'));
+
+export interface AiSearchState {
+    status: 'idle' | 'loading' | 'ready' | 'error' | 'unsupported';
+    rawQuery: string;
+    result: AiQueryExecutionResult | null;
+    errorMessage?: string;
+    isAuthError?: boolean;
+}
 
 
 const App: React.FC = () => {
@@ -334,6 +347,159 @@ const App: React.FC = () => {
         }
     };
 
+    // --- Gemini AI Search (BYOK -> Structured Query Plan -> Deterministic Local Execution) ---
+    const [aiSearchState, setAiSearchState] = useState<AiSearchState>({
+        status: 'idle',
+        rawQuery: '',
+        result: null,
+    });
+    const [isGeminiModalOpen, setIsGeminiModalOpen] = useState<boolean>(false);
+    const [pendingAiQuery, setPendingAiQuery] = useState<string>('');
+    const aiRequestIdRef = useRef<number>(0);
+
+    const executeAiSearchInternal = useCallback(async (
+        rawQuery: string,
+        overrideKey?: string,
+        overrideModel?: string
+    ) => {
+        const trimmed = (rawQuery || '').trim();
+        if (!trimmed) {
+            showAppToast({
+                message: 'اكتب سؤالك أو طلبك في خانة البحث أولاً ثم اضغط زر «ذكي ✨»',
+                type: 'info',
+            });
+            document.getElementById('search-quran-input')?.focus();
+            return;
+        }
+
+        const requestId = ++aiRequestIdRef.current;
+        setIsSearching(true);
+        setAiSearchState({
+            status: 'loading',
+            rawQuery: trimmed,
+            result: null,
+        });
+
+        const targetHash = `#/search/ai/${encodeURIComponent(trimmed)}`;
+        if (window.location.hash !== targetHash) {
+            window.location.hash = targetHash;
+        }
+
+        try {
+            const [{ translateQueryWithGemini, GeminiSearchError }, { executeQuranQueryPlan }] = await Promise.all([
+                import('./services/geminiSearchService'),
+                import('./utils/aiQueryEngine'),
+            ]);
+            if (requestId !== aiRequestIdRef.current) return;
+
+            let plan;
+            try {
+                plan = await translateQueryWithGemini(trimmed, overrideKey, overrideModel);
+            } catch (err: any) {
+                if (requestId !== aiRequestIdRef.current) return;
+                setIsSearching(false);
+                if (err instanceof GeminiSearchError && err.code === 'NO_KEY') {
+                    setPendingAiQuery(trimmed);
+                    setIsGeminiModalOpen(true);
+                    return;
+                }
+                const isAuthError = err instanceof GeminiSearchError && (err.code === 'INVALID_KEY' || err.code === 'MODEL_NOT_FOUND');
+                setAiSearchState({
+                    status: 'error',
+                    rawQuery: trimmed,
+                    result: null,
+                    errorMessage: err?.message || 'حدث خطأ أثناء تنفيذ البحث الذكي.',
+                    isAuthError,
+                });
+                return;
+            }
+            if (requestId !== aiRequestIdRef.current) return;
+
+            if (plan.mode === 'navigate' && plan.navigate) {
+                setIsSearching(false);
+                setAiSearchState({ status: 'idle', rawQuery: trimmed, result: null });
+                const nav = plan.navigate;
+                showAppToast({ message: plan.explanation, type: 'success' });
+                if (nav.type === 'ayah' && nav.surah && nav.ayah) {
+                    window.location.hash = `#/surah/${nav.surah}?ayah=${nav.ayah}`;
+                } else if (nav.type === 'surah' && nav.surah) {
+                    window.location.hash = `#/surah/${nav.surah}`;
+                } else if (nav.type === 'page' && nav.page) {
+                    window.location.hash = `#/page/${nav.page}`;
+                } else if (nav.type === 'juz' && nav.juz) {
+                    const bounds = getJuzBounds(nav.juz);
+                    window.location.hash = bounds ? `#/surah/${bounds.startSurah}?ayah=${bounds.startAyah}` : '#/';
+                } else if (nav.type === 'hizb' && nav.hizb) {
+                    const h = HIZB_INDEX.find((item) => item.number === nav.hizb);
+                    window.location.hash = h ? `#/surah/${h.startSurah}?ayah=${h.startAyah}` : '#/';
+                }
+                return;
+            }
+
+            if (plan.mode === 'unsupported') {
+                setIsSearching(false);
+                setAiSearchState({
+                    status: 'unsupported',
+                    rawQuery: trimmed,
+                    result: null,
+                    errorMessage: plan.unsupportedReason || plan.explanation,
+                });
+                return;
+            }
+
+            const simpleData = allQuranData?.['quran-simple-clean'] || [];
+            let uthmaniEditionData = allQuranData?.['quran-uthmani-quran-academy'];
+            if (!uthmaniEditionData || uthmaniEditionData.length === 0) {
+                const fetched = await fetchCustomEditionData('quran-uthmani-quran-academy');
+                if (requestId !== aiRequestIdRef.current) return;
+                uthmaniEditionData = fetched || simpleData;
+            }
+
+            const execResult = await executeQuranQueryPlan(plan, {
+                simpleCleanData: simpleData,
+                uthmaniData: uthmaniEditionData,
+            });
+            if (requestId !== aiRequestIdRef.current) return;
+
+            setAiSearchState({
+                status: 'ready',
+                rawQuery: trimmed,
+                result: execResult,
+            });
+            setIsSearching(false);
+        } catch (err: any) {
+            if (requestId !== aiRequestIdRef.current) return;
+            setIsSearching(false);
+            setAiSearchState({
+                status: 'error',
+                rawQuery: trimmed,
+                result: null,
+                errorMessage: err?.message || 'حدث خطأ أثناء تنفيذ البحث الذكي.',
+            });
+        }
+    }, [allQuranData, fetchCustomEditionData, showAppToast]);
+
+    const handleAiSearch = useCallback((rawQuery: string) => {
+        const trimmed = (rawQuery || '').trim();
+        if (!hasSavedGeminiKeySync()) {
+            setPendingAiQuery(trimmed);
+            setIsGeminiModalOpen(true);
+            return;
+        }
+        void executeAiSearchInternal(trimmed);
+    }, [executeAiSearchInternal]);
+
+    useEffect(() => {
+        const onTriggerAiSearch = (e: Event) => {
+            const detail = (e as CustomEvent<{ query?: string }>).detail;
+            if (detail?.query) {
+                handleAiSearch(detail.query);
+            }
+        };
+        window.addEventListener('trigger-ai-search', onTriggerAiSearch);
+        return () => window.removeEventListener('trigger-ai-search', onTriggerAiSearch);
+    }, [handleAiSearch]);
+
 
     // --- Data Derivations for Views ---
     const quranData = useMemo(() => allQuranData?.[selectedEdition], [allQuranData, selectedEdition]);
@@ -465,6 +631,8 @@ const App: React.FC = () => {
                         currentPath={currentPath}
                         dataSourceStatus={dataSourceStatus}
                         onSearch={handleSearch}
+                        onAiSearch={handleAiSearch}
+                        isAiSearching={aiSearchState.status === 'loading'}
                         searchDisabled={isInitialLoading || !isSearchDataReady}
                         loadingEditions={loadingEditions}
                         onStartPlayback={handleStartPlayback}
@@ -492,6 +660,12 @@ const App: React.FC = () => {
                             handleExportNotebook={handleExportNotebook}
                             handleImportNotebook={handleImportNotebook}
                             handleSearch={handleSearch}
+                            handleAiSearch={handleAiSearch}
+                            aiSearchState={aiSearchState}
+                            onOpenGeminiModal={(q) => {
+                                setPendingAiQuery(q || '');
+                                setIsGeminiModalOpen(true);
+                            }}
                             handleSaveItem={handleSaveItem as (item: SavedItem) => void}
                             handleSearchByAyahNumber={handleSearchByAyahNumber}
                             currentlyPlayingAyahGlobalNumber={currentlyPlayingAyahGlobalNumber}
@@ -547,6 +721,31 @@ const App: React.FC = () => {
                             currentPath={currentPath}
                         />}
                         {externalLinkUrl && <ExternalLinkModal url={externalLinkUrl} onClose={() => setExternalLinkUrl(null)} />}
+                        {isGeminiModalOpen && (
+                            <GeminiApiKeyModal
+                                isOpen={isGeminiModalOpen}
+                                pendingQuery={pendingAiQuery}
+                                onClose={() => setIsGeminiModalOpen(false)}
+                                onSaved={(savedKey, savedModel) => {
+                                    setIsGeminiModalOpen(false);
+                                    const q = pendingAiQuery.trim();
+                                    setPendingAiQuery('');
+                                    if (q) {
+                                        showAppToast({
+                                            message: 'تم حفظ مفتاح Gemini — جاري تنفيذ بحثك الذكي الآن...',
+                                            type: 'success',
+                                        });
+                                        void executeAiSearchInternal(q, savedKey, savedModel);
+                                    } else {
+                                        showAppToast({
+                                            message: 'تم حفظ مفتاح Gemini بنجاح — اكتب طلبك واضغط زر «ذكي ✨»',
+                                            type: 'success',
+                                        });
+                                        document.getElementById('search-quran-input')?.focus();
+                                    }
+                                }}
+                            />
+                        )}
                         {settings.isDownloadMushafModalOpen && (
                             <DownloadMushafModal 
                                 isOpen={settings.isDownloadMushafModalOpen} 
