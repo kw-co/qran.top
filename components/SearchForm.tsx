@@ -378,8 +378,8 @@ const SearchForm: React.FC<SearchFormProps> = ({
                         }}
                         disabled={disabled || isAiSearching}
                         className="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full bg-accent hover:bg-accent-hover text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95 shrink-0 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                        aria-label="بحث ذكي بالذكاء الاصطناعي (Gemini)"
-                        title="بحث ذكي عبر Gemini (مركّب، دلالي، وموضوعي)"
+                        aria-label="بحث ذكي (خوادم مفتوحة المصدر بالتبديل التلقائي)"
+                        title="بحث ذكي (خوادم مفتوحة المصدر مجانية بالتبديل التلقائي — مركّب ودلالي وموضوعي)"
                     >
                         {isAiSearching ? (
                             <SpinnerIcon className="w-4 h-4 animate-spin" />

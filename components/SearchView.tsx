@@ -48,6 +48,13 @@ interface SearchViewProps {
   isLetterCountLoading?: boolean;
   aiSearchResult?: AiQueryExecutionResult | null;
   aiRawQuery?: string;
+  aiProviderMeta?: {
+    providerName: string;
+    model: string;
+    latencyMs: number;
+    fellBack: boolean;
+    attemptsCount: number;
+  };
   onRunOfflineFallbackSearch?: (rawQuery: string) => void;
   queryParams?: URLSearchParams;
   initialFilters?: { exact?: boolean; phrase?: string; diacritic?: string; };
@@ -71,7 +78,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
     simpleCleanData, imlaeiSimpleData, uthmaniData, onSaveAyah, onSaveSearch, searchType = 'text',
     currentlyPlayingAyahGlobalNumber, isPlaybackLoading, onStartPlayback,
     correctedQuery, isRootSearch = false, targetSurahNumber, targetJuzNumber, targetAyahNumberFilter, targetLetter, letterCountStats, isLetterCountLoading = false,
-    aiSearchResult = null, aiRawQuery, onRunOfflineFallbackSearch, queryParams,
+    aiSearchResult = null, aiRawQuery, aiProviderMeta, onRunOfflineFallbackSearch, queryParams,
     isDigitSum, onToggleDigitSum,
     numericMode = 'ayah_number', searchRangeMax,
     jummalMethod, zaytounaWesternTarget, jummalScope = 'word', jummalMatchedWords = [],
@@ -758,10 +765,10 @@ export const SearchView: React.FC<SearchViewProps> = ({
         simpleCleanData={simpleCleanData}
       />
 
-      {/* 1a. AI Search Transparency Card (Gemini Query Planner -> Deterministic Local Execution) */}
+      {/* 1a. AI Search Transparency Card (Open-Source Multi-Provider Failover -> Deterministic Local Execution) */}
       {aiSearchResult && (
         <section
-          aria-label="ملخص البحث الذكي عبر Gemini"
+          aria-label="ملخص البحث الذكي"
           className="mb-3 bg-accent/8 rounded-2xl border border-accent/30 p-3.5 sm:p-4 shadow-xs space-y-2.5"
         >
           <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -772,7 +779,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-sm sm:text-base font-bold text-text-primary leading-snug">
-                    البحث الذكي (Gemini)
+                    البحث الذكي
                   </h2>
                   <span
                     className={`text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full border ${
@@ -785,6 +792,12 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       ? 'دلالي وموضوعي (مُتحقّق من المصحف)'
                       : 'فلترة محلية دقيقة 100%'}
                   </span>
+                  {aiProviderMeta && (
+                    <span className="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface border border-border-default text-text-secondary">
+                      {aiProviderMeta.providerName} • {(aiProviderMeta.latencyMs / 1000).toFixed(1)} ث
+                      {aiProviderMeta.fellBack ? ` (تحوّل تلقائياً #${aiProviderMeta.attemptsCount})` : ''}
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs sm:text-[13px] text-text-secondary mt-1 leading-relaxed">
                   {aiSearchResult.plan.explanation}
@@ -806,7 +819,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 href="#/settings?tab=ai"
                 className="px-2.5 py-1.5 rounded-lg bg-surface hover:bg-surface-hover border border-border-default text-[11px] font-bold text-accent-text transition-colors"
               >
-                إعدادات Gemini
+                مصادر الخوادم
               </a>
             </div>
           </div>
