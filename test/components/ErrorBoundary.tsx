@@ -45,7 +45,12 @@ class ErrorBoundary extends React.Component<Props, State> {
       const hasReloaded = sessionStorage.getItem('chunk_load_error_reloaded');
       if (!hasReloaded) {
         sessionStorage.setItem('chunk_load_error_reloaded', 'true');
-        window.location.reload();
+        const win = window as any;
+        if (typeof win.__qranForceReload === 'function') {
+          win.__qranForceReload();
+        } else {
+          window.location.reload();
+        }
       }
     }
   }
@@ -64,7 +69,12 @@ class ErrorBoundary extends React.Component<Props, State> {
             onClick={() => {
                 this.setState({ hasError: false, error: null });
                 window.location.hash = '#/';
-                window.location.reload();
+                const win = window as any;
+                if (typeof win.__qranForceReload === 'function') {
+                  win.__qranForceReload();
+                } else {
+                  window.location.reload();
+                }
             }}>
                 العودة وتحديث الصفحة
           </button>

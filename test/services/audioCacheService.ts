@@ -216,6 +216,10 @@ class AudioCacheService {
         } catch {}
     }
 
+    isHydrated(): boolean {
+        return this.hydrated;
+    }
+
     isCachedSync(url?: string): boolean {
         if (!url) return false;
         const cleanUrl = normalizeAudioCacheUrl(url);

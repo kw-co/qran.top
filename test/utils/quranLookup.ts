@@ -1,87 +1,64 @@
-import type { Ayah, SurahData, SurahReference } from '../types';
 import { QURAN_INDEX } from '../quranIndex';
+import type { Ayah, SurahData, SurahReference } from '../types';
 
-interface EditionLookupIndex {
-    surahsByNumber: Map<number, SurahData>;
-    ayahsBySurah: Map<number, Map<number, Ayah>>;
-    ayahsByGlobalNumber: Map<number, Ayah>;
+interface IndexedSurahEntry {
+    surah: SurahData;
+    ayahMap: Map<number, Ayah>;
 }
 
-const editionIndexCache = new WeakMap<SurahData[], EditionLookupIndex>();
+const editionIndexCache = new WeakMap<SurahData[], Map<number, IndexedSurahEntry>>();
+const surahMetaCache = new Map<number, SurahReference>();
 
-function getOrBuildIndex(editionData: SurahData[]): EditionLookupIndex {
-    let idx = editionIndexCache.get(editionData);
-    if (idx) return idx;
+for (let i = 0; i < QURAN_INDEX.length; i++) {
+    const meta = QURAN_INDEX[i];
+    surahMetaCache.set(meta.number, meta);
+}
 
-    const surahsByNumber = new Map<number, SurahData>();
-    const ayahsBySurah = new Map<number, Map<number, Ayah>>();
-    const ayahsByGlobalNumber = new Map<number, Ayah>();
+const getEditionIndex = (editionData: SurahData[]): Map<number, IndexedSurahEntry> => {
+    let surahMap = editionIndexCache.get(editionData);
+    if (surahMap) return surahMap;
 
+    surahMap = new Map<number, IndexedSurahEntry>();
     for (let i = 0; i < editionData.length; i++) {
         const surah = editionData[i];
-        if (!surah) continue;
-        surahsByNumber.set(surah.number, surah);
-
         const ayahMap = new Map<number, Ayah>();
         const ayahs = surah.ayahs;
-        if (ayahs) {
+        if (Array.isArray(ayahs)) {
             for (let j = 0; j < ayahs.length; j++) {
-                const a = ayahs[j];
-                ayahMap.set(a.numberInSurah, a);
-                if (typeof a.number === 'number') {
-                    ayahsByGlobalNumber.set(a.number, a);
-                }
+                const ayah = ayahs[j];
+                ayahMap.set(ayah.numberInSurah, ayah);
             }
         }
-        ayahsBySurah.set(surah.number, ayahMap);
+        surahMap.set(surah.number, { surah, ayahMap });
     }
 
-    idx = { surahsByNumber, ayahsBySurah, ayahsByGlobalNumber };
-    editionIndexCache.set(editionData, idx);
-    return idx;
-}
-
-/** O(1) WeakMap-cached Surah lookup by surah number (1..114). */
-export const getSurahByNumber = (
-    editionData: SurahData[] | undefined | null,
-    surahNumber: number | undefined | null
-): SurahData | undefined => {
-    if (!editionData || editionData.length === 0 || !surahNumber) return undefined;
-    return getOrBuildIndex(editionData).surahsByNumber.get(surahNumber);
+    editionIndexCache.set(editionData, surahMap);
+    return surahMap;
 };
 
-/** O(1) WeakMap-cached Ayah + Surah lookup by (surahNumber, numberInSurah). */
+/**
+ * Returns the matching SurahData and Ayah for a given (surahNumber, ayahNumberInSurah)
+ * within a loaded edition array, using a GC-safe WeakMap index for O(1) lookups.
+ */
 export const getAyahInEdition = (
     editionData: SurahData[] | undefined | null,
-    surahNumber: number | undefined | null,
-    numberInSurah: number | undefined | null
-): { surah: SurahData; ayah: Ayah } | undefined => {
-    if (!editionData || editionData.length === 0 || !surahNumber || !numberInSurah) return undefined;
-    const idx = getOrBuildIndex(editionData);
-    const surah = idx.surahsByNumber.get(surahNumber);
-    if (!surah) return undefined;
-    const ayah = idx.ayahsBySurah.get(surahNumber)?.get(numberInSurah);
-    if (!ayah) return undefined;
-    return { surah, ayah };
+    surahNumber: number | undefined,
+    ayahNumberInSurah: number | undefined
+): { surah: SurahData; ayah: Ayah } | null => {
+    if (!editionData || editionData.length === 0 || !surahNumber || !ayahNumberInSurah) {
+        return null;
+    }
+    const surahEntry = getEditionIndex(editionData).get(surahNumber);
+    if (!surahEntry) return null;
+    const ayah = surahEntry.ayahMap.get(ayahNumberInSurah);
+    if (!ayah) return null;
+    return { surah: surahEntry.surah, ayah };
 };
 
-/** O(1) WeakMap-cached Ayah lookup by global Mushaf ayah number (1..6236). */
-export const getAyahByGlobalNumber = (
-    editionData: SurahData[] | undefined | null,
-    globalNumber: number | undefined | null
-): Ayah | undefined => {
-    if (!editionData || editionData.length === 0 || !globalNumber) return undefined;
-    return getOrBuildIndex(editionData).ayahsByGlobalNumber.get(globalNumber);
-};
-
-// O(1) Map lookup for embedded QURAN_INDEX surah metadata
-const surahMetaByNumber = new Map<number, SurahReference>();
-for (let i = 0; i < QURAN_INDEX.length; i++) {
-    surahMetaByNumber.set(QURAN_INDEX[i].number, QURAN_INDEX[i]);
-}
-
-/** O(1) lookup for static Surah metadata from QURAN_INDEX. */
-export const getSurahMeta = (surahNumber: number | undefined | null): SurahReference | undefined => {
+/**
+ * Returns SurahReference metadata from QURAN_INDEX in O(1) time.
+ */
+export const getSurahMeta = (surahNumber: number | undefined): SurahReference | undefined => {
     if (!surahNumber) return undefined;
-    return surahMetaByNumber.get(surahNumber);
+    return surahMetaCache.get(surahNumber);
 };
