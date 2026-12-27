@@ -39,6 +39,8 @@ import { JUZ_INDEX, HIZB_INDEX } from '../quranPartitions';
 import { formatSurahNameForDisplay, safeDecodeURIComponent, normalizeDigits, tryParseSingleAyahNumber, cleanAyahSearchQuery } from '../utils/text';
 import { computeLetterCountStats, getArabicLetterLabel, getJuzDisplayName, getSurahDisplayName, normalizeUthmaniLetter } from '../utils/naturalSearch';
 import { useSettingsContext } from '../contexts/SettingsContext';
+import type { AiSearchState } from '../App';
+import { SparklesIcon } from './icons';
 
 let hasPrefetchedCoreChunks = false;
 
@@ -61,6 +63,9 @@ interface AppRouterProps {
     handleExportNotebook: () => Promise<string>;
     handleImportNotebook: (code: string) => Promise<void>;
     handleSearch: (query: string, sourceEdition?: string, position?: { surah: number; ayah: number; wordIndex: number; }) => void;
+    handleAiSearch?: (query: string) => void;
+    aiSearchState?: AiSearchState;
+    onOpenGeminiModal?: (pendingQuery?: string) => void;
     handleSaveItem: (item: SavedItem) => void;
     handleSearchByAyahNumber: (num: number) => void;
     currentlyPlayingAyahGlobalNumber: number | null;
@@ -91,7 +96,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         handleDeleteCollection, handleDeleteSavedItem, updateItemNotes, 
         handleReorderItems, handleMoveItem, handleClearAll,
         handleExportNotebook,
-        handleImportNotebook, handleSearch, handleSaveItem,
+        handleImportNotebook, handleSearch, handleAiSearch, aiSearchState, onOpenGeminiModal, handleSaveItem,
         handleSearchByAyahNumber, currentlyPlayingAyahGlobalNumber, playbackInfo, handleStartPlayback, handlePlayPause,
         hizbQuarterStartMap, setIsSearching, performSearchByAyahNumberAsync, performSearchByJummalAsync, performSearchByUthmaniStatAsync, performSearchAsync,
         setIsSidePanelOpen
@@ -203,15 +208,18 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
     const rawSearchArg1 = pathParts[1] ? safeDecodeURIComponent(pathParts[1]) : "";
     const rawSearchArg2 = pathParts[2] ? safeDecodeURIComponent(pathParts[2]) : "";
 
+    const isAiSearchRoute = isSearchPage && rawSearchArg1 === 'ai';
+    const aiSearchRouteQuery = isAiSearchRoute ? rawSearchArg2.trim() : "";
+
     // Check if the route is explicit #/search/number/:num OR implicit #/search/:num (or #/search/آية 5, #/search/٥)
-    const isExplicitSearchNumber = isSearchPage && rawSearchArg1 === 'number' && !!rawSearchArg2;
-    const singleNumFromArg1 = isSearchPage && !isExplicitSearchNumber ? tryParseSingleAyahNumber(rawSearchArg1) : null;
+    const isExplicitSearchNumber = isSearchPage && !isAiSearchRoute && rawSearchArg1 === 'number' && !!rawSearchArg2;
+    const singleNumFromArg1 = isSearchPage && !isAiSearchRoute && !isExplicitSearchNumber ? tryParseSingleAyahNumber(rawSearchArg1) : null;
     const isSearchNumber = isExplicitSearchNumber || singleNumFromArg1 !== null;
     const searchNumberVal = isExplicitSearchNumber 
         ? parseInt(normalizeDigits(rawSearchArg2), 10) 
         : (singleNumFromArg1 || 0);
 
-    const searchQueryVal = isSearchPage && !isSearchNumber ? cleanAyahSearchQuery(rawSearchArg1) : "";
+    const searchQueryVal = isSearchPage && !isSearchNumber && !isAiSearchRoute ? cleanAyahSearchQuery(rawSearchArg1) : "";
     const isRootSearchVal = isSearchPage && !isSearchNumber && queryParams.get('mode') === 'root';
     const targetSurahNumberVal = isSearchPage && queryParams.has('ts') ? parseInt(normalizeDigits(queryParams.get('ts')!), 10) : undefined;
     const rawJuzParam = isSearchPage && queryParams.has('juz') ? parseInt(normalizeDigits(queryParams.get('juz')!), 10) : NaN;
@@ -848,6 +856,141 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                 onStartPlayback: handleStartPlayback,
                 queryParams: queryParams,
             };
+            if (isAiSearchRoute) {
+                const isSameQuery = Boolean(aiSearchState && aiSearchState.rawQuery.trim() === aiSearchRouteQuery);
+
+                if (isSameQuery && aiSearchState?.status === 'loading') {
+                    return (
+                        <div className="w-full max-w-2xl mx-auto px-4 py-12" dir="rtl">
+                            <div className="bg-surface border border-accent/30 rounded-2xl p-6 sm:p-8 text-center shadow-xs space-y-4">
+                                <div className="w-14 h-14 mx-auto rounded-2xl bg-accent/15 text-accent-text flex items-center justify-center animate-pulse">
+                                    <SparklesIcon className="w-7 h-7" />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <h2 className="text-base sm:text-lg font-bold text-text-primary">
+                                        جاري تحليل طلبك عبر Gemini...
+                                    </h2>
+                                    <p className="text-xs sm:text-sm text-text-secondary">
+                                        «{aiSearchRouteQuery}»
+                                    </p>
+                                </div>
+                                <div className="flex items-center justify-center gap-2 text-xs text-text-muted pt-1">
+                                    <div className="w-4 h-4 border-2 border-accent/30 border-t-accent rounded-full animate-spin" />
+                                    <span>ترجمة الاستعلام ثم فلترة المصحف محلياً بدقة 100%</span>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                }
+
+                if (isSameQuery && (aiSearchState?.status === 'error' || aiSearchState?.status === 'unsupported')) {
+                    return (
+                        <div className="w-full max-w-2xl mx-auto px-4 py-10" dir="rtl">
+                            <div className="bg-surface border border-border-default rounded-2xl p-6 text-center shadow-xs space-y-4">
+                                <div className="w-12 h-12 mx-auto rounded-2xl bg-accent/12 text-accent-text flex items-center justify-center">
+                                    <SparklesIcon className="w-6 h-6" />
+                                </div>
+                                <h2 className="text-base sm:text-lg font-bold text-text-primary">
+                                    {aiSearchState.status === 'unsupported'
+                                        ? 'تعذر تحويل الطلب إلى بحث قرآني'
+                                        : 'تعذر إتمام البحث الذكي'}
+                                </h2>
+                                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed max-w-md mx-auto">
+                                    {aiSearchState.errorMessage || 'حدث خطأ غير متوقع أثناء الاتصال بـ Gemini.'}
+                                </p>
+                                <div className="flex items-center justify-center gap-2 flex-wrap pt-2">
+                                    {handleAiSearch && aiSearchRouteQuery && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleAiSearch(aiSearchRouteQuery)}
+                                            className="px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                                        >
+                                            إعادة المحاولة
+                                        </button>
+                                    )}
+                                    {aiSearchState.isAuthError && onOpenGeminiModal && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onOpenGeminiModal(aiSearchRouteQuery)}
+                                            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                                        >
+                                            تعديل مفتاح Gemini
+                                        </button>
+                                    )}
+                                    {aiSearchRouteQuery && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSearch(aiSearchRouteQuery)}
+                                            className="px-4 py-2 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-default text-text-primary text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                                        >
+                                            جرّب البحث العادي أوفلاين
+                                        </button>
+                                    )}
+                                    <a
+                                        href="#/settings?tab=ai"
+                                        className="px-3.5 py-2 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-default text-text-secondary text-xs font-bold transition-colors"
+                                    >
+                                        إعدادات الذكاء الاصطناعي
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                }
+
+                if (isSameQuery && aiSearchState?.status === 'ready' && aiSearchState.result) {
+                    const aiRes = aiSearchState.result;
+                    const highlightQueryStr = aiRes.highlightTerms.join(' ');
+                    return (
+                        <SearchView
+                            {...commonProps}
+                            query={highlightQueryStr || aiSearchRouteQuery}
+                            results={aiRes.results}
+                            searchEdition={aiRes.searchEdition}
+                            aiSearchResult={aiRes}
+                            aiRawQuery={aiSearchRouteQuery}
+                            onRunOfflineFallbackSearch={(q) => handleSearch(q)}
+                        />
+                    );
+                }
+
+                // Direct URL revisit without re-burning Gemini quota automatically
+                return (
+                    <div className="w-full max-w-2xl mx-auto px-4 py-10" dir="rtl">
+                        <div className="bg-surface border border-accent/30 rounded-2xl p-6 text-center shadow-xs space-y-4">
+                            <div className="w-12 h-12 mx-auto rounded-2xl bg-accent/12 text-accent-text flex items-center justify-center">
+                                <SparklesIcon className="w-6 h-6" />
+                            </div>
+                            <h2 className="text-base sm:text-lg font-bold text-text-primary">
+                                استعلام بحث ذكي جاهز للتشغيل
+                            </h2>
+                            {aiSearchRouteQuery && (
+                                <p className="text-sm font-semibold text-accent-text">«{aiSearchRouteQuery}»</p>
+                            )}
+                            <div className="flex items-center justify-center gap-2 flex-wrap pt-1">
+                                {handleAiSearch && aiSearchRouteQuery && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleAiSearch(aiSearchRouteQuery)}
+                                        className="px-5 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-sm font-bold transition-colors cursor-pointer"
+                                    >
+                                        تشغيل البحث عبر Gemini ✨
+                                    </button>
+                                )}
+                                {aiSearchRouteQuery && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSearch(aiSearchRouteQuery)}
+                                        className="px-4 py-2.5 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-default text-text-primary text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                                    >
+                                        البحث العادي أوفلاين
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
             if (isSearchNumber) {
                 const activeScopeForSearch = (jummalMethod || uthmaniStatType) ? effectiveJummalScope : undefined;
                 const activeMatchedWords = jummalMethod
