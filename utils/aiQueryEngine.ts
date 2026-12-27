@@ -181,10 +181,10 @@ const clampInt = (v: unknown, min: number, max: number): number | undefined => {
 };
 
 const clampIntArray = (arr: unknown, min: number, max: number, maxLen = 114): number[] | undefined => {
-    if (!Array.isArray(arr)) return undefined;
+    const list = Array.isArray(arr) ? arr : arr !== undefined && arr !== null ? [arr] : [];
     const seen = new Set<number>();
     const out: number[] = [];
-    for (const item of arr) {
+    for (const item of list) {
         const n = clampInt(item, min, max);
         if (n !== undefined && !seen.has(n)) {
             seen.add(n);
@@ -196,10 +196,19 @@ const clampIntArray = (arr: unknown, min: number, max: number, maxLen = 114): nu
 };
 
 const clampRange = (obj: unknown, min: number, max: number): NumericRange | undefined => {
+    // Allow plain number or numeric string (e.g. "wordCount": 11 -> { min: 11, max: 11 })
+    if (typeof obj === 'number' || typeof obj === 'string') {
+        const exact = clampInt(obj, min, max);
+        return exact !== undefined ? { min: exact, max: exact } : undefined;
+    }
     if (!obj || typeof obj !== 'object') return undefined;
     const r = obj as Record<string, unknown>;
-    const lo = clampInt(r.min, min, max);
-    const hi = clampInt(r.max, min, max);
+    const exact = clampInt(r.exact ?? r.equals ?? r.equal ?? r.value ?? r.count, min, max);
+    if (exact !== undefined) {
+        return { min: exact, max: exact };
+    }
+    const lo = clampInt(r.min ?? r.gte ?? r.from, min, max);
+    const hi = clampInt(r.max ?? r.lte ?? r.to, min, max);
     if (lo === undefined && hi === undefined) return undefined;
     if (lo !== undefined && hi !== undefined && lo > hi) {
         return { min: hi, max: lo };
@@ -207,11 +216,18 @@ const clampRange = (obj: unknown, min: number, max: number): NumericRange | unde
     return { ...(lo !== undefined ? { min: lo } : {}), ...(hi !== undefined ? { max: hi } : {}) };
 };
 
+const isFullRangeNoOp = (range: NumericRange | undefined, fullMin: number, fullMax: number): boolean => {
+    if (!range) return false;
+    const lo = range.min ?? fullMin;
+    const hi = range.max ?? fullMax;
+    return lo <= fullMin && hi >= fullMax;
+};
+
 const sanitizeStringArray = (arr: unknown, maxLen = 20, maxChars = 120): string[] | undefined => {
-    if (!Array.isArray(arr)) return undefined;
+    const list = Array.isArray(arr) ? arr : typeof arr === 'string' ? [arr] : [];
     const seen = new Set<string>();
     const out: string[] = [];
-    for (const item of arr) {
+    for (const item of list) {
         if (typeof item !== 'string') continue;
         const clean = item.trim().slice(0, maxChars);
         if (clean && !seen.has(clean)) {
@@ -234,10 +250,10 @@ const sanitizeLetter = (input: unknown): string | undefined => {
 };
 
 const sanitizeLetterArray = (arr: unknown, maxLen = 28): string[] | undefined => {
-    if (!Array.isArray(arr)) return undefined;
+    const list = Array.isArray(arr) ? arr : typeof arr === 'string' ? [arr] : [];
     const seen = new Set<string>();
     const out: string[] = [];
-    for (const item of arr) {
+    for (const item of list) {
         const ch = sanitizeLetter(item);
         if (ch && !seen.has(ch)) {
             seen.add(ch);
@@ -249,10 +265,10 @@ const sanitizeLetterArray = (arr: unknown, maxLen = 28): string[] | undefined =>
 };
 
 const sanitizeTextTerms = (arr: unknown, maxLen = 20): TextTermConstraint[] | undefined => {
-    if (!Array.isArray(arr)) return undefined;
+    const list = Array.isArray(arr) ? arr : arr && (typeof arr === 'string' || typeof arr === 'object') ? [arr] : [];
     const out: TextTermConstraint[] = [];
     const seen = new Set<string>();
-    for (const item of arr) {
+    for (const item of list) {
         let term = '';
         let exact = false;
         let position: WordPositionMode = 'any';
@@ -261,7 +277,8 @@ const sanitizeTextTerms = (arr: unknown, maxLen = 20): TextTermConstraint[] | un
             term = item.trim().slice(0, 120);
         } else if (item && typeof item === 'object') {
             const obj = item as Record<string, unknown>;
-            if (typeof obj.term === 'string') term = obj.term.trim().slice(0, 120);
+            const rawTerm = obj.term ?? obj.word ?? obj.text ?? obj.value;
+            if (typeof rawTerm === 'string') term = rawTerm.trim().slice(0, 120);
             exact = obj.exact === true;
             if (obj.position === 'start' || obj.position === 'middle' || obj.position === 'end') {
                 position = obj.position;
@@ -283,11 +300,20 @@ const sanitizeAyahRefs = (arr: unknown, maxLen = 150): string[] | undefined => {
     const seen = new Set<string>();
     const out: string[] = [];
     for (const item of arr) {
-        if (typeof item !== 'string') continue;
-        const m = item.trim().match(/^(\d{1,3})\s*[:：]\s*(\d{1,3})$/);
-        if (!m) continue;
-        const s = parseInt(m[1], 10);
-        const a = parseInt(m[2], 10);
+        let s = NaN;
+        let a = NaN;
+        if (typeof item === 'string') {
+            const m = item.trim().match(/^(\d{1,3})\s*[:：]\s*(\d{1,3})$/);
+            if (m) {
+                s = parseInt(m[1], 10);
+                a = parseInt(m[2], 10);
+            }
+        } else if (item && typeof item === 'object') {
+            const obj = item as Record<string, unknown>;
+            s = clampInt(obj.surah ?? obj.s, 1, 114) ?? NaN;
+            a = clampInt(obj.ayah ?? obj.a ?? obj.verse, 1, 286) ?? NaN;
+        }
+        if (!Number.isFinite(s) || !Number.isFinite(a)) continue;
         const meta = SURAH_META_BY_NUM.get(s);
         if (!meta || a < 1 || a > meta.numberOfAyahs) continue;
         const key = `${s}:${a}`;
@@ -358,7 +384,24 @@ export function hasAnyActiveFilter(plan: QuranQueryPlan): boolean {
     return false;
 }
 
-export function validateAndSanitizeQueryPlan(raw: unknown): QuranQueryPlan {
+function userQueryRequestsLimit(rawUserQuery: string | undefined, limitVal: number, sortMode: QuranQueryPlan['sort']): boolean {
+    if (!rawUserQuery) return true;
+    // Always keep limit for explicit top-N ranking sorts (e.g. longest_words, shortest_words)
+    if (sortMode && sortMode !== 'mushaf') return true;
+    const q = normalizeArabicText(rawUserQuery);
+    // Explicit Arabic / English limit cues
+    if (/(اول|اوائل|فقط|اقصى|بحد|حد اقصى|اعرض|اعطني|هات|اشهر|اهم|ابرز|اطول|اقصر|اكثر|اقل|top|first|limit|only)/i.test(q)) {
+        return true;
+    }
+    // Or user literally wrote that exact number in their query with a count noun (like "10 ايات")
+    const limitRegex = new RegExp(`(^|\\s)${limitVal}(\\s|$)`);
+    if (limitRegex.test(q) && !new RegExp(`${limitVal}\\s*(كلمة|كلمه|كلمات|حرف|حرفا|حروف|سورة|سوره|جزء|حزب|صفحة|صفحه)`).test(q)) {
+        return true;
+    }
+    return false;
+}
+
+export function validateAndSanitizeQueryPlan(raw: unknown, rawUserQuery?: string): QuranQueryPlan {
     if (!raw || typeof raw !== 'object') {
         throw new Error('استجابة غير صالحة من الذكاء الاصطناعي.');
     }
@@ -400,79 +443,102 @@ export function validateAndSanitizeQueryPlan(raw: unknown): QuranQueryPlan {
         }
     }
 
-    // 2. Scope
+    // 2. Scope (also fallback to accidental top-level fields)
     let scope: QuranQueryPlan['scope'];
-    if (obj.scope && typeof obj.scope === 'object') {
-        const sc = obj.scope as Record<string, unknown>;
-        const rev = sc.revelationType === 'Meccan' || sc.revelationType === 'Medinan' ? sc.revelationType : undefined;
+    const sc: Record<string, unknown> =
+        obj.scope && typeof obj.scope === 'object' ? (obj.scope as Record<string, unknown>) : {};
+    {
+        const rawSurahs = clampIntArray(sc.surahs ?? obj.surahs, 1, 114, 114);
+        const rawJuzs = clampIntArray(sc.juzs ?? obj.juzs, 1, 30, 30);
+        const rawHizbs = clampIntArray(sc.hizbs ?? obj.hizbs, 1, 60, 60);
+        const rawPageRange = clampRange(sc.pageRange ?? obj.pageRange, 1, 604);
+        const rawSurahAyahCountRange = clampRange(sc.surahAyahCountRange, 3, 286);
+        const revRaw = sc.revelationType ?? obj.revelationType;
+        const rev = revRaw === 'Meccan' || revRaw === 'Medinan' ? revRaw : undefined;
+
         const parsed: NonNullable<QuranQueryPlan['scope']> = {
-            surahs: clampIntArray(sc.surahs, 1, 114, 114),
-            excludeSurahs: clampIntArray(sc.excludeSurahs, 1, 114, 114),
+            surahs: rawSurahs && rawSurahs.length < 114 ? rawSurahs : undefined,
+            excludeSurahs: clampIntArray(sc.excludeSurahs ?? obj.excludeSurahs, 1, 114, 113),
             revelationType: rev,
-            juzs: clampIntArray(sc.juzs, 1, 30, 30),
-            hizbs: clampIntArray(sc.hizbs, 1, 60, 60),
-            pageRange: clampRange(sc.pageRange, 1, 604),
-            muqattaatOnly: sc.muqattaatOnly === true ? true : undefined,
-            muqattaatFormulas: sanitizeStringArray(sc.muqattaatFormulas, 14, 16),
-            sajdahOnly: sc.sajdahOnly === true ? true : undefined,
-            surahAyahCountRange: clampRange(sc.surahAyahCountRange, 3, 286),
+            juzs: rawJuzs && rawJuzs.length < 30 ? rawJuzs : undefined,
+            hizbs: rawHizbs && rawHizbs.length < 60 ? rawHizbs : undefined,
+            pageRange: isFullRangeNoOp(rawPageRange, 1, 604) ? undefined : rawPageRange,
+            muqattaatOnly: (sc.muqattaatOnly ?? obj.muqattaatOnly) === true ? true : undefined,
+            muqattaatFormulas: sanitizeStringArray(sc.muqattaatFormulas ?? obj.muqattaatFormulas, 14, 16),
+            sajdahOnly: (sc.sajdahOnly ?? obj.sajdahOnly) === true ? true : undefined,
+            surahAyahCountRange: isFullRangeNoOp(rawSurahAyahCountRange, 3, 286) ? undefined : rawSurahAyahCountRange,
         };
         if (Object.values(parsed).some((v) => v !== undefined)) {
             scope = parsed;
         }
     }
 
-    // 3. Text
+    // 3. Text (also fallback to accidental top-level fields)
     let text: QuranQueryPlan['text'];
-    if (obj.text && typeof obj.text === 'object') {
-        const tx = obj.text as Record<string, unknown>;
+    const tx: Record<string, unknown> =
+        obj.text && typeof obj.text === 'object' ? (obj.text as Record<string, unknown>) : {};
+    {
         const parsed: NonNullable<QuranQueryPlan['text']> = {
-            mustInclude: sanitizeTextTerms(tx.mustInclude, 15),
-            anyOf: sanitizeTextTerms(tx.anyOf, 25),
-            mustExclude: sanitizeTextTerms(tx.mustExclude, 15),
-            roots: sanitizeStringArray(tx.roots, 12, 24),
+            mustInclude: sanitizeTextTerms(tx.mustInclude ?? obj.mustInclude, 15),
+            anyOf: sanitizeTextTerms(tx.anyOf ?? obj.anyOf, 25),
+            mustExclude: sanitizeTextTerms(tx.mustExclude ?? obj.mustExclude, 15),
+            roots: sanitizeStringArray(tx.roots ?? obj.roots, 12, 24),
             rootsMatchMode: tx.rootsMatchMode === 'all' ? 'all' : tx.rootsMatchMode === 'any' ? 'any' : undefined,
-            excludeRoots: sanitizeStringArray(tx.excludeRoots, 10, 24),
-            daggerAlifPatterns: sanitizeStringArray(tx.daggerAlifPatterns, 10, 32),
-            ayahStartsWith: sanitizeStringArray(tx.ayahStartsWith, 10, 120),
-            ayahEndsWith: sanitizeStringArray(tx.ayahEndsWith, 10, 120),
-            ayahStartsWithLetters: sanitizeLetterArray(tx.ayahStartsWithLetters, 10),
-            ayahEndsWithLetters: sanitizeLetterArray(tx.ayahEndsWithLetters, 10),
-            repeatedWordInAyah: tx.repeatedWordInAyah === true ? true : undefined,
+            excludeRoots: sanitizeStringArray(tx.excludeRoots ?? obj.excludeRoots, 10, 24),
+            daggerAlifPatterns: sanitizeStringArray(tx.daggerAlifPatterns ?? obj.daggerAlifPatterns, 10, 32),
+            ayahStartsWith: sanitizeStringArray(tx.ayahStartsWith ?? obj.ayahStartsWith, 10, 120),
+            ayahEndsWith: sanitizeStringArray(tx.ayahEndsWith ?? obj.ayahEndsWith, 10, 120),
+            ayahStartsWithLetters: sanitizeLetterArray(tx.ayahStartsWithLetters ?? obj.ayahStartsWithLetters, 10),
+            ayahEndsWithLetters: sanitizeLetterArray(tx.ayahEndsWithLetters ?? obj.ayahEndsWithLetters, 10),
+            repeatedWordInAyah: (tx.repeatedWordInAyah ?? obj.repeatedWordInAyah) === true ? true : undefined,
         };
         if (Object.values(parsed).some((v) => v !== undefined)) {
             text = parsed;
         }
     }
 
-    // 4. Numeric
+    // 4. Numeric (also fallback to accidental top-level aliases)
     let numeric: QuranQueryPlan['numeric'];
-    if (obj.numeric && typeof obj.numeric === 'object') {
-        const nm = obj.numeric as Record<string, unknown>;
+    const nm: Record<string, unknown> =
+        obj.numeric && typeof obj.numeric === 'object' ? (obj.numeric as Record<string, unknown>) : {};
+    {
         let letterOccurrences: LetterOccurrenceConstraint[] | undefined;
-        if (Array.isArray(nm.letterOccurrences)) {
+        const rawLO = nm.letterOccurrences ?? obj.letterOccurrences;
+        const loList = Array.isArray(rawLO) ? rawLO : rawLO ? [rawLO] : [];
+        if (loList.length > 0) {
             const list: LetterOccurrenceConstraint[] = [];
-            for (const item of nm.letterOccurrences) {
-                if (!item || typeof item !== 'object') continue;
-                const li = item as Record<string, unknown>;
-                const letter = sanitizeLetter(li.letter);
-                if (!letter) continue;
-                const min = clampInt(li.min, 0, 500);
-                const max = clampInt(li.max, 0, 500);
-                list.push({
-                    letter,
-                    ...(min !== undefined ? { min } : {}),
-                    ...(max !== undefined ? { max } : {}),
-                });
+            for (const item of loList) {
+                if (typeof item === 'string') {
+                    const letter = sanitizeLetter(item);
+                    if (letter) list.push({ letter, min: 1 });
+                } else if (item && typeof item === 'object') {
+                    const li = item as Record<string, unknown>;
+                    const letter = sanitizeLetter(li.letter ?? li.char);
+                    if (!letter) continue;
+                    const exactCnt = clampInt(li.exact ?? li.count ?? li.equals ?? li.value, 0, 500);
+                    if (exactCnt !== undefined) {
+                        list.push({ letter, min: exactCnt, max: exactCnt });
+                    } else {
+                        const min = clampInt(li.min ?? li.gte, 0, 500);
+                        const max = clampInt(li.max ?? li.lte, 0, 500);
+                        // Default to min: 1 when neither min nor max was provided
+                        list.push({
+                            letter,
+                            ...(min !== undefined ? { min } : max === undefined ? { min: 1 } : {}),
+                            ...(max !== undefined ? { max } : {}),
+                        });
+                    }
+                }
                 if (list.length >= 10) break;
             }
             if (list.length > 0) letterOccurrences = list;
         }
 
         let jummal: NonNullable<QuranQueryPlan['numeric']>['jummal'];
-        if (nm.jummal && typeof nm.jummal === 'object') {
-            const jm = nm.jummal as Record<string, unknown>;
-            const target = clampInt(jm.target, 1, 1000000);
+        const rawJummal = nm.jummal ?? obj.jummal;
+        if (rawJummal && typeof rawJummal === 'object') {
+            const jm = rawJummal as Record<string, unknown>;
+            const target = clampInt(jm.target ?? jm.value, 1, 1000000);
             if (target !== undefined) {
                 jummal = {
                     target,
@@ -482,18 +548,25 @@ export function validateAndSanitizeQueryPlan(raw: unknown): QuranQueryPlan {
             }
         }
 
+        const rawAyahRange = clampRange(nm.ayahNumberRange ?? obj.ayahNumberRange, 1, 286);
+        const rawWordCount = clampRange(nm.wordCount ?? nm.word_count ?? nm.words ?? obj.wordCount ?? obj.word_count, 1, 200);
+        const rawLetterCount = clampRange(nm.letterCount ?? nm.letter_count ?? nm.letters ?? obj.letterCount ?? obj.letter_count, 1, 1000);
+
         const parsed: NonNullable<QuranQueryPlan['numeric']> = {
-            ayahNumbers: clampIntArray(nm.ayahNumbers, 1, 286, 50),
-            ayahNumberRange: clampRange(nm.ayahNumberRange, 1, 286),
-            isFirstAyah: nm.isFirstAyah === true ? true : undefined,
-            isLastAyahInSurah: nm.isLastAyahInSurah === true ? true : undefined,
-            wordCount: clampRange(nm.wordCount, 1, 200),
-            letterCount: clampRange(nm.letterCount, 1, 1000),
+            ayahNumbers: clampIntArray(nm.ayahNumbers ?? obj.ayahNumbers, 1, 286, 50),
+            ayahNumberRange: isFullRangeNoOp(rawAyahRange, 1, 286) ? undefined : rawAyahRange,
+            isFirstAyah: (nm.isFirstAyah ?? obj.isFirstAyah) === true ? true : undefined,
+            isLastAyahInSurah: (nm.isLastAyahInSurah ?? obj.isLastAyahInSurah) === true ? true : undefined,
+            wordCount: isFullRangeNoOp(rawWordCount, 1, 150) ? undefined : rawWordCount,
+            letterCount: isFullRangeNoOp(rawLetterCount, 1, 600) ? undefined : rawLetterCount,
             letterOccurrences,
-            absentLetters: sanitizeLetterArray(nm.absentLetters, 28),
-            mustContainLetters: sanitizeLetterArray(nm.mustContainLetters, 28),
-            containsAllAlphabet: nm.containsAllAlphabet === true ? true : undefined,
-            digitSum: clampInt(nm.digitSum, 1, 30),
+            absentLetters: sanitizeLetterArray(nm.absentLetters ?? nm.excludeLetters ?? obj.absentLetters, 28),
+            mustContainLetters: sanitizeLetterArray(
+                nm.mustContainLetters ?? nm.containsLetters ?? nm.containsLetter ?? obj.mustContainLetters,
+                28
+            ),
+            containsAllAlphabet: (nm.containsAllAlphabet ?? obj.containsAllAlphabet) === true ? true : undefined,
+            digitSum: clampInt(nm.digitSum ?? obj.digitSum, 1, 30),
             jummal,
         };
         if (Object.values(parsed).some((v) => v !== undefined)) {
@@ -527,9 +600,27 @@ export function validateAndSanitizeQueryPlan(raw: unknown): QuranQueryPlan {
         ? (obj.sort as QuranQueryPlan['sort'])
         : 'mushaf';
 
-    const limit = clampInt(obj.limit, 1, 6236);
+    const rawLimit = clampInt(obj.limit, 1, 6236);
+    const limit = rawLimit !== undefined && userQueryRequestsLimit(rawUserQuery, rawLimit, sort) ? rawLimit : undefined;
     const highlightTerms = sanitizeStringArray(obj.highlightTerms, 20, 80);
     const highlightLetter = sanitizeLetter(obj.highlightLetter);
+
+    // Sync highlightLetter -> letterOccurrences when LLM set highlightLetter in filter mode but forgot the filter itself
+    if (mode === 'filter' && highlightLetter) {
+        const alreadyConstrained = Boolean(
+            numeric?.letterOccurrences?.some((lo) => lo.letter === highlightLetter) ||
+                numeric?.mustContainLetters?.includes(highlightLetter) ||
+                numeric?.absentLetters?.includes(highlightLetter) ||
+                text?.ayahStartsWithLetters?.includes(highlightLetter) ||
+                text?.ayahEndsWithLetters?.includes(highlightLetter)
+        );
+        if (!alreadyConstrained) {
+            numeric = {
+                ...(numeric || {}),
+                letterOccurrences: [...(numeric?.letterOccurrences || []), { letter: highlightLetter, min: 1 }],
+            };
+        }
+    }
 
     const plan: QuranQueryPlan = {
         mode,
@@ -757,6 +848,9 @@ export function describeQueryPlanFilters(plan: QuranQueryPlan): string[] {
                 chips.push(`حرف ${label} ≤ ${lo.max}`);
             }
         }
+    }
+    if (plan.numeric?.mustContainLetters?.length) {
+        chips.push(`يحتوي حرف: ${plan.numeric.mustContainLetters.map(getArabicLetterLabel).join('، ')}`);
     }
     if (plan.numeric?.absentLetters?.length) {
         chips.push(`بدون حرف: ${plan.numeric.absentLetters.map(getArabicLetterLabel).join('، ')}`);
@@ -1160,6 +1254,9 @@ export async function executeQuranQueryPlan(
     // Apply limit
     if (plan.limit && matchedAyahs.length > plan.limit) {
         matchedAyahs = matchedAyahs.slice(0, plan.limit);
+        if (primaryHighlightLetter && letterCountsByAyah) {
+            totalLetterOccurrences = matchedAyahs.reduce((sum, a) => sum + (letterCountsByAyah!.get(a.number) || 0), 0);
+        }
     }
 
     // Derive highlight terms for SearchResultItem
