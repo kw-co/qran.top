@@ -81,31 +81,50 @@ export const useServiceWorkerUpdater = () => {
 
                 const runningVer = (window as any).__QRN_APP_BUILD_VER__;
                 const isStampedRunningVer = typeof runningVer === 'string' && runningVer !== '1.2.3';
+                const isStampedRemoteVer = typeof remoteVer === 'string' && remoteVer !== '1.2.3';
                 const localVer = isStampedRunningVer ? runningVer : localStorage.getItem(BUILD_VER_STORAGE_KEY);
-                if (!localVer) {
-                    localStorage.setItem(BUILD_VER_STORAGE_KEY, remoteVer);
+
+                // If running an old/unstamped HTML shell while a stamped remote version exists, force an update (don't silently mark it as current!)
+                const isOutdatedUnstamped = !isStampedRunningVer && isStampedRemoteVer;
+                const needsUpdate = isOutdatedUnstamped || (localVer ? localVer !== remoteVer : isStampedRemoteVer);
+
+                if (!needsUpdate) {
+                    if (!localVer) {
+                        localStorage.setItem(BUILD_VER_STORAGE_KEY, remoteVer);
+                    }
                     return;
                 }
 
-                if (localVer !== remoteVer) {
-                    // Dispatch a single toast notification and trigger the cache-preserving force reload
-                    window.dispatchEvent(
-                        new CustomEvent('app-toast', {
-                            detail: {
-                                message: 'تتوفر نسخة حديثة من البرنامج — جاري التحديث تلقائياً...',
-                                type: 'info'
-                            }
-                        })
-                    );
-                    const win = window as any;
-                    if (typeof win.__qranForceReload === 'function') {
-                        setTimeout(() => {
-                            win.__qranForceReload(remoteVer);
-                        }, 600);
-                    } else {
-                        localStorage.setItem(BUILD_VER_STORAGE_KEY, remoteVer);
-                        window.location.reload();
+                // Loop guard: if we already tried updating to this exact remoteVer within the last 30s (e.g. CDN lag), skip duplicate reload
+                try {
+                    const lastAttemptVer = sessionStorage.getItem('qran_update_attempt_ver');
+                    const lastAttemptAt = Number(sessionStorage.getItem('qran_update_attempt_at') || '0');
+                    if (lastAttemptVer === remoteVer && Date.now() - lastAttemptAt < 30000) {
+                        return;
                     }
+                } catch {}
+
+                // Dispatch a single toast notification and trigger the cache-preserving force reload
+                window.dispatchEvent(
+                    new CustomEvent('app-toast', {
+                        detail: {
+                            message: 'تتوفر نسخة حديثة من البرنامج — جاري التحديث تلقائياً...',
+                            type: 'info'
+                        }
+                    })
+                );
+                const win = window as any;
+                if (typeof win.__qranForceReload === 'function') {
+                    setTimeout(() => {
+                        win.__qranForceReload(remoteVer);
+                    }, 600);
+                } else {
+                    try {
+                        sessionStorage.setItem('qran_update_attempt_ver', remoteVer);
+                        sessionStorage.setItem('qran_update_attempt_at', String(Date.now()));
+                    } catch {}
+                    localStorage.setItem(BUILD_VER_STORAGE_KEY, remoteVer);
+                    window.location.replace((window.location.pathname || '/') + '?_u=' + Date.now() + (window.location.hash || ''));
                 }
             } catch {
                 // Offline or slow network — silently continue running offline

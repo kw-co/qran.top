@@ -32,6 +32,7 @@ export interface TextSearchResponse {
     finalSearchEdition: string;
     correctedQuery?: string;
     targetSurahNumber?: number;
+    targetJuzNumber?: number;
     targetMuqattaat?: string;
     parsedQuery?: string;
 }
@@ -329,10 +330,11 @@ export const useSearch = (
         isRootSearch?: boolean,
         overrideTargetSurah?: number,
         targetMuqattaat?: string,
-        hawameemOnly?: boolean
+        hawameemOnly?: boolean,
+        overrideTargetJuz?: number
     ): Promise<TextSearchResponse> => {
         if (!allQuranData || simpleSearchableAyahs.length === 0) {
-            return { results: [], finalSearchEdition: 'quran-simple-clean', targetSurahNumber: undefined, targetMuqattaat: undefined, parsedQuery: undefined };
+            return { results: [], finalSearchEdition: 'quran-simple-clean', targetSurahNumber: undefined, targetJuzNumber: undefined, targetMuqattaat: undefined, parsedQuery: undefined };
         }
         const needsUthmani = /[\u064B-\u065F]/.test(query) || containsDaggerAlifPattern(query);
         const promise = postWorkerRequest<Extract<SearchWorkerResponse, { type: 'SEARCH_TEXT_RESULT' }>>(
@@ -342,6 +344,7 @@ export const useSearch = (
                 query,
                 isRootSearch,
                 overrideTargetSurah,
+                overrideTargetJuz,
                 targetMuqattaat,
                 hawameemOnly,
             }),
@@ -355,6 +358,7 @@ export const useSearch = (
                     finalSearchEdition: msg.finalSearchEdition,
                     correctedQuery: msg.correctedQuery,
                     targetSurahNumber: msg.targetSurahNumber,
+                    targetJuzNumber: msg.targetJuzNumber,
                     targetMuqattaat: msg.targetMuqattaat,
                     parsedQuery: msg.parsedQuery,
                 };
@@ -363,7 +367,7 @@ export const useSearch = (
             }
         }
         const fallback = await loadSearchFallback();
-        return fallback.performTextSearchFallback(allQuranData, simpleSearchableAyahs, query, isRootSearch, overrideTargetSurah, targetMuqattaat, hawameemOnly);
+        return fallback.performTextSearchFallback(allQuranData, simpleSearchableAyahs, query, isRootSearch, overrideTargetSurah, targetMuqattaat, hawameemOnly, overrideTargetJuz);
     }, [allQuranData, simpleSearchableAyahs, postWorkerRequest, mapAyahNumbers]);
 
     const performSearchByAyahNumberAsync = useCallback(async (

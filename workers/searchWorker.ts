@@ -6,6 +6,7 @@ import { levenshtein } from '../utils/levenshtein';
 import { findWordsByRoot } from '../utils/roots';
 import { matchesDigitSum } from '../utils/digitSum';
 import { HAWAMEEM_SET } from '../data/quranConstants';
+import { isAyahInJuz } from '../utils/naturalSearch';
 
 export interface CompactWorkerAyah {
     number: number;
@@ -31,6 +32,7 @@ export type SearchWorkerRequest =
           query: string;
           isRootSearch?: boolean;
           overrideTargetSurah?: number;
+          overrideTargetJuz?: number;
           targetMuqattaat?: string;
           hawameemOnly?: boolean;
       }
@@ -66,6 +68,7 @@ export type SearchWorkerResponse =
           finalSearchEdition: string;
           correctedQuery?: string;
           targetSurahNumber?: number;
+          targetJuzNumber?: number;
           targetMuqattaat?: string;
           parsedQuery?: string;
       }
@@ -183,12 +186,13 @@ const handleSearchText = (req: Extract<SearchWorkerRequest, { type: 'SEARCH_TEXT
         return { ayahNumbers: [], finalSearchEdition: 'quran-simple-clean', targetSurahNumber: undefined, targetMuqattaat: undefined, parsedQuery: undefined };
     }
 
-    const cacheKey = `T:${simpleDatasetVersion}:${uthmaniDatasetVersion}:${req.query}:${req.isRootSearch ? 1 : 0}:${req.overrideTargetSurah || ''}:${req.targetMuqattaat || ''}:${req.hawameemOnly ? 1 : 0}`;
+    const cacheKey = `T:${simpleDatasetVersion}:${uthmaniDatasetVersion}:${req.query}:${req.isRootSearch ? 1 : 0}:${req.overrideTargetSurah || ''}:${req.overrideTargetJuz || ''}:${req.targetMuqattaat || ''}:${req.hawameemOnly ? 1 : 0}`;
     const cached = getFromLru<Omit<Extract<SearchWorkerResponse, { type: 'SEARCH_TEXT_RESULT' }>, 'type' | 'requestId'>>(cacheKey);
     if (cached) return cached;
 
     let finalQuery = cleanAyahSearchQuery(req.query);
     let targetSurahNumber: number | null = req.overrideTargetSurah || null;
+    const targetJuzNumber: number | null = req.overrideTargetJuz || null;
 
     let syntaxMatch = req.query.match(/^(.*?)\s*@\s*(.+)$/);
     if (!syntaxMatch) {
@@ -257,6 +261,7 @@ const handleSearchText = (req: Extract<SearchWorkerRequest, { type: 'SEARCH_TEXT
         for (let i = 0; i < simpleAyahs.length; i++) {
             const ayah = simpleAyahs[i];
             if (targetSurahNumber && ayah.surahNumber !== targetSurahNumber) continue;
+            if (targetJuzNumber && !isAyahInJuz(ayah.surahNumber, ayah.numberInSurah, targetJuzNumber)) continue;
             if (req.hawameemOnly && !HAWAMEEM_SET.has(ayah.surahNumber)) continue;
 
             const wordsInAyah = getSimpleNormalized(i).split(/\s+/);
@@ -273,6 +278,7 @@ const handleSearchText = (req: Extract<SearchWorkerRequest, { type: 'SEARCH_TEXT
             finalSearchEdition: 'quran-simple-clean',
             correctedQuery: correctedFromTypo ? matchingWords.join(' ') : matchingWords.join(' '),
             targetSurahNumber: targetSurahNumber || undefined,
+            targetJuzNumber: targetJuzNumber || undefined,
             targetMuqattaat: req.targetMuqattaat || undefined,
             parsedQuery: finalQuery,
         };
@@ -377,6 +383,13 @@ const handleSearchText = (req: Extract<SearchWorkerRequest, { type: 'SEARCH_TEXT
                 if (simpleAyahs[i].surahNumber === targetSurahNumber) nums.push(simpleAyahs[i].number);
             }
             resultObj = { ayahNumbers: nums, finalSearchEdition: 'quran-simple-clean' };
+        } else if (targetJuzNumber) {
+            const nums: number[] = [];
+            for (let i = 0; i < simpleAyahs.length; i++) {
+                const a = simpleAyahs[i];
+                if (isAyahInJuz(a.surahNumber, a.numberInSurah, targetJuzNumber)) nums.push(a.number);
+            }
+            resultObj = { ayahNumbers: nums, finalSearchEdition: 'quran-simple-clean' };
         } else if (req.hawameemOnly) {
             const nums: number[] = [];
             for (let i = 0; i < simpleAyahs.length; i++) {
@@ -413,13 +426,14 @@ const handleSearchText = (req: Extract<SearchWorkerRequest, { type: 'SEARCH_TEXT
         }
     }
 
-    if (targetSurahNumber || req.hawameemOnly) {
+    if (targetSurahNumber || targetJuzNumber || req.hawameemOnly) {
         const allowedSet = new Set(resultObj.ayahNumbers);
         const filtered: number[] = [];
         for (let i = 0; i < simpleAyahs.length; i++) {
             const a = simpleAyahs[i];
             if (!allowedSet.has(a.number)) continue;
             if (targetSurahNumber && a.surahNumber !== targetSurahNumber) continue;
+            if (targetJuzNumber && !isAyahInJuz(a.surahNumber, a.numberInSurah, targetJuzNumber)) continue;
             if (req.hawameemOnly && !HAWAMEEM_SET.has(a.surahNumber)) continue;
             filtered.push(a.number);
         }
@@ -429,6 +443,7 @@ const handleSearchText = (req: Extract<SearchWorkerRequest, { type: 'SEARCH_TEXT
     const finalRes = {
         ...resultObj,
         targetSurahNumber: targetSurahNumber || undefined,
+        targetJuzNumber: targetJuzNumber || undefined,
         targetMuqattaat: req.targetMuqattaat || undefined,
         parsedQuery: finalQuery,
     };

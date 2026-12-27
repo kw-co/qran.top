@@ -19,6 +19,47 @@ import { findSajdahByAyah, openQuranSymbolModal } from '../data/quranSymbolsData
 import { getSurahMuqattaat } from '../data/quranConstants';
 import { getDigitSumBreakdown } from '../utils/digitSum';
 import { UnifiedPageBadge, UnifiedJuzBadge, UnifiedHizbBadge, UnifiedAyahBadge } from './QuranUnifiedBadges';
+import { normalizeUthmaniLetter, getArabicLetterLabel } from '../utils/naturalSearch';
+
+const COMBINING_MARKS_REGEX = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/;
+
+const renderWordWithTargetLetter = (word: string, targetLetter: string): React.ReactNode => {
+    const normalizedTarget = normalizeUthmaniLetter(targetLetter) || targetLetter;
+    if (!word || !normalizedTarget) return word;
+
+    const clusters: { text: string; isMatch: boolean }[] = [];
+    let i = 0;
+    while (i < word.length) {
+        const ch = word[i];
+        let cluster = ch;
+        i += 1;
+        while (i < word.length && COMBINING_MARKS_REGEX.test(word[i])) {
+            cluster += word[i];
+            i += 1;
+        }
+        const isMatch = normalizeUthmaniLetter(ch) === normalizedTarget;
+        clusters.push({ text: cluster, isMatch });
+    }
+
+    if (!clusters.some((c) => c.isMatch)) return word;
+
+    return (
+        <>
+            {clusters.map((c, idx) =>
+                c.isMatch ? (
+                    <span
+                        key={idx}
+                        className="text-primary font-bold bg-accent/30 rounded-[2px]"
+                    >
+                        {c.text}
+                    </span>
+                ) : (
+                    <React.Fragment key={idx}>{c.text}</React.Fragment>
+                )
+            )}
+        </>
+    );
+};
 
 interface SearchResultItemProps {
   ayah: Ayah;
@@ -59,6 +100,8 @@ interface SearchResultItemProps {
     exactMatch?: boolean;
     wordPositionMode?: WordPositionMode;
     isRootSearch?: boolean;
+    targetLetter?: string;
+    targetLetterCount?: number;
 }
 
 const cleanVoweledWord = cleanVoweledText;
@@ -68,7 +111,8 @@ const cleanVoweledWord = cleanVoweledText;
     fontSize, fontStyle, searchType, isCurrentlyPlaying, isPlaybackLoading, itemRef, pulsingWordIndex,
     resultIndex, simpleAyahText, onUthmaniWordClick, onSaveAyah, onCopyAyah, onPlayAyah, copiedAyah,
     imlaeiSimpleData, simpleCleanData, uthmaniData, isDigitSum, targetAyahNumber, numericMode, searchRangeMax, jummalMethod, zaytounaWesternTarget, jummalScope, activeJummalCleanWords, inResultsFilter,
-    activeDiacriticFilter, activePhraseFilter, exactMatch, wordPositionMode = 'any', isRootSearch
+    activeDiacriticFilter, activePhraseFilter, exactMatch, wordPositionMode = 'any', isRootSearch,
+    targetLetter, targetLetterCount
 }) => {
     const { wordClickBehavior, enableWordAudio, enableMorphology, showMuqattaatInSearch, highlightHaMeem, highlightNoorani, highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta } = useSettingsContext();
 
@@ -526,6 +570,10 @@ const cleanVoweledWord = cleanVoweledText;
                         <mark className={`bg-primary/25 text-text-primary font-bold px-1.5 py-0.5 rounded-md ring-2 ring-primary shadow-xs animate-pulse inline-block ${isPulsing ? 'animate-highlight-pulse' : ''}`} title={`مطابقة التصفية: ${inResultsFilter}`}>
                             {word}
                         </mark>
+                    ) : targetLetter ? (
+                        <span className={isPulsing ? 'animate-highlight-pulse rounded-sm' : ''}>
+                            {renderWordWithTargetLetter(word, targetLetter)}
+                        </span>
                     ) : isMatch ? (
                         <mark className={`bg-accent/25 text-text-primary font-bold px-1 py-0.5 rounded-md ring-1 ring-accent/40 ${isPulsing ? 'animate-highlight-pulse' : ''}`}>{word}</mark>
                     ) : (
@@ -570,6 +618,14 @@ const cleanVoweledWord = cleanVoweledText;
                                     size="sm"
                                     title={`الآية ${displayAyah.numberInSurah}`}
                                 />
+                                {targetLetter && typeof targetLetterCount === 'number' && targetLetterCount > 0 && (
+                                    <span
+                                        className="text-xs font-semibold text-accent-text tabular-nums"
+                                        title={`عدد مرات حرف ${getArabicLetterLabel(targetLetter)} في هذه الآية`}
+                                    >
+                                        · {targetLetterCount} {targetLetterCount === 1 ? 'موضع' : targetLetterCount === 2 ? 'موضعان' : targetLetterCount <= 10 ? 'مواضع' : 'موضعاً'}
+                                    </span>
+                                )}
                             </a>
                         );
                     })()}

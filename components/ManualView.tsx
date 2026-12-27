@@ -17,8 +17,13 @@ import {
   UnifiedPageBadge,
   UnifiedSurahBadge,
 } from './QuranUnifiedBadges';
+import { NATURAL_SEARCH_CATEGORIES } from '../utils/naturalSearch';
 
-const ManualView: React.FC = () => {
+interface ManualViewProps {
+  onTrySearch?: (query: string) => void;
+}
+
+const ManualView: React.FC<ManualViewProps> = ({ onTrySearch }) => {
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
@@ -31,10 +36,18 @@ const ManualView: React.FC = () => {
     window.location.hash = hash;
   };
 
+  const runExample = (query: string) => {
+    if (onTrySearch) {
+      onTrySearch(query);
+    } else {
+      window.location.hash = `#/search/${encodeURIComponent(query)}?search_edition=quran-simple-clean`;
+    }
+  };
+
   const sections = [
+    { id: 'search-commands', label: 'اختصارات البحث' },
     { id: 'unified-icons', label: 'دليل الأيقونات الموحدة' },
     { id: 'reading-secrets', label: 'القراءة والتفاعل' },
-    { id: 'search-commands', label: 'أوامر البحث' },
     { id: 'notebook-export', label: 'الدفتر والطباعة وWord' },
     { id: 'audio-khatmah-shortcuts', label: 'التلاوة والختمة والاختصارات' },
   ];
@@ -72,14 +85,96 @@ const ManualView: React.FC = () => {
       </header>
 
       <main className="space-y-8">
-        {/* 1. Unified Icons Guide */}
+        {/* 1. Natural Arabic Search Shortcuts (Interactive) */}
+        <section
+          id="search-commands"
+          className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-5 scroll-mt-20"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 mt-0.5">
+              <SearchIcon className="w-5 h-5 text-primary" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
+                1. اختصارات البحث بالعبارات الطبيعية
+              </h2>
+              <p className="text-sm text-text-secondary mt-1 leading-relaxed">
+                لا تحتاج لحفظ أي رموز خاصة. اكتب في شريط البحث كما تتحدث بالعربية العادية، واضغط «جرّب الآن» أمام أي مثال لتشاهده مباشرةً:
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {NATURAL_SEARCH_CATEGORIES.map((category) => (
+              <div
+                key={category.id}
+                className="rounded-xl bg-surface-subtle border border-border-default p-4 flex flex-col gap-3"
+              >
+                <div className="space-y-1">
+                  <h3 className="font-bold text-sm sm:text-base text-text-primary">
+                    {category.title}
+                  </h3>
+                  <p className="text-xs text-text-secondary leading-relaxed">
+                    {category.summary}
+                  </p>
+                </div>
+
+                <ul className="divide-y divide-border-subtle/80 rounded-lg bg-surface border border-border-default/70 overflow-hidden">
+                  {category.examples.map((example) => (
+                    <li
+                      key={example.query}
+                      className="flex items-center justify-between gap-2.5 px-3 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-bold text-text-primary truncate">
+                          {example.query}
+                        </div>
+                        <div className="text-[11px] text-text-muted truncate mt-0.5">
+                          {example.description}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => runExample(example.query)}
+                        className="shrink-0 min-h-[34px] px-3 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-white border border-primary/20 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        جرّب الآن
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1 border-t border-border-subtle">
+            <div className="p-3.5 rounded-xl bg-surface-subtle/70 border border-border-default/80 space-y-1">
+              <h3 className="font-bold text-sm text-text-primary">تصفية حية والبحث الصوتي</h3>
+              <p className="text-xs text-text-secondary leading-relaxed">
+                أثناء الكتابة في الصفحة الرئيسية يصفّي شريط البحث السور فوراً، وداخل أي سورة يظلّل الكلمات المطابقة لحظياً، كما يدعم النطق المباشر عبر زر الميكروفون.
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-surface-subtle/70 border border-border-default/80 space-y-1">
+              <h3 className="font-bold text-sm text-text-primary">زر المساعدة داخل شريط البحث</h3>
+              <p className="text-xs text-text-secondary leading-relaxed">
+                ستجد علامة «؟» الصغيرة بجانب زر البحث في كل الشاشات لعرض هذه الأمثلة السريعة وتجربتها بلمسة واحدة، بالإضافة إلى نطاق{' '}
+                <a href="#/hm" onClick={(e) => navigateHash(e, '#/hm')} className="text-primary font-bold hover:underline">
+                  بحث الحواميم
+                </a>{' '}
+                وخريطة السور الـ 29 ذات الفواتح المقطعة.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Unified Icons Guide */}
         <section
           id="unified-icons"
           className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-4 scroll-mt-20"
         >
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
-              1. دليل الأيقونات الموحدة في كل شاشات البرنامج
+              2. دليل الأيقونات الموحدة في كل شاشات البرنامج
             </h2>
             <p className="text-sm text-text-secondary mt-1 leading-relaxed">
               تعتمد واجهة التطبيق 5 رموز ثابتة وموحدة في الفهرس، ورأس السورة، ونتائج البحث، والدفتر، والسجل؛ بحيث تعرف معنى أي رقم بمجرد النظر، ويمكنك النقر على أي رمز لتنفيذ إجراء مباشر:
@@ -139,7 +234,7 @@ const ManualView: React.FC = () => {
           </div>
         </section>
 
-        {/* 2. Reading & Hidden In-Ayah Interactions */}
+        {/* 3. Reading & Hidden In-Ayah Interactions */}
         <section
           id="reading-secrets"
           className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-4 scroll-mt-20"
@@ -147,7 +242,7 @@ const ManualView: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <SparklesIcon className="w-6 h-6 text-primary shrink-0" />
             <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
-              2. القراءة والتفاعل داخل الآيات
+              3. القراءة والتفاعل داخل الآيات
             </h2>
           </div>
 
@@ -192,78 +287,6 @@ const ManualView: React.FC = () => {
               <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
                 النقر على رمز الصفحة أزرق اللون في شريط التذييل أو الترويسة ينسخ آيات الصفحة كاملةً مع مرجعها، بينما يسجل التطبيق آخر موضع قرأت منه تلقائياً داخل <a href="#/history" onClick={(e) => navigateHash(e, '#/history')} className="text-primary font-bold hover:underline">سجل القراءة</a>.
               </p>
-            </div>
-          </div>
-        </section>
-
-        {/* 3. Search Engine Secrets & Quick Commands */}
-        <section
-          id="search-commands"
-          className="bg-surface rounded-2xl border border-border-default p-5 sm:p-6 shadow-xs space-y-4 scroll-mt-20"
-        >
-          <div className="flex items-center gap-2.5">
-            <SearchIcon className="w-6 h-6 text-primary shrink-0" />
-            <h2 className="text-xl sm:text-2xl font-bold text-text-primary">
-              3. محرك البحث والأوامر السريعة
-            </h2>
-          </div>
-
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
-                <h3 className="font-bold text-base text-text-primary">تصفية حية وتظليل فوري أثناء الكتابة</h3>
-                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-                  لا تحتاج دائماً لضغط Enter: في الصفحة الرئيسية يصفّي شريط البحث أسماء السور لحظياً، وداخل أي سورة يقوم بتظليل الكلمات المطابقة فوراً أثناء الكتابة.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
-                <h3 className="font-bold text-base text-text-primary">الانتقال المباشر والبحث داخل سورة</h3>
-                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-                  اكتب مثلاً <code className="px-1.5 py-0.5 rounded bg-surface border border-border-default font-mono text-xs">2:255</code> أو <code className="px-1.5 py-0.5 rounded bg-surface border border-border-default font-mono text-xs">البقرة 255</code> للقفز المباشر للآية، أو استخدم زر <strong>البحث الصوتي</strong> (الميكروفون) لنطق العبارة.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-2.5">
-              <h3 className="font-bold text-base text-text-primary">أوضاع البحث الرقمي والإحصائي المتقدم</h3>
-              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-                عند كتابة رقم أو صيغة عددية، يتيح لك شريط النتائج الأعلى التبديل فوراً بين 5 أوضاع للتحليل الرقمي بالرسم العثماني:
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm">
-                <div className="p-2.5 rounded-lg bg-surface border border-border-default">
-                  <strong className="text-text-primary">رقم الآية:</strong>{' '}
-                  <span className="text-text-secondary">مثل كتابة <code className="font-mono">19</code> لجلب كل الآيات رقم 19 في جميع السور.</span>
-                </div>
-                <div className="p-2.5 rounded-lg bg-surface border border-border-default">
-                  <strong className="text-text-primary">الجُمَّل العثماني:</strong>{' '}
-                  <span className="text-text-secondary">مطابقة قيمة الكلمة أو الآية في شرقي / غربي / زيتونة.</span>
-                </div>
-                <div className="p-2.5 rounded-lg bg-surface border border-border-default">
-                  <strong className="text-text-primary">عدد الكلمات:</strong>{' '}
-                  <span className="text-text-secondary">اكتب <code className="font-mono">7 كلمات</code> أو مدى مثل <code className="font-mono">5-7 كلمات</code>.</span>
-                </div>
-                <div className="p-2.5 rounded-lg bg-surface border border-border-default">
-                  <strong className="text-text-primary">عدد الأحرف / مجموع الخانات:</strong>{' '}
-                  <span className="text-text-secondary">اكتب <code className="font-mono">5 حروف</code> أو <code className="font-mono">12 حرف آية</code> أو بدّل إلى <strong>مجموع الأرقام</strong>.</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
-                <h3 className="font-bold text-base text-text-primary">الجذر والمطابقة التامة وخريطة الفواتح الـ 29</h3>
-                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-                  في نتائج البحث يمكنك تشغيل <strong>بحث بالجذر</strong> أو <strong>مطابقة تامة</strong> لحروف الكلمة دون لواحق، أو فتح درج <strong>السور الـ 29 ذات الفواتح المقطعة</strong> لتصفية النتائج فيها ومقارنة التوزيع.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-surface-subtle border border-border-default space-y-1.5">
-                <h3 className="font-bold text-base text-text-primary">نطاق بحث الحواميم المخصص</h3>
-                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-                  يتوفر مسار مخصص للبحث النصي والرقمي والجذري محصوراً داخل سور «حم» السبع عبر <a href="#/hm" onClick={(e) => navigateHash(e, '#/hm')} className="text-primary font-bold hover:underline">بحث الحواميم</a>.
-                </p>
-              </div>
             </div>
           </div>
         </section>

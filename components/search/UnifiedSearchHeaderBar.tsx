@@ -10,6 +10,7 @@ import type { JummalMethod, NumericSearchMode, SurahData } from '../../types';
 import { useSettingsContext } from '../../contexts/SettingsContext';
 import { useJummalEngine } from '../../utils/jummalLoader';
 import { UnifiedAyahIcon } from '../QuranUnifiedBadges';
+import { getJuzDisplayName } from '../../utils/naturalSearch';
 
 interface MuqattaatStatItem {
   surah: number;
@@ -29,6 +30,10 @@ interface UnifiedSearchHeaderBarProps {
   query: string;
   correctedQuery?: string;
   targetSurahNumber?: number;
+  targetJuzNumber?: number;
+  targetAyahNumberFilter?: number;
+  targetLetter?: string;
+  onClearScope?: () => void;
   displayedResultsCount: number;
   totalResultsCount: number;
   isSingleWordSearch: boolean;
@@ -77,6 +82,10 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
   query,
   correctedQuery,
   targetSurahNumber,
+  targetJuzNumber,
+  targetAyahNumberFilter,
+  targetLetter,
+  onClearScope,
   displayedResultsCount,
   totalResultsCount,
   isSingleWordSearch,
@@ -266,7 +275,7 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
       <div className="p-2 sm:p-2.5 flex items-center justify-between gap-2 flex-wrap">
         {/* Right side (RTL): Quick Mode Toggles + Stats Pills */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          {searchType === 'text' && (isSingleWordSearch || isRootSearch) && onToggleRootSearch && (
+          {searchType === 'text' && !targetLetter && (isSingleWordSearch || isRootSearch) && onToggleRootSearch && (
             <button
               type="button"
               onClick={() => onToggleRootSearch(!isRootSearch)}
@@ -282,7 +291,7 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
             </button>
           )}
 
-          {searchType === 'text' && isSingleWordSearch && !isRootSearch && (
+          {searchType === 'text' && !targetLetter && isSingleWordSearch && !isRootSearch && (
             <button
               type="button"
               onClick={() => setExactMatch(!exactMatch)}
@@ -404,8 +413,53 @@ export const UnifiedSearchHeaderBar: React.FC<UnifiedSearchHeaderBarProps> = ({
           )}
 
           {targetSurahObj && (
-            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-surface-subtle border border-border-default text-text-secondary">
-              في {targetSurahObj.name}
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-md bg-surface-subtle border border-border-default text-text-secondary">
+              <span>في {targetSurahObj.name}</span>
+              {onClearScope && (
+                <button
+                  type="button"
+                  onClick={onClearScope}
+                  className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                  title="البحث في القرآن كاملاً"
+                  aria-label="إزالة نطاق السورة"
+                >
+                  ×
+                </button>
+              )}
+            </span>
+          )}
+
+          {targetJuzNumber && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-md bg-surface-subtle border border-border-default text-text-secondary">
+              <span>في {getJuzDisplayName(targetJuzNumber)}</span>
+              {onClearScope && (
+                <button
+                  type="button"
+                  onClick={onClearScope}
+                  className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                  title="البحث في القرآن كاملاً"
+                  aria-label="إزالة نطاق الجزء"
+                >
+                  ×
+                </button>
+              )}
+            </span>
+          )}
+
+          {targetAyahNumberFilter && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-md bg-surface-subtle border border-border-default text-text-secondary">
+              <span>في الآيات رقم {targetAyahNumberFilter}</span>
+              {onClearScope && (
+                <button
+                  type="button"
+                  onClick={onClearScope}
+                  className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                  title="البحث في كل الآيات"
+                  aria-label="إزالة تصفية رقم الآية"
+                >
+                  ×
+                </button>
+              )}
             </span>
           )}
 

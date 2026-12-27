@@ -37,6 +37,7 @@ const FawatihNumbersView = lazyRetry(() => import('./FawatihNumbersView'));
 import { QURAN_INDEX } from '../quranIndex';
 import { JUZ_INDEX, HIZB_INDEX } from '../quranPartitions';
 import { formatSurahNameForDisplay, safeDecodeURIComponent, normalizeDigits, tryParseSingleAyahNumber, cleanAyahSearchQuery } from '../utils/text';
+import { computeLetterCountStats, getArabicLetterLabel, getJuzDisplayName, getSurahDisplayName, normalizeUthmaniLetter } from '../utils/naturalSearch';
 import { useSettingsContext } from '../contexts/SettingsContext';
 
 let hasPrefetchedCoreChunks = false;
@@ -71,7 +72,7 @@ interface AppRouterProps {
     performSearchByAyahNumberAsync: (num: number, hawameemOnly?: boolean, includeDigitSum?: boolean) => Promise<Ayah[]>;
     performSearchByJummalAsync: (targetNumber: number | string, method?: JummalMethod, hawameemOnly?: boolean, westernTargetNumber?: number | string) => Promise<JummalSearchResponse>;
     performSearchByUthmaniStatAsync: (stat: 'words' | 'letters', targetMin: number | string, targetMax?: number | string, hawameemOnly?: boolean) => Promise<UthmaniStatSearchResponse>;
-    performSearchAsync: (query: string, isRootSearch?: boolean, overrideTargetSurah?: number, targetMuqattaat?: string, hawameemOnly?: boolean) => Promise<TextSearchResponse>;
+    performSearchAsync: (query: string, isRootSearch?: boolean, overrideTargetSurah?: number, targetMuqattaat?: string, hawameemOnly?: boolean, overrideTargetJuz?: number) => Promise<TextSearchResponse>;
     setIsSidePanelOpen?: (open: boolean) => void;
 }
 
@@ -213,6 +214,31 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
     const searchQueryVal = isSearchPage && !isSearchNumber ? cleanAyahSearchQuery(rawSearchArg1) : "";
     const isRootSearchVal = isSearchPage && !isSearchNumber && queryParams.get('mode') === 'root';
     const targetSurahNumberVal = isSearchPage && queryParams.has('ts') ? parseInt(normalizeDigits(queryParams.get('ts')!), 10) : undefined;
+    const rawJuzParam = isSearchPage && queryParams.has('juz') ? parseInt(normalizeDigits(queryParams.get('juz')!), 10) : NaN;
+    const targetJuzNumberVal = !isNaN(rawJuzParam) && rawJuzParam >= 1 && rawJuzParam <= 30 ? rawJuzParam : undefined;
+    const rawLetterParam = isSearchPage && !isSearchNumber && queryParams.get('letter') ? safeDecodeURIComponent(queryParams.get('letter')!).trim() : '';
+    const targetLetterVal = rawLetterParam ? (normalizeUthmaniLetter(rawLetterParam[0]) || undefined) : undefined;
+
+    const rawAyahNumFilterParam = isSearchPage && queryParams.has('an') ? parseInt(normalizeDigits(queryParams.get('an')!), 10) : NaN;
+    const targetAyahNumberFilterVal = !isNaN(rawAyahNumFilterParam) && rawAyahNumFilterParam >= 1 && rawAyahNumFilterParam <= 286 ? rawAyahNumFilterParam : undefined;
+
+    // Fetch Uthmani edition automatically if a letter count route is opened directly (e.g. bookmark/share)
+    React.useEffect(() => {
+        if (targetLetterVal && !allQuranData?.['quran-uthmani-quran-academy']) {
+            fetchCustomEditionData('quran-uthmani-quran-academy');
+        }
+    }, [targetLetterVal, allQuranData, fetchCustomEditionData]);
+
+    const uthmaniAcademyEdition = allQuranData?.['quran-uthmani-quran-academy'];
+    const isLetterCountLoading = !!targetLetterVal && (!uthmaniAcademyEdition || uthmaniAcademyEdition.length === 0);
+    const letterCountStats = React.useMemo(() => {
+        if (!targetLetterVal || !uthmaniAcademyEdition || uthmaniAcademyEdition.length === 0) return null;
+        return computeLetterCountStats(uthmaniAcademyEdition, targetLetterVal, {
+            targetSurahNumber: targetSurahNumberVal,
+            targetJuzNumber: targetJuzNumberVal,
+            targetAyahNumber: targetAyahNumberFilterVal,
+        });
+    }, [targetLetterVal, uthmaniAcademyEdition, targetSurahNumberVal, targetJuzNumberVal, targetAyahNumberFilterVal]);
 
     const statParamRaw = queryParams.get('stat');
     const uthmaniStatType: 'words' | 'letters' | undefined =
@@ -331,19 +357,20 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
 
     const [searchTextResult, setSearchTextResult] = React.useState<TextSearchResponse>(EMPTY_TEXT_SEARCH_RESULT);
     React.useEffect(() => {
-        if (!isSearchPage || isSearchNumber) {
+        if (!isSearchPage || isSearchNumber || targetLetterVal) {
             setSearchTextResult(EMPTY_TEXT_SEARCH_RESULT);
+            if (targetLetterVal && !isLetterCountLoading) setIsSearching(false);
             return;
         }
         let cancelled = false;
-        performSearchAsync(searchQueryVal, isRootSearchVal, targetSurahNumberVal).then((res) => {
+        performSearchAsync(searchQueryVal, isRootSearchVal, targetSurahNumberVal, undefined, false, targetJuzNumberVal).then((res) => {
             if (!cancelled) {
                 setSearchTextResult(res);
                 setIsSearching(false);
             }
         });
         return () => { cancelled = true; };
-    }, [performSearchAsync, isSearchPage, isSearchNumber, searchQueryVal, isRootSearchVal, targetSurahNumberVal, setIsSearching]);
+    }, [performSearchAsync, isSearchPage, isSearchNumber, targetLetterVal, isLetterCountLoading, searchQueryVal, isRootSearchVal, targetSurahNumberVal, targetJuzNumberVal, setIsSearching]);
 
     // Hawameem ("حم") search route handling
     const isHmPage = pathParts[0] === 'hm' || pathParts[0] === 'hawameem';
@@ -424,6 +451,13 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                             : `🔢 جُمَّل ${jummalMethod === 'eastern' ? 'شرقي' : 'غربي'}: ${searchNumberVal}`)
                         : `🔍 رقم ${searchNumberVal}`;
                 }
+            } else if (targetLetterVal) {
+                const scopeParts: string[] = [];
+                if (targetAyahNumberFilterVal) scopeParts.push(`الآيات رقم ${targetAyahNumberFilterVal}`);
+                if (targetSurahNumberVal) scopeParts.push(getSurahDisplayName(targetSurahNumberVal));
+                if (targetJuzNumberVal) scopeParts.push(getJuzDisplayName(targetJuzNumberVal));
+                const scopeSuffix = scopeParts.length > 0 ? ` في ${scopeParts.join(' · ')}` : '';
+                title = `حرف ${getArabicLetterLabel(targetLetterVal)}${scopeSuffix}`;
             } else {
                 title = searchQueryVal.trim() ? `🔍 ${searchQueryVal}` : '🔍 البحث';
             }
@@ -557,7 +591,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
             />;
         }
         if (pathParts[0] === 'about') return <AboutView />;
-        if (pathParts[0] === 'manual') return <ManualView />;
+        if (pathParts[0] === 'manual') return <ManualView onTrySearch={handleSearch} />;
         if (pathParts[0] === 'alm') {
             const initialTab = queryParams.get('tab') as 'intersection' | 'lexicon' | 'pairing' | null;
             const surahParam = queryParams.get('surah');
@@ -916,7 +950,29 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
             const isRootSearch = queryParams.get('mode') === 'root';
             const isExactMatch = queryParams.get('exact') === '1';
             const position = queryParams.get('s') ? { surah: parseInt(queryParams.get('s')!), ayah: parseInt(queryParams.get('a')!), wordIndex: parseInt(queryParams.get('w')!) } : undefined;
-            return <SearchView {...commonProps} query={searchTextResult.parsedQuery || query} results={searchTextResult.results} correctedQuery={searchTextResult.correctedQuery} autoOpenDiscussion={!!queryParams.get('from')} searchEdition={searchTextResult.finalSearchEdition} position={position} isRootSearch={isRootSearch} targetSurahNumber={searchTextResult.targetSurahNumber} initialFilters={{ exact: isExactMatch }} />;
+            const effectiveResults = targetLetterVal ? (letterCountStats?.matchingAyahs || []) : searchTextResult.results;
+            const effectiveSearchEdition = targetLetterVal ? 'quran-uthmani-quran-academy' : searchTextResult.finalSearchEdition;
+            const effectiveSurah = targetLetterVal ? targetSurahNumberVal : searchTextResult.targetSurahNumber;
+            const effectiveJuz = targetLetterVal ? targetJuzNumberVal : (searchTextResult.targetJuzNumber ?? targetJuzNumberVal);
+            return (
+                <SearchView
+                    {...commonProps}
+                    query={targetLetterVal ? '' : (searchTextResult.parsedQuery || query)}
+                    results={effectiveResults}
+                    correctedQuery={targetLetterVal ? undefined : searchTextResult.correctedQuery}
+                    autoOpenDiscussion={!!queryParams.get('from')}
+                    searchEdition={effectiveSearchEdition}
+                    position={position}
+                    isRootSearch={targetLetterVal ? false : isRootSearch}
+                    targetSurahNumber={effectiveSurah}
+                    targetJuzNumber={effectiveJuz}
+                    targetAyahNumberFilter={targetLetterVal ? targetAyahNumberFilterVal : undefined}
+                    targetLetter={targetLetterVal}
+                    letterCountStats={letterCountStats}
+                    isLetterCountLoading={isLetterCountLoading}
+                    initialFilters={{ exact: isExactMatch }}
+                />
+            );
         }
         return (
             <HomeView

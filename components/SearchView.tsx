@@ -14,6 +14,8 @@ import SearchResultItem from './SearchResultItem';
 import UnifiedSearchHeaderBar from './search/UnifiedSearchHeaderBar';
 import QuickFilterCapsules from './search/QuickFilterCapsules';
 import { computeMuqattaatStats } from '../utils/muqattaatStats';
+import type { LetterCountStats } from '../utils/naturalSearch';
+import { getArabicLetterLabel, getJuzDisplayName, getSurahDisplayName } from '../utils/naturalSearch';
 
 interface SearchViewProps {
   query: string;
@@ -38,6 +40,11 @@ interface SearchViewProps {
   correctedQuery?: string;
   isRootSearch?: boolean;
   targetSurahNumber?: number;
+  targetJuzNumber?: number;
+  targetAyahNumberFilter?: number;
+  targetLetter?: string;
+  letterCountStats?: LetterCountStats | null;
+  isLetterCountLoading?: boolean;
   queryParams?: URLSearchParams;
   initialFilters?: { exact?: boolean; phrase?: string; diacritic?: string; };
   isDigitSum?: boolean;
@@ -59,7 +66,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
     displayEditionData, searchEdition, position, 
     simpleCleanData, imlaeiSimpleData, uthmaniData, onSaveAyah, onSaveSearch, searchType = 'text',
     currentlyPlayingAyahGlobalNumber, isPlaybackLoading, onStartPlayback,
-    correctedQuery, isRootSearch = false, targetSurahNumber, queryParams,
+    correctedQuery, isRootSearch = false, targetSurahNumber, targetJuzNumber, targetAyahNumberFilter, targetLetter, letterCountStats, isLetterCountLoading = false, queryParams,
     isDigitSum, onToggleDigitSum,
     numericMode = 'ayah_number', searchRangeMax,
     jummalMethod, zaytounaWesternTarget, jummalScope = 'word', jummalMatchedWords = [],
@@ -695,6 +702,16 @@ export const SearchView: React.FC<SearchViewProps> = ({
         query={query}
         correctedQuery={correctedQuery}
         targetSurahNumber={targetSurahNumber}
+        targetJuzNumber={targetJuzNumber}
+        targetAyahNumberFilter={targetAyahNumberFilter}
+        targetLetter={targetLetter}
+        onClearScope={() => {
+          if (targetLetter) {
+            window.location.hash = `#/search/?letter=${encodeURIComponent(targetLetter)}&search_edition=quran-uthmani-quran-academy`;
+          } else if (query) {
+            onNewSearch(query, undefined, undefined, isRootSearch);
+          }
+        }}
         displayedResultsCount={filteredResults.length}
         totalResultsCount={displayedResults.length}
         isSingleWordSearch={isSingleWordSearch}
@@ -736,8 +753,99 @@ export const SearchView: React.FC<SearchViewProps> = ({
         simpleCleanData={simpleCleanData}
       />
 
+      {/* 1b. Dedicated Uthmani Letter Counter Card */}
+      {targetLetter && (
+        <section
+          aria-label={`عداد حرف ${getArabicLetterLabel(targetLetter)}`}
+          className="mb-3 bg-surface rounded-2xl border border-border-default p-4 sm:p-5 shadow-xs space-y-3"
+        >
+          {isLetterCountLoading ? (
+            <div className="flex items-center justify-center gap-2.5 py-6 text-sm text-text-secondary">
+              <div className="w-5 h-5 border-2 border-primary/25 border-t-primary rounded-full animate-spin" />
+              <span>جاري تحميل نص الرسم العثماني لحساب الحرف...</span>
+            </div>
+          ) : letterCountStats ? (
+            <>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+                    <span className="font-uthmani text-3xl sm:text-4xl text-primary leading-none">
+                      {letterCountStats.letter}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-base sm:text-lg font-bold text-text-primary leading-snug">
+                      عدد حرف {letterCountStats.letterLabel}
+                    </h2>
+                    <div className="text-xs sm:text-sm text-text-secondary mt-0.5 truncate">
+                      {letterCountStats.scopeLabel}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-baseline gap-2 sm:flex-col sm:items-end sm:gap-0.5 border-t sm:border-t-0 border-border-subtle pt-3 sm:pt-0">
+                  <div className="text-3xl sm:text-4xl font-bold text-primary tabular-nums leading-none">
+                    {letterCountStats.totalOccurrences.toLocaleString('ar-EG')}
+                  </div>
+                  <div className="text-xs text-text-muted font-medium">
+                    مرة ({letterCountStats.totalOccurrences})
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-x-2 gap-y-1 flex-wrap text-xs sm:text-[13px] text-text-secondary border-t border-border-subtle pt-3">
+                <span className="tabular-nums">
+                  ورد في <strong className="text-text-primary font-bold">{letterCountStats.matchingAyahCount}</strong> آية من أصل <strong className="text-text-primary font-bold">{letterCountStats.totalScopeAyahs}</strong> آية
+                </span>
+                <span className="text-text-muted">·</span>
+                <span>حسب الرسم العثماني</span>
+              </div>
+
+              <p className="text-[11px] sm:text-xs text-text-muted leading-relaxed">
+                يتم العد بعد تجريد التشكيل وعلامات الوقف والألف الخنجرية، مع توحيد صور الألف والهمزة (ا أ إ آ ٱ ء → ا)، والياء والألف المقصورة (ى ئ → ي)، والتاء المربوطة والهاء (ة → هـ).
+              </p>
+
+              <div className="flex items-center gap-2 flex-wrap pt-1">
+                {targetSurahNumber && (
+                  <a
+                    href={`#/surah/${targetSurahNumber}`}
+                    className="inline-flex items-center justify-center min-h-[38px] px-3.5 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-default text-xs font-bold text-text-primary transition-colors"
+                  >
+                    فتح {getSurahDisplayName(targetSurahNumber)} كاملة
+                  </a>
+                )}
+                {targetAyahNumberFilter && (
+                  <a
+                    href={`#/search/number/${targetAyahNumberFilter}`}
+                    className="inline-flex items-center justify-center min-h-[38px] px-3.5 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-default text-xs font-bold text-text-primary transition-colors"
+                  >
+                    عرض كل الآيات رقم {targetAyahNumberFilter}
+                  </a>
+                )}
+                {(targetSurahNumber || targetJuzNumber || targetAyahNumberFilter) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.location.hash = `#/search/?letter=${encodeURIComponent(letterCountStats.letter)}&search_edition=quran-uthmani-quran-academy`;
+                    }}
+                    className="inline-flex items-center justify-center min-h-[38px] px-3.5 rounded-xl bg-primary/10 hover:bg-primary/15 border border-primary/25 text-xs font-bold text-primary transition-colors cursor-pointer"
+                  >
+                    عدّ حرف {letterCountStats.letterLabel} في القرآن كاملاً
+                  </button>
+                )}
+                {targetJuzNumber && !targetSurahNumber && (
+                  <span className="text-[11px] text-text-muted">
+                    النطاق الحالي: {getJuzDisplayName(targetJuzNumber)}
+                  </span>
+                )}
+              </div>
+            </>
+          ) : null}
+        </section>
+      )}
+
       {/* 2. Fast Horizontal Filter Capsules (Diacritics / Phrases / Neighbors) */}
-      {searchType === 'text' && (
+      {searchType === 'text' && !targetLetter && (
         <QuickFilterCapsules
           query={query}
           allResults={results}
@@ -938,6 +1046,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       exactMatch={exactMatch}
                       wordPositionMode={wordPositionMode}
                       isRootSearch={isRootSearch}
+                      targetLetter={targetLetter}
+                      targetLetterCount={targetLetter ? letterCountStats?.ayahOccurrences.get(ayah.number) : undefined}
                     />
                   );
                 })}
@@ -968,8 +1078,37 @@ export const SearchView: React.FC<SearchViewProps> = ({
             )}
           </>
         ) : (
-          <div className="text-center p-12 bg-surface border border-border-default rounded-2xl text-text-muted shadow-xs">
-            لم يتم العثور على نتائج للبحث المحدد.
+          <div className="text-center p-8 sm:p-10 bg-surface border border-border-default rounded-2xl space-y-4 shadow-xs">
+            <div className="text-sm sm:text-base font-bold text-text-primary">
+              {isLetterCountLoading
+                ? 'جاري حساب مواضع الحرف في الرسم العثماني...'
+                : 'لم يتم العثور على نتائج مطابقة.'}
+            </div>
+            {!isLetterCountLoading && (
+              <>
+                <p className="text-xs text-text-muted max-w-md mx-auto leading-relaxed">
+                  يمكنك البحث بعبارات عربية طبيعية مثل هذه الأمثلة:
+                </p>
+                <div className="flex items-center justify-center gap-2 flex-wrap">
+                  {[
+                    'سورة يوسف حرف الجيم',
+                    'الرحمة في جزء عم',
+                    'الصبر في سورة البقرة',
+                    'البقرة آية 255',
+                    'جذر رحم',
+                  ].map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      onClick={() => onNewSearch(example)}
+                      className="px-3 py-1.5 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-default text-xs font-semibold text-text-primary hover:text-primary transition-colors cursor-pointer"
+                    >
+                      {example}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         )}
       </main>

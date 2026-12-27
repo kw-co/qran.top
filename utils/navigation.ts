@@ -15,9 +15,18 @@ export const openExternalLink = (e: React.MouseEvent<HTMLAnchorElement> | null, 
     window.dispatchEvent(event);
 };
 
+interface ViewTransitionHandle {
+    ready?: Promise<void>;
+    updateCallbackDone?: Promise<void>;
+    finished?: Promise<void>;
+    skipTransition?: () => void;
+}
+
 type ViewTransitionDocument = Document & {
-    startViewTransition?: (cb: () => void | Promise<void>) => { finished?: Promise<void> };
+    startViewTransition?: (cb: () => void | Promise<void>) => ViewTransitionHandle;
 };
+
+let activeViewTransition: ViewTransitionHandle | null = null;
 
 /**
  * Runs a DOM/state update inside the native View Transitions API when supported,
@@ -40,7 +49,27 @@ export const runViewTransition = (update: () => void | Promise<void>) => {
         document.visibilityState === 'visible'
     ) {
         try {
-            doc.startViewTransition(update);
+            // Skip any in-flight transition so rapid navigations don't stall or time out
+            if (activeViewTransition) {
+                try {
+                    activeViewTransition.skipTransition?.();
+                } catch {
+                    // Ignore if already finished/aborted
+                }
+                activeViewTransition = null;
+            }
+
+            const transition = doc.startViewTransition(update);
+            activeViewTransition = transition;
+
+            // Always swallow expected abort/timeout rejections from the View Transitions API
+            transition.ready?.catch(() => {});
+            transition.updateCallbackDone?.catch(() => {});
+            transition.finished?.catch(() => {}).finally(() => {
+                if (activeViewTransition === transition) {
+                    activeViewTransition = null;
+                }
+            });
             return;
         } catch {
             // Fall through to immediate update
@@ -52,8 +81,8 @@ export const runViewTransition = (update: () => void | Promise<void>) => {
 
 /**
  * Navigates to a hash route using the View Transitions API when supported,
- * awaiting the async hashchange + React paint frame (with a 120ms safety cap)
- * so the browser captures the real new view snapshot.
+ * awaiting the hashchange commit (with a 120ms safety cap and visibility guard)
+ * so slow renders or throttled frames never trigger a DOM update timeout.
  */
 export const navigateWithViewTransition = (targetHash: string) => {
     if (typeof window === 'undefined') return;
@@ -62,21 +91,34 @@ export const navigateWithViewTransition = (targetHash: string) => {
 
     runViewTransition(() => new Promise<void>((resolve) => {
         let settled = false;
+        let rafId: number | null = null;
         const finish = () => {
             if (settled) return;
             settled = true;
             window.removeEventListener('hashchange', onHashCommitted);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
             clearTimeout(safetyTimer);
+            if (rafId !== null) cancelAnimationFrame(rafId);
             resolve();
         };
 
         const onHashCommitted = () => {
-            requestAnimationFrame(() => requestAnimationFrame(finish));
+            if (document.visibilityState !== 'visible') {
+                finish();
+                return;
+            }
+            rafId = requestAnimationFrame(finish);
+        };
+
+        const onVisibilityChange = () => {
+            if (document.visibilityState !== 'visible') {
+                finish();
+            }
         };
 
         const safetyTimer = setTimeout(finish, 120);
         window.addEventListener('hashchange', onHashCommitted, { once: true });
+        document.addEventListener('visibilitychange', onVisibilityChange);
         window.location.hash = targetHash;
     }));
 };
-
