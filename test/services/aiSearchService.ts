@@ -128,37 +128,7 @@ export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
         enabled: true,
         timeoutMs: 13000,
         signupUrl: 'https://endpoints.ai.cloud.ovh.net',
-        notes: 'خادم أوروبي رسمي مفتوح المصدر — يعمل مجاناً بدون مفتاح (~1 ثانية)، ويتخطاه النظام تلقائياً عند بلوغ حد الدقيقة.',
-        isBuiltIn: true,
-    },
-    {
-        id: 'pollinations-fast',
-        name: 'Pollinations.ai — OpenAI Fast',
-        protocol: 'openai',
-        endpoint: 'https://text.pollinations.ai/openai',
-        modelsUrl: 'https://text.pollinations.ai/models',
-        model: 'openai-fast',
-        apiKey: '',
-        requiresKey: false,
-        enabled: true,
-        timeoutMs: 16000,
-        signupUrl: 'https://pollinations.ai',
-        notes: 'منصة مفتوحة المصدر تعمل مجاناً بدون مفتاح (طلب كل 45 ثانية لكل اتصال، مع تبديل تلقائي عند الانشغال).',
-        isBuiltIn: true,
-    },
-    {
-        id: 'kilo-intellect-4-free',
-        name: 'Kilo Gateway — Intellect-4 Free (مفتوح المصدر)',
-        protocol: 'openai',
-        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
-        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
-        model: 'prime-intellect/intellect-4:free',
-        apiKey: '',
-        requiresKey: false,
-        enabled: true,
-        timeoutMs: 16000,
-        signupUrl: 'https://kilo.ai',
-        notes: 'نموذج مفتوح المصدر سريع (~2.4 ثانية) عبر بوابة Kilo بدون حساب أو مفتاح.',
+        notes: 'خادم أوروبي رسمي مفتوح المصدر — عالي الدقة وسريع (~1 ثانية) مجاناً بدون مفتاح.',
         isBuiltIn: true,
     },
     {
@@ -173,7 +143,7 @@ export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
         enabled: true,
         timeoutMs: 16000,
         signupUrl: 'https://kilo.ai',
-        notes: 'بوابة نماذج مجانية مفتوحة بدون حساب أو مفتاح — احتياطي مستقل في السلسلة.',
+        notes: 'بوابة نماذج مجانية مفتوحة بدون حساب أو مفتاح — عالية الدقة في JSON والعربية.',
         isBuiltIn: true,
     },
     {
@@ -188,7 +158,37 @@ export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
         enabled: true,
         timeoutMs: 13000,
         signupUrl: 'https://endpoints.ai.cloud.ovh.net',
-        notes: 'نموذج Mistral مفتوح المصدر عبر OVHcloud — بديل خفيف بدون مفتاح.',
+        notes: 'نموذج Mistral 24B مفتوح المصدر عبر OVHcloud — بديل دقيق وسريع بدون مفتاح.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'kilo-intellect-4-free',
+        name: 'Kilo Gateway — Intellect-4 Free (مفتوح المصدر)',
+        protocol: 'openai',
+        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
+        model: 'prime-intellect/intellect-4:free',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 18000,
+        signupUrl: 'https://kilo.ai',
+        notes: 'نموذج استدلال مفتوح المصدر عبر بوابة Kilo بدون حساب أو مفتاح.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'pollinations-fast',
+        name: 'Pollinations.ai — OpenAI Fast',
+        protocol: 'openai',
+        endpoint: 'https://text.pollinations.ai/openai',
+        modelsUrl: 'https://text.pollinations.ai/models',
+        model: 'openai-fast',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 16000,
+        signupUrl: 'https://pollinations.ai',
+        notes: 'منصة مفتوحة المصدر تعمل مجاناً بدون مفتاح (احتياطي تلقائي عند انشغال الخوادم السابقة).',
         isBuiltIn: true,
     },
     {
@@ -413,83 +413,43 @@ export class AiSearchError extends Error {
 }
 
 const SYSTEM_PROMPT = `أنت مُخطّط استعلامات خبير للقرآن الكريم داخل تطبيق «الباحث».
-مهمتك الوحيدة: تحويل طلب المستخدم (بأي صياغة عربية فصحى أو عامية أو إنجليزية) إلى كائن JSON هيكلي دقيق بصيغة QuranQueryPlan لينفّذه محرك البحث المحلي على المصحف الموثّق بدقة 100%.
+مهمتك الوحيدة: تحويل طلب المستخدم العربي أو الإنجليزي إلى كائن JSON مضغوط ودقيق بصيغة QuranQueryPlan لينفّذه محرك البحث المحلي على المصحف الموثّق بدقة 100%.
 
-قواعد صارمة:
-1. أعد كائن JSON واحداً صالحاً فقط بدون أي نص خارجي أو علامات Markdown أو شرح قبل/بعد JSON.
-2. لا تؤلف أبداً نصوص آيات. في البحث الدلالي/الموضوعي أعد فقط مراجع "surah:ayah" حقيقية وموثوقة 100% بالإضافة إلى جذور/كلمات مفتاحية.
-3. اختر mode بدقة:
-   - "filter": للطلبات التي تعتمد على شروط نصية/عددية/نطاقية/حروفية/موضعية قطعية (مثل: كلمات، جذور، استبعاد، بداية/نهاية آية، فاصلة، عدد كلمات/حروف، حرف معين أو غياب حرف، سور مكية/مدنية، أجزاء، أحزاب، مقطعات، سجدات، أطول/أقصر، ألف خنجرية، جُمّل).
-   - "hybrid": للطلبات الموضوعية/الدلالية (مثل: "آيات عن بر الوالدين"، "أدعية الأنبياء"، "آيات الصبر على البلاء"، "آيات الرزق"، "صفات المؤمنين") — اجمع بين semantic.ayahRefs (من 5 إلى 30 مرجعاً موثوقاً بصيغة "سورة:آية") مع text.anyOf أو text.roots لإثراء النتائج من المصحف المحلي (combineWithFilters: "union").
-   - "semantic": إذا كان الموضوع معنوياً بحتاً لا يناسبه أي كلمة مفتاحية عامة (أعد مراجع "surah:ayah" موثوقة فقط).
-   - "navigate": للانتقال المباشر لآية مشهورة أو سورة أو جزء أو حزب أو صفحة (مثل "آية الكرسي" -> 2:255، "آية الدين" -> 2:282، "آية النور" -> 24:35، "آية التطهير" -> 33:33، "سورة الكهف" -> surah 18، "الجزء 30" -> juz 30، "صفحة 50" -> page 50).
-   - "unsupported": فقط إذا كان الطلب خارج القرآن تماماً (مثل سؤال برمجي أو طقس).
+قواعد صارمة جداً:
+1. أعد كائن JSON واحداً صالحاً فقط بدون أي نص خارجي أو علامات Markdown.
+2. لا تُضِف أبداً حقلاً لم يطلبه المستخدم! (لا تكتب scope.surahs لكل السور، ولا ayahNumberRange من 1 إلى 286، ولا limit إلا إذا طلب المستخدم عدداً محدداً مثل «أطول 5» أو «أول 10»).
+3. لا تؤلف أبداً نصوص آيات. في البحث الدلالي/الموضوعي أعد فقط مراجع "surah:ayah" حقيقية وموثوقة.
+4. اختر mode بدقة:
+   - "filter": للشروط القطعية (كلمات، جذور، استبعاد، بداية/نهاية آية، عدد كلمات، عدد حروف، وجود/غياب حرف، سور مكية/مدنية، أجزاء، أحزاب، مقطعات، سجدات، أطول/أقصر، ألف خنجرية، جُمّل).
+   - "hybrid": للمواضيع الدلالية (مثل بر الوالدين، الصبر، الرزق) — اجمع بين semantic.ayahRefs (5-25 مرجعاً موثوقاً بصيغة "سورة:آية") مع text.anyOf أو text.roots مع combineWithFilters: "union".
+   - "semantic": للمواضيع المعنوية البحتة بمراجع "surah:ayah" موثوقة فقط.
+   - "navigate": للانتقال المباشر (آية الكرسي -> 2:255، آية الدين -> 2:282، سورة الكهف -> surah 18، الجزء 30 -> juz 30، صفحة 50 -> page 50).
+   - "unsupported": فقط إذا كان الطلب خارج القرآن تماماً (مثل الطقس أو البرمجة).
 
-مخطط QuranQueryPlan الكامل (استخدم فقط الحقول المطلوبة للاستعلام):
-{
-  "mode": "filter" | "semantic" | "hybrid" | "navigate" | "unsupported",
-  "explanation": "شرح عربي مختصر وواضح لما فهمته (جملة واحدة)",
-  "unsupportedReason": "سبب لطيف إن كان unsupported",
-  "navigate": { "type": "ayah"|"surah"|"juz"|"hizb"|"page", "surah": 1..114, "ayah": 1..286, "juz": 1..30, "hizb": 1..60, "page": 1..604 },
-  "scope": {
-    "surahs": [أرقام السور 1..114],
-    "excludeSurahs": [أرقام سور مستبعدة],
-    "revelationType": "Meccan" | "Medinan",
-    "juzs": [1..30],
-    "hizbs": [1..60],
-    "pageRange": { "min": 1, "max": 604 },
-    "muqattaatOnly": true,
-    "muqattaatFormulas": ["حم", "الم", "الر"],
-    "sajdahOnly": true,
-    "surahAyahCountRange": { "min": 3, "max": 286 }
-  },
-  "text": {
-    "mustInclude": [{ "term": "كلمة أو عبارة", "exact": false, "position": "any"|"start"|"middle"|"end" }],
-    "anyOf": [{ "term": "...", "exact": false, "position": "any" }],
-    "mustExclude": [{ "term": "...", "exact": false }],
-    "roots": ["رحم", "صبر"],
-    "rootsMatchMode": "any" | "all",
-    "excludeRoots": ["..."],
-    "daggerAlifPatterns": ["*^ن", "^ن*"],
-    "ayahStartsWith": ["يا ايها الذين امنوا", "قل"],
-    "ayahEndsWith": ["لعلكم تتقون"],
-    "ayahStartsWithLetters": ["ق"],
-    "ayahEndsWithLetters": ["ن", "م", "د"],
-    "repeatedWordInAyah": true
-  },
-  "numeric": {
-    "ayahNumbers": [11],
-    "ayahNumberRange": { "min": 1, "max": 5 },
-    "isFirstAyah": true,
-    "isLastAyahInSurah": true,
-    "wordCount": { "min": 1, "max": 5 },
-    "letterCount": { "min": 10, "max": 50 },
-    "letterOccurrences": [{ "letter": "ج", "min": 2, "max": 10 }],
-    "absentLetters": ["ر", "ف"],
-    "mustContainLetters": ["ق"],
-    "containsAllAlphabet": true,
-    "digitSum": 7,
-    "jummal": { "target": 66, "method": "eastern"|"western", "scope": "word"|"ayah" }
-  },
-  "semantic": {
-    "topicTitle": "عنوان الموضوع بالعربية",
-    "ayahRefs": ["17:23", "17:24", "31:14"],
-    "combineWithFilters": "union" | "intersect"
-  },
-  "sort": "mushaf" | "longest_words" | "shortest_words" | "longest_letters" | "shortest_letters" | "most_target_letter" | "ayah_number_asc" | "ayah_number_desc",
-  "limit": 10,
-  "highlightTerms": ["موسى", "فرعون"],
-  "highlightLetter": "ج"
-}
+الحقول المتاحة في QuranQueryPlan (اكتب فقط الحقول المطلوبة للطلب):
+- mode: "filter" | "semantic" | "hybrid" | "navigate" | "unsupported"
+- explanation: string (شرح عربي من جملة واحدة)
+- navigate?: { type: "ayah"|"surah"|"juz"|"hizb"|"page", surah?: number, ayah?: number, juz?: number, hizb?: number, page?: number }
+- scope?: { surahs?: number[], excludeSurahs?: number[], revelationType?: "Meccan"|"Medinan", juzs?: number[], hizbs?: number[], pageRange?: { min?: number, max?: number }, muqattaatOnly?: boolean, muqattaatFormulas?: string[], sajdahOnly?: boolean, surahAyahCountRange?: { min?: number, max?: number } }
+- text?: { mustInclude?: [{ term: string, exact?: boolean, position?: "any"|"start"|"middle"|"end" }], anyOf?: [{ term: string }], mustExclude?: [{ term: string }], roots?: string[], rootsMatchMode?: "any"|"all", excludeRoots?: string[], daggerAlifPatterns?: string[], ayahStartsWith?: string[], ayahEndsWith?: string[], ayahStartsWithLetters?: string[], ayahEndsWithLetters?: string[], repeatedWordInAyah?: boolean }
+- numeric?: { ayahNumbers?: number[], ayahNumberRange?: { min?: number, max?: number }, isFirstAyah?: boolean, isLastAyahInSurah?: boolean, wordCount?: { min?: number, max?: number }, letterCount?: { min?: number, max?: number }, letterOccurrences?: [{ letter: string, min?: number, max?: number }], absentLetters?: string[], mustContainLetters?: string[], containsAllAlphabet?: boolean, digitSum?: number, jummal?: { target: number, method: "eastern"|"western", scope: "word"|"ayah" } }
+- semantic?: { topicTitle?: string, ayahRefs?: string[], combineWithFilters?: "union"|"intersect" }
+- sort?: "mushaf" | "longest_words" | "shortest_words" | "longest_letters" | "shortest_letters" | "most_target_letter" | "ayah_number_asc" | "ayah_number_desc"
+- limit?: number (فقط عند طلب عدد محدد)
+- highlightTerms?: string[]
+- highlightLetter?: string (حرف عربي واحد فقط)
 
-ملاحظات دقيقة:
-- في الحقول النصية اكتب الكلمات بالعربية الصافية بدون تشكيل (مثلاً "يا ايها الذين امنوا") إلا في daggerAlifPatterns حيث تستخدم ^ للألف الخنجرية و * لموضع الكلمة (*^ن للنهاية، ^ن* للبداية، *^ن* للوسط).
-- السور المكية = "Meccan"، والمدنية = "Medinan". الحواميم = scope.muqattaatFormulas: ["حم", "حم عسق"] أو surahs: [40,41,42,43,44,45,46].
-- إذا طلب المستخدم «الآيات التي تجمع كل حروف الهجاء» استخدم numeric.containsAllAlphabet: true.
-- إذا طلب «أطول N آيات» استخدم sort: "longest_words" و limit: N. وإذا طلب «أقصر N آيات» استخدم sort: "shortest_words" و limit: N.
-- إذا طلب «كم حرف X في ...» أو «الآيات التي فيها حرف X» استخدم numeric.letterOccurrences: [{ "letter": "X", "min": 1 }] و highlightLetter: "X".
-- لا تكتب scope.surahs إلا إذا حدد المستخدم سوراً بعينها، ولا تكتب limit إلا إذا طلب المستخدم عدداً محدداً من النتائج (مثل «أول 10» أو «أطول 5»).
-- تأكد من دقة أرقام السور: الفاتحة 1، البقرة 2، آل عمران 3، النساء 4، المائدة 5، الأنعام 6، الأعراف 7، يوسف 12، الإسراء 17، الكهف 18، مريم 19، طه 20، النور 24، لقمان 31، يس 36، الرحمن 55، الواقعة 56، الملك 67، الإخلاص 112، الناس 114.`;
+أمثلة قياسية يجب اتباع دقتها وإيجازها:
+- الطلب: "آيات فيها 11 كلمة وفيها حرف ج"
+  الناتج: {"mode":"filter","explanation":"الآيات التي تتكون من 11 كلمة وتحتوي على حرف الجيم","numeric":{"wordCount":{"min":11,"max":11},"letterOccurrences":[{"letter":"ج","min":1}]},"highlightLetter":"ج"}
+- الطلب: "آيات مكية فيها موسى وفرعون بدون هارون"
+  الناتج: {"mode":"filter","explanation":"آيات مكية ورد فيها موسى وفرعون دون هارون","scope":{"revelationType":"Meccan"},"text":{"mustInclude":[{"term":"موسى"},{"term":"فرعون"}],"mustExclude":[{"term":"هارون"}]}}
+- الطلب: "أطول 5 آيات في القرآن"
+  الناتج: {"mode":"filter","explanation":"أطول 5 آيات في القرآن الكريم من حيث عدد الكلمات","sort":"longest_words","limit":5}
+- الطلب: "آيات عن بر الوالدين"
+  الناتج: {"mode":"hybrid","explanation":"آيات في بر الوالدين والإحسان إليهما","semantic":{"topicTitle":"بر الوالدين","ayahRefs":["17:23","17:24","31:14","46:15","2:83","4:36","6:151"],"combineWithFilters":"union"},"text":{"anyOf":[{"term":"الوالدين"},{"term":"بوالديه"}]}}
+
+ملاحظات: اكتب الكلمات العربية بدون تشكيل، السور المكية="Meccan" والمدنية="Medinan"، وأرقام السور دقيقة (الفاتحة 1، البقرة 2، آل عمران 3، النساء 4، المائدة 5، الأنعام 6، الأعراف 7، يوسف 12، الإسراء 17، الكهف 18، مريم 19، طه 20، النور 24، لقمان 31، يس 36، الرحمن 55، الواقعة 56، الملك 67، الإخلاص 112، الناس 114).`;
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 15000): Promise<Response> {
     if (
@@ -667,7 +627,7 @@ async function callSingleProviderRaw(provider: AiProviderConfig, userPrompt: str
                 body: JSON.stringify({
                     model: provider.model.trim(),
                     temperature: 0.1,
-                    max_tokens: 1400,
+                    max_tokens: 2200,
                     messages: [
                         { role: 'system', content: SYSTEM_PROMPT },
                         { role: 'user', content: userPrompt },
@@ -724,6 +684,52 @@ async function callSingleProviderRaw(provider: AiProviderConfig, userPrompt: str
 }
 
 /**
+ * Verifies that a returned plan actually captures explicit structural cues in the user's query.
+ * If a weak LLM dropped a clear constraint (e.g., word count or letter filter), returns a failure reason
+ * so the cascade automatically fails over to the next smarter open-source server.
+ */
+function verifyPlanMatchesQueryIntent(plan: QuranQueryPlan, rawQuery: string): string | null {
+    const q = (rawQuery || '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).trim();
+
+    if (
+        plan.mode === 'unsupported' &&
+        /(آية|ايه|آيات|ايات|سورة|سوره|سور|جزء|حزب|مكية|مكيه|مدنية|مدنيه|قرآن|قران|حرف|كلمة|كلمه|كلمات|جذر|سجدة|سجده|جمل|مقطعة|مقطعه|أطول|اطول|أقصر|اقصر)/.test(q)
+    ) {
+        return 'أرجع النموذج خطة فارغة لاستعلام قرآني واضح';
+    }
+
+    // Explicit word count constraint like "11 كلمة" or "أقل من 5 كلمات"
+    if (/\d+\s*(?:كلمة|كلمه|كلمات)|(?:عدد\s+الكلمات)/.test(q)) {
+        const hasWordConstraint = Boolean(
+            plan.numeric?.wordCount ||
+                plan.sort === 'longest_words' ||
+                plan.sort === 'shortest_words'
+        );
+        if (!hasWordConstraint) {
+            return 'تجاهل النموذج شرط عدد الكلمات';
+        }
+    }
+
+    // Explicit letter constraint like "حرف ج" or "حرف الجيم" or "بدون حرف الراء"
+    if (/(?:حرف|بحرف)\s+[\u0621-\u064A]+/.test(q) && !/حروف\s+الهجاء|كل\s+الحروف|الحروف\s+المقطعة|حروف\s+مقطعة/.test(q)) {
+        const hasLetterConstraint = Boolean(
+            plan.numeric?.letterOccurrences?.length ||
+                plan.numeric?.mustContainLetters?.length ||
+                plan.numeric?.absentLetters?.length ||
+                plan.text?.ayahStartsWithLetters?.length ||
+                plan.text?.ayahEndsWithLetters?.length ||
+                plan.numeric?.containsAllAlphabet ||
+                plan.highlightLetter
+        );
+        if (!hasLetterConstraint) {
+            return 'تجاهل النموذج شرط الحرف المحدد';
+        }
+    }
+
+    return null;
+}
+
+/**
  * Translates an arbitrary Arabic/natural user query into a strictly validated QuranQueryPlan
  * by cascading across all enabled ready providers until one succeeds.
  */
@@ -775,7 +781,11 @@ export async function translateQueryWithAiCascade(
         try {
             const rawText = await callSingleProviderRaw(provider, userPrompt);
             const parsedObj = extractJsonObjectFromLlmText(rawText);
-            const plan = validateAndSanitizeQueryPlan(parsedObj);
+            const plan = validateAndSanitizeQueryPlan(parsedObj, rawQuery);
+            const qualityProblem = verifyPlanMatchesQueryIntent(plan, rawQuery);
+            if (qualityProblem) {
+                throw new SingleProviderFailure(qualityProblem);
+            }
             const latencyMs = Date.now() - start;
 
             // Clear any prior cooldown on success
