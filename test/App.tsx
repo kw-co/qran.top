@@ -25,22 +25,30 @@ import { navigateWithViewTransition } from './utils/navigation';
 import type { AiQueryExecutionResult } from './utils/aiQueryEngine';
 import { HIZB_INDEX } from './quranPartitions';
 
-const hasSavedGeminiKeySync = (): boolean => (safeLocalStorage.getItem('qran_gemini_api_key') || '').trim().length >= 10;
-
 const SidePanel = lazyRetry(() => import('./components/SidePanel'));
 const AudioPlayerBar = lazyRetry(() => import('./components/AudioPlayerBar'));
 const Toolbox = lazyRetry(() => import('./components/Toolbox'));
 const ExternalLinkModal = lazyRetry(() => import('./components/ExternalLinkModal'));
 const DownloadMushafModal = lazyRetry(() => import('./components/DownloadMushafModal'));
 const QuranSymbolInfoModal = lazyRetry(() => import('./components/QuranSymbolInfoModal'));
-const GeminiApiKeyModal = lazyRetry(() => import('./components/GeminiApiKeyModal'));
+const AiProvidersModal = lazyRetry(() => import('./components/AiProvidersModal'));
+
+export interface AiProviderRuntimeMeta {
+    providerName: string;
+    model: string;
+    latencyMs: number;
+    fellBack: boolean;
+    attemptsCount: number;
+}
 
 export interface AiSearchState {
     status: 'idle' | 'loading' | 'ready' | 'error' | 'unsupported';
     rawQuery: string;
     result: AiQueryExecutionResult | null;
+    activeProviderLabel?: string;
+    providerMeta?: AiProviderRuntimeMeta;
     errorMessage?: string;
-    isAuthError?: boolean;
+    needsProviderSetup?: boolean;
 }
 
 
@@ -347,21 +355,17 @@ const App: React.FC = () => {
         }
     };
 
-    // --- Gemini AI Search (BYOK -> Structured Query Plan -> Deterministic Local Execution) ---
+    // --- Multi-Provider Open-Source AI Search (Failover Cascade -> Deterministic Local Execution) ---
     const [aiSearchState, setAiSearchState] = useState<AiSearchState>({
         status: 'idle',
         rawQuery: '',
         result: null,
     });
-    const [isGeminiModalOpen, setIsGeminiModalOpen] = useState<boolean>(false);
+    const [isAiProvidersModalOpen, setIsAiProvidersModalOpen] = useState<boolean>(false);
     const [pendingAiQuery, setPendingAiQuery] = useState<string>('');
     const aiRequestIdRef = useRef<number>(0);
 
-    const executeAiSearchInternal = useCallback(async (
-        rawQuery: string,
-        overrideKey?: string,
-        overrideModel?: string
-    ) => {
+    const executeAiSearchInternal = useCallback(async (rawQuery: string) => {
         const trimmed = (rawQuery || '').trim();
         if (!trimmed) {
             showAppToast({
@@ -378,6 +382,7 @@ const App: React.FC = () => {
             status: 'loading',
             rawQuery: trimmed,
             result: null,
+            activeProviderLabel: 'جاري تجهيز سلسلة الخوادم المفتوحة...',
         });
 
         const targetHash = `#/search/ai/${encodeURIComponent(trimmed)}`;
@@ -386,38 +391,64 @@ const App: React.FC = () => {
         }
 
         try {
-            const [{ translateQueryWithGemini, GeminiSearchError }, { executeQuranQueryPlan }] = await Promise.all([
-                import('./services/geminiSearchService'),
+            const [{ translateQueryWithAiCascade, AiSearchError }, { executeQuranQueryPlan }] = await Promise.all([
+                import('./services/aiSearchService'),
                 import('./utils/aiQueryEngine'),
             ]);
             if (requestId !== aiRequestIdRef.current) return;
 
-            let plan;
+            let translation;
             try {
-                plan = await translateQueryWithGemini(trimmed, overrideKey, overrideModel);
+                translation = await translateQueryWithAiCascade(trimmed, {
+                    onAttempt: ({ provider, index, total }) => {
+                        if (requestId !== aiRequestIdRef.current) return;
+                        setAiSearchState((prev) => ({
+                            ...prev,
+                            activeProviderLabel:
+                                index === 0
+                                    ? `الاتصال بـ ${provider.name} (${index + 1}/${total})...`
+                                    : `تحويل تلقائي إلى ${provider.name} (${index + 1}/${total})...`,
+                        }));
+                    },
+                });
             } catch (err: any) {
                 if (requestId !== aiRequestIdRef.current) return;
                 setIsSearching(false);
-                if (err instanceof GeminiSearchError && err.code === 'NO_KEY') {
+                if (err instanceof AiSearchError && err.code === 'NO_PROVIDERS') {
                     setPendingAiQuery(trimmed);
-                    setIsGeminiModalOpen(true);
+                    setIsAiProvidersModalOpen(true);
+                    setAiSearchState({
+                        status: 'error',
+                        rawQuery: trimmed,
+                        result: null,
+                        errorMessage: err.message,
+                        needsProviderSetup: true,
+                    });
                     return;
                 }
-                const isAuthError = err instanceof GeminiSearchError && (err.code === 'INVALID_KEY' || err.code === 'MODEL_NOT_FOUND');
                 setAiSearchState({
                     status: 'error',
                     rawQuery: trimmed,
                     result: null,
                     errorMessage: err?.message || 'حدث خطأ أثناء تنفيذ البحث الذكي.',
-                    isAuthError,
+                    needsProviderSetup: err instanceof AiSearchError && err.code === 'ALL_FAILED',
                 });
                 return;
             }
             if (requestId !== aiRequestIdRef.current) return;
 
+            const plan = translation.plan;
+            const providerMeta = {
+                providerName: translation.providerName,
+                model: translation.model,
+                latencyMs: translation.latencyMs,
+                fellBack: translation.fellBack,
+                attemptsCount: translation.attempts.length,
+            };
+
             if (plan.mode === 'navigate' && plan.navigate) {
                 setIsSearching(false);
-                setAiSearchState({ status: 'idle', rawQuery: trimmed, result: null });
+                setAiSearchState({ status: 'idle', rawQuery: trimmed, result: null, providerMeta });
                 const nav = plan.navigate;
                 showAppToast({ message: plan.explanation, type: 'success' });
                 if (nav.type === 'ayah' && nav.surah && nav.ayah) {
@@ -442,6 +473,7 @@ const App: React.FC = () => {
                     status: 'unsupported',
                     rawQuery: trimmed,
                     result: null,
+                    providerMeta,
                     errorMessage: plan.unsupportedReason || plan.explanation,
                 });
                 return;
@@ -465,6 +497,7 @@ const App: React.FC = () => {
                 status: 'ready',
                 rawQuery: trimmed,
                 result: execResult,
+                providerMeta,
             });
             setIsSearching(false);
         } catch (err: any) {
@@ -480,13 +513,7 @@ const App: React.FC = () => {
     }, [allQuranData, fetchCustomEditionData, showAppToast]);
 
     const handleAiSearch = useCallback((rawQuery: string) => {
-        const trimmed = (rawQuery || '').trim();
-        if (!hasSavedGeminiKeySync()) {
-            setPendingAiQuery(trimmed);
-            setIsGeminiModalOpen(true);
-            return;
-        }
-        void executeAiSearchInternal(trimmed);
+        void executeAiSearchInternal((rawQuery || '').trim());
     }, [executeAiSearchInternal]);
 
     useEffect(() => {
@@ -662,9 +689,9 @@ const App: React.FC = () => {
                             handleSearch={handleSearch}
                             handleAiSearch={handleAiSearch}
                             aiSearchState={aiSearchState}
-                            onOpenGeminiModal={(q) => {
+                            onOpenAiProvidersModal={(q) => {
                                 setPendingAiQuery(q || '');
-                                setIsGeminiModalOpen(true);
+                                setIsAiProvidersModalOpen(true);
                             }}
                             handleSaveItem={handleSaveItem as (item: SavedItem) => void}
                             handleSearchByAyahNumber={handleSearchByAyahNumber}
@@ -721,27 +748,26 @@ const App: React.FC = () => {
                             currentPath={currentPath}
                         />}
                         {externalLinkUrl && <ExternalLinkModal url={externalLinkUrl} onClose={() => setExternalLinkUrl(null)} />}
-                        {isGeminiModalOpen && (
-                            <GeminiApiKeyModal
-                                isOpen={isGeminiModalOpen}
+                        {isAiProvidersModalOpen && (
+                            <AiProvidersModal
+                                isOpen={isAiProvidersModalOpen}
                                 pendingQuery={pendingAiQuery}
-                                onClose={() => setIsGeminiModalOpen(false)}
-                                onSaved={(savedKey, savedModel) => {
-                                    setIsGeminiModalOpen(false);
+                                onClose={() => setIsAiProvidersModalOpen(false)}
+                                onReady={() => {
+                                    setIsAiProvidersModalOpen(false);
                                     const q = pendingAiQuery.trim();
                                     setPendingAiQuery('');
                                     if (q) {
                                         showAppToast({
-                                            message: 'تم حفظ مفتاح Gemini — جاري تنفيذ بحثك الذكي الآن...',
+                                            message: 'تم تجهيز خوادم البحث الذكي — جاري تنفيذ طلبك الآن...',
                                             type: 'success',
                                         });
-                                        void executeAiSearchInternal(q, savedKey, savedModel);
+                                        void executeAiSearchInternal(q);
                                     } else {
                                         showAppToast({
-                                            message: 'تم حفظ مفتاح Gemini بنجاح — اكتب طلبك واضغط زر «ذكي ✨»',
+                                            message: 'تم تحديث إعدادات خوادم البحث الذكي بنجاح',
                                             type: 'success',
                                         });
-                                        document.getElementById('search-quran-input')?.focus();
                                     }
                                 }}
                             />

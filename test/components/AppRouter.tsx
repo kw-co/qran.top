@@ -65,7 +65,7 @@ interface AppRouterProps {
     handleSearch: (query: string, sourceEdition?: string, position?: { surah: number; ayah: number; wordIndex: number; }) => void;
     handleAiSearch?: (query: string) => void;
     aiSearchState?: AiSearchState;
-    onOpenGeminiModal?: (pendingQuery?: string) => void;
+    onOpenAiProvidersModal?: (pendingQuery?: string) => void;
     handleSaveItem: (item: SavedItem) => void;
     handleSearchByAyahNumber: (num: number) => void;
     currentlyPlayingAyahGlobalNumber: number | null;
@@ -96,7 +96,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         handleDeleteCollection, handleDeleteSavedItem, updateItemNotes, 
         handleReorderItems, handleMoveItem, handleClearAll,
         handleExportNotebook,
-        handleImportNotebook, handleSearch, handleAiSearch, aiSearchState, onOpenGeminiModal, handleSaveItem,
+        handleImportNotebook, handleSearch, handleAiSearch, aiSearchState, onOpenAiProvidersModal, handleSaveItem,
         handleSearchByAyahNumber, currentlyPlayingAyahGlobalNumber, playbackInfo, handleStartPlayback, handlePlayPause,
         hizbQuarterStartMap, setIsSearching, performSearchByAyahNumberAsync, performSearchByJummalAsync, performSearchByUthmaniStatAsync, performSearchAsync,
         setIsSidePanelOpen
@@ -868,14 +868,19 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                                 </div>
                                 <div className="space-y-1.5">
                                     <h2 className="text-base sm:text-lg font-bold text-text-primary">
-                                        جاري تحليل طلبك عبر Gemini...
+                                        جاري تحليل طلبك بالبحث الذكي...
                                     </h2>
                                     <p className="text-xs sm:text-sm text-text-secondary">
                                         «{aiSearchRouteQuery}»
                                     </p>
                                 </div>
-                                <div className="flex items-center justify-center gap-2 text-xs text-text-muted pt-1">
-                                    <div className="w-4 h-4 border-2 border-accent/30 border-t-accent rounded-full animate-spin" />
+                                <div className="flex flex-col items-center justify-center gap-1.5 text-xs text-text-muted pt-1">
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-4 h-4 border-2 border-accent/30 border-t-accent rounded-full animate-spin" />
+                                        <span className="font-semibold text-accent-text">
+                                            {aiSearchState.activeProviderLabel || 'جاري الاتصال بأقرب خادم مفتوح المصدر...'}
+                                        </span>
+                                    </div>
                                     <span>ترجمة الاستعلام ثم فلترة المصحف محلياً بدقة 100%</span>
                                 </div>
                             </div>
@@ -895,8 +900,8 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                                         ? 'تعذر تحويل الطلب إلى بحث قرآني'
                                         : 'تعذر إتمام البحث الذكي'}
                                 </h2>
-                                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed max-w-md mx-auto">
-                                    {aiSearchState.errorMessage || 'حدث خطأ غير متوقع أثناء الاتصال بـ Gemini.'}
+                                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed max-w-lg mx-auto whitespace-pre-line">
+                                    {aiSearchState.errorMessage || 'حدث خطأ غير متوقع أثناء الاتصال بخوادم الذكاء الاصطناعي.'}
                                 </p>
                                 <div className="flex items-center justify-center gap-2 flex-wrap pt-2">
                                     {handleAiSearch && aiSearchRouteQuery && (
@@ -908,13 +913,13 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                                             إعادة المحاولة
                                         </button>
                                     )}
-                                    {aiSearchState.isAuthError && onOpenGeminiModal && (
+                                    {aiSearchState.needsProviderSetup && onOpenAiProvidersModal && (
                                         <button
                                             type="button"
-                                            onClick={() => onOpenGeminiModal(aiSearchRouteQuery)}
+                                            onClick={() => onOpenAiProvidersModal(aiSearchRouteQuery)}
                                             className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
                                         >
-                                            تعديل مفتاح Gemini
+                                            إعداد سريع / مفتاح مجاني
                                         </button>
                                     )}
                                     {aiSearchRouteQuery && (
@@ -930,7 +935,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                                         href="#/settings?tab=ai"
                                         className="px-3.5 py-2 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border-default text-text-secondary text-xs font-bold transition-colors"
                                     >
-                                        إعدادات الذكاء الاصطناعي
+                                        إدارة مصادر الخوادم
                                     </a>
                                 </div>
                             </div>
@@ -949,12 +954,13 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                             searchEdition={aiRes.searchEdition}
                             aiSearchResult={aiRes}
                             aiRawQuery={aiSearchRouteQuery}
+                            aiProviderMeta={aiSearchState.providerMeta}
                             onRunOfflineFallbackSearch={(q) => handleSearch(q)}
                         />
                     );
                 }
 
-                // Direct URL revisit without re-burning Gemini quota automatically
+                // Direct URL revisit without re-firing network request automatically on browser Back
                 return (
                     <div className="w-full max-w-2xl mx-auto px-4 py-10" dir="rtl">
                         <div className="bg-surface border border-accent/30 rounded-2xl p-6 text-center shadow-xs space-y-4">
@@ -974,7 +980,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                                         onClick={() => handleAiSearch(aiSearchRouteQuery)}
                                         className="px-5 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-sm font-bold transition-colors cursor-pointer"
                                     >
-                                        تشغيل البحث عبر Gemini ✨
+                                        تشغيل البحث الذكي ✨
                                     </button>
                                 )}
                                 {aiSearchRouteQuery && (

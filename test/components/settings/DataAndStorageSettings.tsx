@@ -130,6 +130,7 @@ const DataAndStorageSettings: React.FC = () => {
                 'qran_offline_data_version',
                 'qran_app_auto_cache_audio',
                 'qran_app_audio_edition',
+                'qran_ai_providers_v1',
                 'qran_gemini_api_key',
                 'qran_gemini_model',
             ];
