@@ -6,6 +6,7 @@ import { useSettingsContext } from '../contexts/SettingsContext';
 import { useJummalEngine } from '../utils/jummalLoader';
 import { ROTATING_SEARCH_HINTS } from '../utils/naturalSearch';
 import SearchHelpPanel from './SearchHelpPanel';
+import { convertQwertyToArabicInput } from '../utils/arabicKeyboard';
 
 interface SearchFormProps {
     onSearch: (query: string) => void;
@@ -47,6 +48,10 @@ const SearchForm: React.FC<SearchFormProps> = ({
     const [isInputFocused, setIsInputFocused] = useState(false);
     const [hintIndex, setHintIndex] = useState(0);
     const [dropdownScope, setDropdownScope] = useState<'word' | 'ayah'>('word');
+    const [autoArabicPaused, setAutoArabicPaused] = useState(false);
+    const [wasAutoConverted, setWasAutoConverted] = useState(false);
+    const rawEnglishBufferRef = useRef<string>('');
+    const capsLockActiveRef = useRef<boolean>(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -126,10 +131,11 @@ const SearchForm: React.FC<SearchFormProps> = ({
 
     React.useEffect(() => {
         setQuery(initialQuery);
+        setWasAutoConverted(false);
+        rawEnglishBufferRef.current = '';
     }, [initialQuery]);
 
-    const handleInputChange = (val: string) => {
-        setQuery(val);
+    const dispatchInputEffects = (val: string) => {
         const hasJummalMatch = enableJummal && jummalEngine
             ? jummalEngine.calculateQueryUthmaniJummal(val, uthmaniData, simpleCleanData) !== null
             : false;
@@ -140,10 +146,111 @@ const SearchForm: React.FC<SearchFormProps> = ({
         window.dispatchEvent(new CustomEvent('quran-live-search', { detail: { query: val } }));
     };
 
+    const handleInputChange = (rawVal: string, selectionStart: number | null = null) => {
+        if (!rawVal) {
+            setWasAutoConverted(false);
+            setAutoArabicPaused(false);
+            rawEnglishBufferRef.current = '';
+            setQuery('');
+            dispatchInputEffects('');
+            return;
+        }
+
+        if (autoArabicPaused) {
+            setQuery(rawVal);
+            dispatchInputEffects(rawVal);
+            return;
+        }
+
+        const converted = convertQwertyToArabicInput(rawVal, selectionStart, {
+            capsLockActive: capsLockActiveRef.current,
+        });
+
+        if (converted.changed) {
+            if (rawVal.startsWith(query)) {
+                const appended = rawVal.slice(query.length);
+                rawEnglishBufferRef.current = wasAutoConverted
+                    ? rawEnglishBufferRef.current + appended
+                    : query + appended;
+            } else {
+                rawEnglishBufferRef.current = rawVal;
+            }
+            setWasAutoConverted(true);
+            setQuery(converted.value);
+            if (converted.selectionStart !== null) {
+                const nextCaret = converted.selectionStart;
+                requestAnimationFrame(() => {
+                    const el = inputRef.current;
+                    if (el && document.activeElement === el) {
+                        el.setSelectionRange(nextCaret, nextCaret);
+                    }
+                });
+            }
+            dispatchInputEffects(converted.value);
+            return;
+        }
+
+        // User typed Arabic, space, digit, or pressed backspace
+        if (wasAutoConverted) {
+            if (rawVal.length < query.length) {
+                const diff = query.length - rawVal.length;
+                rawEnglishBufferRef.current = rawEnglishBufferRef.current.slice(
+                    0,
+                    Math.max(0, rawEnglishBufferRef.current.length - diff)
+                );
+            } else if (rawVal.startsWith(query)) {
+                rawEnglishBufferRef.current += rawVal.slice(query.length);
+            } else {
+                setWasAutoConverted(false);
+                rawEnglishBufferRef.current = '';
+            }
+        }
+
+        setQuery(rawVal);
+        dispatchInputEffects(rawVal);
+    };
+
+    const handleKeepEnglish = () => {
+        const restored = rawEnglishBufferRef.current || query;
+        setAutoArabicPaused(true);
+        setWasAutoConverted(false);
+        setQuery(restored);
+        dispatchInputEffects(restored);
+        requestAnimationFrame(() => {
+            const el = inputRef.current;
+            if (el) {
+                el.focus();
+                el.setSelectionRange(restored.length, restored.length);
+            }
+        });
+    };
+
+    const handleResumeAutoArabic = () => {
+        setAutoArabicPaused(false);
+        const converted = convertQwertyToArabicInput(query, query.length, {
+            capsLockActive: capsLockActiveRef.current,
+        });
+        if (converted.changed) {
+            rawEnglishBufferRef.current = query;
+            setWasAutoConverted(true);
+            setQuery(converted.value);
+            dispatchInputEffects(converted.value);
+            requestAnimationFrame(() => {
+                const el = inputRef.current;
+                if (el) {
+                    el.focus();
+                    el.setSelectionRange(converted.value.length, converted.value.length);
+                }
+            });
+        }
+    };
+
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         const trimmed = query.trim();
         if (trimmed) {
+            setWasAutoConverted(false);
+            rawEnglishBufferRef.current = '';
             window.dispatchEvent(new CustomEvent('quran-live-search', { detail: { query: '' } }));
             let newRecent = [trimmed, ...recentSearches.filter(s => s !== trimmed)];
             if (newRecent.length > 10) newRecent = newRecent.slice(0, 10);
@@ -159,6 +266,8 @@ const SearchForm: React.FC<SearchFormProps> = ({
     const handleSelectNumberOption = (searchCommand: string, displayNum: number | string) => {
         const displayStr = String(displayNum);
         setQuery(displayStr);
+        setWasAutoConverted(false);
+        rawEnglishBufferRef.current = '';
         setShowDropdown(false);
         window.dispatchEvent(new CustomEvent('quran-live-search', { detail: { query: '' } }));
         let newRecent = [displayStr, ...recentSearches.filter(s => s !== displayStr)];
@@ -172,6 +281,8 @@ const SearchForm: React.FC<SearchFormProps> = ({
     
     const handleSelectRecent = (text: string) => {
         setQuery(text);
+        setWasAutoConverted(false);
+        rawEnglishBufferRef.current = '';
         setShowDropdown(false);
         window.dispatchEvent(new CustomEvent('quran-live-search', { detail: { query: '' } }));
         let newRecent = [text, ...recentSearches.filter(s => s !== text)];
@@ -326,8 +437,14 @@ const SearchForm: React.FC<SearchFormProps> = ({
                         name="q"
                         type="search"
                         autoComplete="off"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         value={query}
-                        onChange={(e) => handleInputChange(e.target.value)}
+                        onKeyDown={(e) => {
+                            capsLockActiveRef.current = typeof e.getModifierState === 'function' ? e.getModifierState('CapsLock') : false;
+                        }}
+                        onChange={(e) => handleInputChange(e.target.value, e.target.selectionStart)}
                         onFocus={() => {
                             setIsInputFocused(true);
                             setShowHelpPanel(false);
@@ -368,6 +485,8 @@ const SearchForm: React.FC<SearchFormProps> = ({
                         onClick={() => {
                             setShowDropdown(false);
                             setShowHelpPanel(false);
+                            setWasAutoConverted(false);
+                            rawEnglishBufferRef.current = '';
                             const trimmed = query.trim();
                             if (trimmed) {
                                 const newRecent = [trimmed, ...recentSearches.filter(s => s !== trimmed)].slice(0, 8);
@@ -396,6 +515,29 @@ const SearchForm: React.FC<SearchFormProps> = ({
                 />
                 {showDropdown && !showHelpPanel && (
                     <div ref={dropdownRef} dir="rtl" className="absolute top-full left-0 right-0 mt-2 bg-surface border border-border-default rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto">
+                        {(wasAutoConverted || autoArabicPaused) && query.length > 0 && (
+                            <div className="px-3 py-1.5 bg-primary/8 border-b border-border-subtle flex items-center justify-between gap-2 text-[11px]">
+                                <span className="text-text-secondary font-medium truncate">
+                                    {autoArabicPaused
+                                        ? '⌨️ التحويل التلقائي للعربية متوقف مؤقتاً'
+                                        : '⌨️ تم تحويل الحروف تلقائياً من الإنجليزية للعربية'}
+                                </span>
+                                <button
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        if (autoArabicPaused) {
+                                            handleResumeAutoArabic();
+                                        } else {
+                                            handleKeepEnglish();
+                                        }
+                                    }}
+                                    className="shrink-0 px-2 py-0.5 rounded-md bg-surface hover:bg-surface-hover border border-border-default text-primary font-bold transition-colors cursor-pointer"
+                                >
+                                    {autoArabicPaused ? 'تحويل للعربية' : 'إبقاء الإنجليزية'}
+                                </button>
+                            </div>
+                        )}
                         {(isDaggerAlifInput || hasWildcardPosition) && (
                             <button
                                 type="button"
