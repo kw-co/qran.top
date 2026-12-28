@@ -980,6 +980,8 @@ const SYSTEM_PROMPT = `أنت مُخطّط استعلامات خبير للقر�
   الناتج: {"mode":"filter","explanation":"آيات مكية ورد فيها موسى وفرعون دون هارون","scope":{"revelationType":"Meccan"},"text":{"mustInclude":[{"term":"موسى"},{"term":"فرعون"}],"mustExclude":[{"term":"هارون"}]}}
 - الطلب: "أطول 5 آيات في القرآن"
   الناتج: {"mode":"filter","explanation":"أطول 5 آيات في القرآن الكريم من حيث عدد الكلمات","sort":"longest_words","limit":5}
+- الطلب: "الآية فيها الأحرف التالية ن ج م"
+  الناتج: {"mode":"filter","explanation":"الآيات التي تحتوي على حروف النون والجيم والميم","numeric":{"mustContainLetters":["ن","ج","م"]}}
 - الطلب: "آيات عن بر الوالدين"
   الناتج: {"mode":"hybrid","explanation":"آيات في بر الوالدين والإحسان إليهما","semantic":{"topicTitle":"بر الوالدين","ayahRefs":["17:23","17:24","31:14","46:15","2:83","4:36","6:151"],"combineWithFilters":"union"},"text":{"anyOf":[{"term":"الوالدين"},{"term":"بوالديه"}]}}
 
