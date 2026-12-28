@@ -177,6 +177,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
       diacritic: initialFilters.diacritic,
       exact: initialFilters.exact,
       pos: initialFilters.pos,
+      preserveOrder: Boolean(aiSearchResult),
     }
   );
 
@@ -184,7 +185,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
   // Sync URL hash with search query, filters and settings so sharing the link reproduces the exact state
   useEffect(() => {
-    if (searchType === 'number') return;
+    if (searchType === 'number' || aiSearchResult) return;
     const currentSyncKey = `${query}|${correctedQuery || ''}|${Boolean(isRootSearch)}`;
     if (prevUrlSyncKeyRef.current !== currentSyncKey) {
       prevUrlSyncKeyRef.current = currentSyncKey;
@@ -225,7 +226,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
       // ignore
     }
   }, [
-    query, correctedQuery,
+    query, correctedQuery, aiSearchResult,
     searchType, isRootSearch, targetSurahNumber, position,
     exactMatch, wordPositionMode, activePhraseFilter, activeDiacriticFilter
   ]);
@@ -265,12 +266,12 @@ export const SearchView: React.FC<SearchViewProps> = ({
     setInResultsFilter('');
     setActiveJummalCleanWords([]);
     setShowAllJummalCapsules(false);
-  }, [query, numericMode, searchRangeMax, jummalMethod, jummalScope]);
+  }, [query, aiRawQuery, numericMode, searchRangeMax, jummalMethod, jummalScope]);
 
   // Reset pagination whenever query, filters or sorting change
   useEffect(() => {
     setVisibleCount(INITIAL_BATCH_SIZE);
-  }, [query, correctedQuery, activePhraseFilter, activeDiacriticFilter, activeMuqattaatFilter, exactMatch, wordPositionMode, searchType, isRootSearch, inResultsFilter, numericMode, searchRangeMax, jummalMethod, jummalScope, activeJummalCleanWords]);
+  }, [query, aiRawQuery, correctedQuery, activePhraseFilter, activeDiacriticFilter, activeMuqattaatFilter, exactMatch, wordPositionMode, searchType, isRootSearch, inResultsFilter, numericMode, searchRangeMax, jummalMethod, jummalScope, activeJummalCleanWords]);
 
   const sortedJummalWords = useMemo(() => {
     if (!jummalMatchedWords || jummalMatchedWords.length === 0) return [];
@@ -487,7 +488,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   }, [currentlyPlayingAyahGlobalNumber, followPlayingAyah, filteredResults, visibleCount]);
 
   const handleSaveSearch = () => {
-    const queryToSave = correctedQuery || query;
+    const queryToSave = aiRawQuery || correctedQuery || query;
     if (queryToSave) onSaveSearch({ type: 'search', id: queryToSave, query: queryToSave, createdAt: Date.now() });
   };
 
@@ -540,7 +541,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
         const blob = new Blob([textToDownload], { type: 'text/plain;charset=utf-8' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        const safeQuery = String(correctedQuery || query || '').replace(/[^a-zA-Z0-9-ء-ي ]/g, "").trim() || 'results';
+        const safeQuery = String(aiRawQuery || correctedQuery || query || '').replace(/[^a-zA-Z0-9-ء-ي ]/g, "").trim() || 'results';
         link.download = `qran-top-search-${safeQuery}.txt`;
         document.body.appendChild(link);
         link.click();
@@ -1091,7 +1092,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               <div className="p-8 text-center bg-surface border border-border-default rounded-2xl space-y-3 shadow-xs">
                 <div className="text-3xl">🔍</div>
                 <div className="text-base font-bold text-text-primary">
-                  لا توجد آيات تحتوي على "{inResultsFilter}" ضمن نتائج البحث الحالية عن "{query}"
+                  لا توجد آيات تحتوي على "{inResultsFilter}" ضمن نتائج البحث الحالية عن "{aiRawQuery || query}"
                 </div>
                 <p className="text-xs text-text-muted">
                   يمكنك إلغاء التصفية للعودة لكافة النتائج ({displayedResults.length} آية)، أو الضغط على مفتاح الإدخال للبحث عنها في كامل المصحف الشريف.
