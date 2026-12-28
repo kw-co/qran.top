@@ -21,13 +21,51 @@ import { getDigitSumBreakdown } from '../utils/digitSum';
 import { UnifiedPageBadge, UnifiedJuzBadge, UnifiedHizbBadge, UnifiedAyahBadge } from './QuranUnifiedBadges';
 import { normalizeUthmaniLetter, getArabicLetterLabel } from '../utils/naturalSearch';
 
-const COMBINING_MARKS_REGEX = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/;
+const COMBINING_MARKS_REGEX = /[\u0610-\u061A\u064B-\u065F\u0670\u0653\u0654\u0655\u06D6-\u06ED\u08D3-\u08FF\u0640]/;
+const COMBINING_MARKS_STRIP_REGEX = /[\u0610-\u061A\u064B-\u065F\u0670\u0653\u0654\u0655\u06D6-\u06ED\u08D3-\u08FF\u0640]/g;
+const NON_CONNECTING_TO_LEFT = new Set(['ا', 'أ', 'إ', 'آ', 'ٱ', 'ء', 'ٴ', 'د', 'ذ', 'ر', 'ز', 'و', 'ؤ', 'ة']);
+const IS_ARABIC_BASE_LETTER = /[\u0621-\u063A\u0641-\u064A\u0671-\u06D3\u06EE-\u06EF]/;
 
-const renderWordWithTargetLetter = (word: string, targetLetter: string): React.ReactNode => {
-    const normalizedTarget = normalizeUthmaniLetter(targetLetter) || targetLetter;
-    if (!word || !normalizedTarget) return word;
+export const MULTI_LETTER_HIGHLIGHT_STYLES = [
+    {
+        text: 'text-emerald-600 dark:text-emerald-400 font-bold',
+        pill: 'bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-300',
+    },
+    {
+        text: 'text-amber-600 dark:text-amber-400 font-bold',
+        pill: 'bg-amber-500/12 border-amber-500/30 text-amber-700 dark:text-amber-300',
+    },
+    {
+        text: 'text-sky-600 dark:text-sky-400 font-bold',
+        pill: 'bg-sky-500/12 border-sky-500/30 text-sky-700 dark:text-sky-300',
+    },
+    {
+        text: 'text-rose-600 dark:text-rose-400 font-bold',
+        pill: 'bg-rose-500/12 border-rose-500/30 text-rose-700 dark:text-rose-300',
+    },
+    {
+        text: 'text-violet-600 dark:text-violet-400 font-bold',
+        pill: 'bg-violet-500/12 border-violet-500/30 text-violet-700 dark:text-violet-300',
+    },
+    {
+        text: 'text-orange-600 dark:text-orange-400 font-bold',
+        pill: 'bg-orange-500/12 border-orange-500/30 text-orange-700 dark:text-orange-300',
+    },
+] as const;
 
-    const clusters: { text: string; isMatch: boolean }[] = [];
+const renderWordWithTargetLetters = (word: string, targetLetters: string[]): React.ReactNode => {
+    if (!word || targetLetters.length === 0) return word;
+
+    const letterColorMap = new Map<string, number>();
+    targetLetters.forEach((letter, idx) => {
+        const norm = normalizeUthmaniLetter(letter) || letter;
+        if (norm && !letterColorMap.has(norm)) {
+            letterColorMap.set(norm, idx % MULTI_LETTER_HIGHLIGHT_STYLES.length);
+        }
+    });
+    if (letterColorMap.size === 0) return word;
+
+    const clusters: { text: string; colorIdx: number }[] = [];
     let i = 0;
     while (i < word.length) {
         const ch = word[i];
@@ -37,26 +75,53 @@ const renderWordWithTargetLetter = (word: string, targetLetter: string): React.R
             cluster += word[i];
             i += 1;
         }
-        const isMatch = normalizeUthmaniLetter(ch) === normalizedTarget;
-        clusters.push({ text: cluster, isMatch });
+        const normCh = normalizeUthmaniLetter(ch);
+        const colorIdx = normCh && letterColorMap.has(normCh) ? (letterColorMap.get(normCh) as number) : -1;
+        clusters.push({ text: cluster, colorIdx });
     }
 
-    if (!clusters.some((c) => c.isMatch)) return word;
+    if (!clusters.some((c) => c.colorIdx !== -1)) return word;
+
+    const segments: { text: string; colorIdx: number }[] = [];
+    for (const c of clusters) {
+        const prev = segments[segments.length - 1];
+        if (prev && prev.colorIdx === c.colorIdx) {
+            prev.text += c.text;
+        } else {
+            segments.push({ text: c.text, colorIdx: c.colorIdx });
+        }
+    }
+
+    const ZWJ = '\u200D';
 
     return (
         <>
-            {clusters.map((c, idx) =>
-                c.isMatch ? (
-                    <span
-                        key={idx}
-                        className="text-primary font-bold bg-accent/30 rounded-[2px]"
-                    >
-                        {c.text}
-                    </span>
-                ) : (
-                    <React.Fragment key={idx}>{c.text}</React.Fragment>
-                )
-            )}
+            {segments.map((seg, idx) => {
+                let needsLeadingZWJ = false;
+                if (idx > 0) {
+                    const prevLast = segments[idx - 1].text.replace(COMBINING_MARKS_STRIP_REGEX, '').slice(-1);
+                    if (prevLast && !NON_CONNECTING_TO_LEFT.has(prevLast) && IS_ARABIC_BASE_LETTER.test(prevLast)) {
+                        needsLeadingZWJ = true;
+                    }
+                }
+                let needsTrailingZWJ = false;
+                if (idx < segments.length - 1) {
+                    const curLast = seg.text.replace(COMBINING_MARKS_STRIP_REGEX, '').slice(-1);
+                    if (curLast && !NON_CONNECTING_TO_LEFT.has(curLast) && IS_ARABIC_BASE_LETTER.test(curLast)) {
+                        needsTrailingZWJ = true;
+                    }
+                }
+                const displayText = `${needsLeadingZWJ ? ZWJ : ''}${seg.text}${needsTrailingZWJ ? ZWJ : ''}`;
+
+                if (seg.colorIdx !== -1) {
+                    return (
+                        <span key={idx} className={MULTI_LETTER_HIGHLIGHT_STYLES[seg.colorIdx].text}>
+                            {displayText}
+                        </span>
+                    );
+                }
+                return <span key={idx}>{displayText}</span>;
+            })}
         </>
     );
 };
@@ -101,6 +166,7 @@ interface SearchResultItemProps {
     wordPositionMode?: WordPositionMode;
     isRootSearch?: boolean;
     targetLetter?: string;
+    targetLetters?: string[];
     targetLetterCount?: number;
 }
 
@@ -112,8 +178,13 @@ const cleanVoweledWord = cleanVoweledText;
     resultIndex, simpleAyahText, onUthmaniWordClick, onSaveAyah, onCopyAyah, onPlayAyah, copiedAyah,
     imlaeiSimpleData, simpleCleanData, uthmaniData, isDigitSum, targetAyahNumber, numericMode, searchRangeMax, jummalMethod, zaytounaWesternTarget, jummalScope, activeJummalCleanWords, inResultsFilter,
     activeDiacriticFilter, activePhraseFilter, exactMatch, wordPositionMode = 'any', isRootSearch,
-    targetLetter, targetLetterCount
+    targetLetter, targetLetters, targetLetterCount
 }) => {
+    const activeTargetLetters = useMemo(() => {
+        if (targetLetters && targetLetters.length > 0) return targetLetters;
+        if (targetLetter) return [targetLetter];
+        return [];
+    }, [targetLetters, targetLetter]);
     const { wordClickBehavior, enableWordAudio, enableMorphology, showMuqattaatInSearch, highlightHaMeem, highlightNoorani, highlightNooraniIncludeWaw, highlightNooraniIncludeTaaMarbuta } = useSettingsContext();
 
     const [activeWordPopover, setActiveWordPopover] = useState<{
@@ -570,12 +641,14 @@ const cleanVoweledWord = cleanVoweledText;
                         <mark className={`bg-primary/25 text-text-primary font-bold px-1.5 py-0.5 rounded-md ring-2 ring-primary shadow-xs animate-pulse inline-block ${isPulsing ? 'animate-highlight-pulse' : ''}`} title={`مطابقة التصفية: ${inResultsFilter}`}>
                             {word}
                         </mark>
-                    ) : targetLetter ? (
-                        <span className={isPulsing ? 'animate-highlight-pulse rounded-sm' : ''}>
-                            {renderWordWithTargetLetter(word, targetLetter)}
-                        </span>
                     ) : isMatch ? (
-                        <mark className={`bg-accent/25 text-text-primary font-bold px-1 py-0.5 rounded-md ring-1 ring-accent/40 ${isPulsing ? 'animate-highlight-pulse' : ''}`}>{word}</mark>
+                        <mark className={`bg-accent/25 text-text-primary font-bold px-1 py-0.5 rounded-md ring-1 ring-accent/40 ${isPulsing ? 'animate-highlight-pulse' : ''}`}>
+                            {activeTargetLetters.length > 0 ? renderWordWithTargetLetters(word, activeTargetLetters) : word}
+                        </mark>
+                    ) : activeTargetLetters.length > 0 ? (
+                        <span className={isPulsing ? 'animate-highlight-pulse rounded-sm' : ''}>
+                            {renderWordWithTargetLetters(word, activeTargetLetters)}
+                        </span>
                     ) : (
                         <span className={isPulsing ? 'animate-highlight-pulse rounded-sm' : ''}>
                             {highlightNoorani 
@@ -618,10 +691,14 @@ const cleanVoweledWord = cleanVoweledText;
                                     size="sm"
                                     title={`الآية ${displayAyah.numberInSurah}`}
                                 />
-                                {targetLetter && typeof targetLetterCount === 'number' && targetLetterCount > 0 && (
+                                {activeTargetLetters.length > 0 && typeof targetLetterCount === 'number' && targetLetterCount > 0 && (
                                     <span
                                         className="text-xs font-semibold text-accent-text tabular-nums"
-                                        title={`عدد مرات حرف ${getArabicLetterLabel(targetLetter)} في هذه الآية`}
+                                        title={
+                                            activeTargetLetters.length === 1
+                                                ? `عدد مرات حرف ${getArabicLetterLabel(activeTargetLetters[0])} في هذه الآية`
+                                                : `إجمالي مواضع الحروف (${activeTargetLetters.map(getArabicLetterLabel).join('، ')}) في هذه الآية`
+                                        }
                                     >
                                         · {targetLetterCount} {targetLetterCount === 1 ? 'موضع' : targetLetterCount === 2 ? 'موضعان' : targetLetterCount <= 10 ? 'مواضع' : 'موضعاً'}
                                     </span>
