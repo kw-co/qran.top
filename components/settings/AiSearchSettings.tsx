@@ -128,6 +128,7 @@ const AiSearchSettings: React.FC = () => {
     const [jsonText, setJsonText] = useState('');
     const [includeKeysInExport, setIncludeKeysInExport] = useState(false);
     const [showGuide, setShowGuide] = useState(false);
+    const [providerFilter, setProviderFilter] = useState<'all' | 'keyless' | 'china' | 'keyed'>('all');
     const [banner, setBanner] = useState<{ type: 'ok' | 'err' | 'info'; text: string } | null>(null);
 
     useEffect(() => {
@@ -147,6 +148,18 @@ const AiSearchSettings: React.FC = () => {
     const readyCount = getReadyAiProviders(providers).length;
     const keylessReadyCount = providers.filter((p) => isProviderReady(p) && !p.requiresKey).length;
     const keyedReadyCount = providers.filter((p) => isProviderReady(p) && p.requiresKey).length;
+    const chinaCount = providers.filter((p) => p.region === 'china').length;
+    const keylessTotalCount = providers.filter((p) => !p.requiresKey).length;
+    const keyedTotalCount = providers.filter((p) => p.requiresKey).length;
+
+    const visibleProvidersWithIdx = providers
+        .map((provider, idx) => ({ provider, idx }))
+        .filter(({ provider }) => {
+            if (providerFilter === 'keyless') return !provider.requiresKey;
+            if (providerFilter === 'china') return provider.region === 'china';
+            if (providerFilter === 'keyed') return provider.requiresKey;
+            return true;
+        });
 
     const handleToggleEnabled = (id: string) => {
         const next = providers.map((p) => (p.id === id ? { ...p, enabled: !p.enabled } : p));
@@ -624,7 +637,7 @@ const AiSearchSettings: React.FC = () => {
 
             {/* 5. Ordered Failover Chain List */}
             <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2 px-1">
+                <div className="flex items-center justify-between gap-2 flex-wrap px-1">
                     <h3 className="text-sm font-bold text-text-primary">
                         سلسلة الخوادم حسب أولوية الاتصال ({providers.length})
                     </h3>
@@ -633,7 +646,30 @@ const AiSearchSettings: React.FC = () => {
                     </span>
                 </div>
 
-                {providers.map((provider, idx) => {
+                {/* Category Filter Pills */}
+                <div className="flex items-center gap-1.5 flex-wrap px-0.5">
+                    {[
+                        { id: 'all' as const, label: `الكل (${providers.length})` },
+                        { id: 'keyless' as const, label: `بدون مفتاح — فوري (${keylessTotalCount})` },
+                        { id: 'china' as const, label: `صينية مفتوحة المصدر (${chinaCount})` },
+                        { id: 'keyed' as const, label: `بمفتاح مجاني (${keyedTotalCount})` },
+                    ].map((tab) => (
+                        <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setProviderFilter(tab.id)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                                providerFilter === tab.id
+                                    ? 'bg-accent text-white border-accent shadow-2xs'
+                                    : 'bg-surface-subtle hover:bg-surface-hover text-text-secondary border-border-default'
+                            }`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+
+                {visibleProvidersWithIdx.map(({ provider, idx }) => {
                     const ready = isProviderReady(provider);
                     const isEditing = editingId === provider.id;
                     const isTesting = Boolean(testingIds[provider.id]);
@@ -682,6 +718,18 @@ const AiSearchSettings: React.FC = () => {
                                                 <span className="text-xs sm:text-sm font-bold text-text-primary leading-snug">
                                                     {provider.name}
                                                 </span>
+
+                                                {provider.region === 'china' && (
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                                        صيني مفتوح
+                                                    </span>
+                                                )}
+
+                                                {provider.region === 'local' && (
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-subtle text-text-secondary border border-border-default">
+                                                        محلي
+                                                    </span>
+                                                )}
 
                                                 {!provider.requiresKey ? (
                                                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/12 text-primary-text-strong border border-primary/25">

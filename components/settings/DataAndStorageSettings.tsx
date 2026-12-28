@@ -131,6 +131,7 @@ const DataAndStorageSettings: React.FC = () => {
                 'qran_app_auto_cache_audio',
                 'qran_app_audio_edition',
                 'qran_ai_providers_v1',
+                'qran_ai_providers_catalog_ver',
                 'qran_gemini_api_key',
                 'qran_gemini_model',
             ];

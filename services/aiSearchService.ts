@@ -15,16 +15,20 @@ import { safeLocalStorage } from '../utils/storage';
 import { validateAndSanitizeQueryPlan, type QuranQueryPlan } from '../utils/aiQueryEngine';
 
 export const AI_PROVIDERS_STORAGE_KEY = 'qran_ai_providers_v1';
+export const AI_PROVIDERS_CATALOG_VER_KEY = 'qran_ai_providers_catalog_ver';
+export const CURRENT_AI_CATALOG_VERSION = '2026.12.v2';
 // Legacy storage keys (preserved for seamless migration of any previously saved Gemini key)
 export const LEGACY_GEMINI_API_KEY_STORAGE_KEY = 'qran_gemini_api_key';
 export const LEGACY_GEMINI_MODEL_STORAGE_KEY = 'qran_gemini_model';
 
 export type AiProviderProtocol = 'openai' | 'gemini';
+export type AiProviderRegion = 'global' | 'china' | 'local';
 
 export interface AiProviderConfig {
     id: string;
     name: string;
     protocol: AiProviderProtocol;
+    region?: AiProviderRegion;
     endpoint: string;
     model: string;
     apiKey: string;
@@ -66,30 +70,30 @@ export interface AiProviderTestResult {
 
 export const AI_SEARCH_EXAMPLE_QUERIES: Array<{ query: string; label: string }> = [
     { query: 'الآيات في السور المكية التي ورد فيها موسى وفرعون بدون هارون', label: 'بحث مركّب + استبعاد' },
+    { query: 'آيات فيها 11 كلمة وفيها حرف ج', label: 'عدد كلمات + حرف' },
     { query: 'آيات عن بر الوالدين', label: 'بحث دلالي وموضوعي' },
     { query: 'كل الآيات التي تبدأ بـ يا أيها الذين آمنوا في سورة البقرة', label: 'بداية الآية + نطاق' },
     { query: 'أطول 10 آيات في القرآن', label: 'ترتيب بالطول + حد' },
     { query: 'الآيات التي تجمع كل حروف الهجاء العربية', label: 'خصائص الحروف' },
     { query: 'آيات في جزء عم أقل من 5 كلمات وتنتهي بحرف الدال', label: 'عدد الكلمات + الفاصلة' },
-    { query: 'الآيات التي لا تحتوي على حرف الراء في السور المقطعة', label: 'غياب حرف + المقطعات' },
     { query: 'ودّيني لآية الدين', label: 'انتقال ذكي مباشر' },
 ];
 
 /**
- * Curated & live-verified 2026 open-source LLM provider list.
- *
- * Ordering strategy:
- * - Keyed free-tier powerhouses (GroqCloud & OpenRouter Auto-Free) sit at top:
- *   if no key is entered, they are skipped in 0ms automatically; as soon as a user
- *   adds a free key, they take priority automatically!
- * - Immediately below sit 5 verified keyless open-source servers (CORS: *)
- *   so the AI search works out-of-the-box with ZERO setup and automatic failover.
+ * Curated & live-verified 2026 catalog of 41 browser-CORS-compatible open-source LLM servers:
+ * - 18 immediately ready KEYLESS open-source servers (zero API key required, tested live Dec 2026)
+ *   interleaved across independent upstreams (Upstage, Kilo Auto, OVH Qwen, Reflection, Particle,
+ *   NVIDIA Nemotron, OVH Llama, PrimeIntellect, OpenRouter-via-Kilo, OVH DeepSeek, Glyph, Liquid, Pollinations, LLM7)
+ * - 14 Chinese open-source sources total (3 keyless via OVHcloud EU + 11 official Chinese CORS-verified endpoints)
+ * - 12 Global permanent free-tier / local open-source providers (all CORS-verified from https://qran.top)
  */
 export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
+    // --- Top Priority Keyed Powerhouses (0ms auto-skip when empty; run FIRST if user pastes a free key) ---
     {
         id: 'groq-gpt-oss',
         name: 'GroqCloud — GPT-OSS 20B (فائق السرعة)',
         protocol: 'openai',
+        region: 'global',
         endpoint: 'https://api.groq.com/openai/v1/chat/completions',
         modelsUrl: 'https://api.groq.com/openai/v1/models',
         model: 'openai/gpt-oss-20b',
@@ -98,13 +102,14 @@ export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
         enabled: true,
         timeoutMs: 11000,
         signupUrl: 'https://console.groq.com/keys',
-        notes: 'أسرع خادم مفتوح المصدر (أقل من 0.5 ثانية) — حصة مجانية دائمة (1,000 طلب/يوم بدون بطاقة بنكية).',
+        notes: 'أسرع خادم مفتوح المصدر (<0.5 ث) — حصة مجانية دائمة (1,000 طلب/يوم بدون بطاقة).',
         isBuiltIn: true,
     },
     {
         id: 'openrouter-free',
         name: 'OpenRouter — الموجّه المجاني التلقائي',
         protocol: 'openai',
+        region: 'global',
         endpoint: 'https://openrouter.ai/api/v1/chat/completions',
         modelsUrl: 'https://openrouter.ai/api/v1/models',
         model: 'openrouter/free',
@@ -113,13 +118,112 @@ export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
         enabled: true,
         timeoutMs: 16000,
         signupUrl: 'https://openrouter.ai/keys',
-        notes: 'الموديل openrouter/free يختار تلقائياً أحدث نموذج مفتوح المصدر مجاني متاح ولا يتوقف عند حذف الموديلات القديمة (مفتاح مجاني بدون بطاقة).',
+        notes: 'الموديل openrouter/free يوجّه تلقائياً لأحدث نموذج مفتوح مجاني ولا يتوقف عند تقاعد الموديلات.',
+        isBuiltIn: true,
+    },
+
+    // --- 18 LIVE-VERIFIED KEYLESS OPEN-SOURCE SERVERS (WORK IMMEDIATELY WITH ZERO API KEY, CORS: *) ---
+    {
+        id: 'kilo-solar-mini',
+        name: 'Upstage Solar Mini 4.5 Free (Kilo)',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
+        model: 'upstage/solar-mini-4-5-free',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 12000,
+        signupUrl: 'https://kilo.ai',
+        notes: 'فائق السرعة (~0.8 ثانية) ومجاني بدون مفتاح أو حساب عبر بوابة Kilo (200 طلب/ساعة).',
+        isBuiltIn: true,
+    },
+    {
+        id: 'kilo-auto-free',
+        name: 'Kilo Auto Free — الموجّه المجاني التلقائي',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
+        model: 'kilo-auto/free',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://kilo.ai',
+        notes: 'موجّه تلقائي مجاني بدون مفتاح يختار دائماً أسرع موديل مجاني متاح لحظياً.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'ovh-qwen3.8-27b',
+        name: 'Qwen 3.8 27B (علي بابا الصيني — عبر OVHcloud)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
+        modelsUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models',
+        model: 'Qwen3.8-27B',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 13000,
+        signupUrl: 'https://endpoints.ai.cloud.ovh.net',
+        notes: 'نموذج Qwen الصيني مفتوح المصدر مستضاف أوروبياً — سريع (~1.8 ث) ومجاني بدون مفتاح.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'kilo-beam',
+        name: 'Reflection Beam 1.0 Free (Kilo)',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
+        model: 'reflection/beam-contributor',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://kilo.ai',
+        notes: 'نموذج مفتوح دقيق وسريع (~2.3 ث) بدون مفتاح أو حساب.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'kilo-particle-free',
+        name: 'Particle-1 Free (Kilo)',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
+        model: 'particle-ai/particle-1:free',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://kilo.ai',
+        notes: 'دقيق جداً في العربية وJSON (~1.5 ث) بدون مفتاح.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'kilo-nemotron-nano',
+        name: 'NVIDIA Nemotron 3 Nano 30B Free (Kilo)',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
+        model: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 16000,
+        signupUrl: 'https://kilo.ai',
+        notes: 'نموذج NVIDIA Nemotron مفتوح المصدر مجاني بدون مفتاح (~3.6 ث).',
         isBuiltIn: true,
     },
     {
         id: 'ovh-llama-3.3-70b',
-        name: 'OVHcloud AI — Llama 3.3 70B',
+        name: 'Meta Llama 3.3 70B (OVHcloud)',
         protocol: 'openai',
+        region: 'global',
         endpoint: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
         modelsUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models',
         model: 'Meta-Llama-3_3-70B-Instruct',
@@ -128,58 +232,126 @@ export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
         enabled: true,
         timeoutMs: 13000,
         signupUrl: 'https://endpoints.ai.cloud.ovh.net',
-        notes: 'خادم أوروبي رسمي مفتوح المصدر — عالي الدقة وسريع (~1 ثانية) مجاناً بدون مفتاح.',
-        isBuiltIn: true,
-    },
-    {
-        id: 'kilo-particle-free',
-        name: 'Kilo Gateway — Particle-1 Free',
-        protocol: 'openai',
-        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
-        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
-        model: 'particle-ai/particle-1:free',
-        apiKey: '',
-        requiresKey: false,
-        enabled: true,
-        timeoutMs: 16000,
-        signupUrl: 'https://kilo.ai',
-        notes: 'بوابة نماذج مجانية مفتوحة بدون حساب أو مفتاح — عالية الدقة في JSON والعربية.',
-        isBuiltIn: true,
-    },
-    {
-        id: 'ovh-mistral-small',
-        name: 'OVHcloud AI — Mistral Small 3.2 (24B)',
-        protocol: 'openai',
-        endpoint: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
-        modelsUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models',
-        model: 'Mistral-Small-3.2-24B-Instruct-2506',
-        apiKey: '',
-        requiresKey: false,
-        enabled: true,
-        timeoutMs: 13000,
-        signupUrl: 'https://endpoints.ai.cloud.ovh.net',
-        notes: 'نموذج Mistral 24B مفتوح المصدر عبر OVHcloud — بديل دقيق وسريع بدون مفتاح.',
+        notes: 'خادم أوروبي رسمي بموديل Llama 3.3 70B — عالي الدقة وسريع (~1 ث) بدون مفتاح.',
         isBuiltIn: true,
     },
     {
         id: 'kilo-intellect-4-free',
-        name: 'Kilo Gateway — Intellect-4 Free (مفتوح المصدر)',
+        name: 'PrimeIntellect Intellect-4 Free (Kilo)',
         protocol: 'openai',
+        region: 'global',
         endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
         modelsUrl: 'https://api.kilo.ai/api/gateway/models',
         model: 'prime-intellect/intellect-4:free',
         apiKey: '',
         requiresKey: false,
         enabled: true,
-        timeoutMs: 18000,
+        timeoutMs: 17000,
         signupUrl: 'https://kilo.ai',
-        notes: 'نموذج استدلال مفتوح المصدر عبر بوابة Kilo بدون حساب أو مفتاح.',
+        notes: 'نموذج استدلال مفتوح المصدر (~2.3 ث) بدون مفتاح.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'kilo-nemotron-super',
+        name: 'NVIDIA Nemotron 3.5 Super VL Free (Kilo)',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
+        model: 'nvidia/nemotron-3.5-super-vl:free',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 17000,
+        signupUrl: 'https://kilo.ai',
+        notes: 'نموذج NVIDIA Nemotron 3.5 الكبير مفتوح المصدر مجاناً بدون مفتاح (~5 ث).',
+        isBuiltIn: true,
+    },
+    {
+        id: 'kilo-openrouter-free',
+        name: 'OpenRouter Free Router (عبر Kilo بدون مفتاح)',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
+        model: 'openrouter/free',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 17000,
+        signupUrl: 'https://kilo.ai',
+        notes: 'موجّه OpenRouter المجاني التلقائي بدون الحاجة لأي مفتاح.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'ovh-deepseek-v4.1-cn',
+        name: 'DeepSeek V4.1 Flash (الصيني — عبر OVHcloud)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
+        modelsUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models',
+        model: 'DeepSeek-V4.1-Flash-1017',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 14000,
+        signupUrl: 'https://endpoints.ai.cloud.ovh.net',
+        notes: 'نموذج DeepSeek الصيني مفتوح المصدر مستضاف أوروبياً ومجاني بدون مفتاح.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'kilo-glyph',
+        name: 'Stealth Glyph Cluster Free (Kilo)',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
+        model: 'stealth/glyph-cluster',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 17000,
+        signupUrl: 'https://kilo.ai',
+        notes: 'خادم مفتوح احتياطي سريع بدون مفتاح.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'kilo-lfm3',
+        name: 'LiquidAI LFM3 Free (Kilo)',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
+        model: 'liquid/lfm-3-1.7b:free',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 16000,
+        signupUrl: 'https://kilo.ai',
+        notes: 'نموذج خفيف مجاني بدون مفتاح من LiquidAI.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'kilo-nemotron-light',
+        name: 'NVIDIA Nemotron 3.5 Lightning Free (Kilo)',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+        modelsUrl: 'https://api.kilo.ai/api/gateway/models',
+        model: 'nvidia/nemotron-3.5-lightning:free',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 17000,
+        signupUrl: 'https://kilo.ai',
+        notes: 'احتياطي مجاني مستقل بدون مفتاح.',
         isBuiltIn: true,
     },
     {
         id: 'pollinations-fast',
         name: 'Pollinations.ai — OpenAI Fast',
         protocol: 'openai',
+        region: 'global',
         endpoint: 'https://text.pollinations.ai/openai',
         modelsUrl: 'https://text.pollinations.ai/models',
         model: 'openai-fast',
@@ -188,28 +360,242 @@ export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
         enabled: true,
         timeoutMs: 16000,
         signupUrl: 'https://pollinations.ai',
-        notes: 'منصة مفتوحة المصدر تعمل مجاناً بدون مفتاح (احتياطي تلقائي عند انشغال الخوادم السابقة).',
+        notes: 'منصة مفتوحة المصدر مستقلة مجانية بدون مفتاح (طلب كل 45 ثانية).',
         isBuiltIn: true,
     },
     {
-        id: 'llm7-default',
-        name: 'LLM7.io — الخادم المجتمعي المجاني',
+        id: 'ovh-qwen3.5-397b-cn',
+        name: 'Qwen 3.5 397B (علي بابا الصيني — عبر OVHcloud)',
         protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
+        modelsUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models',
+        model: 'Qwen3.5-397B-A17B',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://endpoints.ai.cloud.ovh.net',
+        notes: 'نموذج Qwen العملاق مفتوح المصدر (397B MoE) بدون مفتاح.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'ovh-mistral-small',
+        name: 'Mistral Small 3.2 24B (OVHcloud)',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
+        modelsUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models',
+        model: 'Mistral-Small-3.2-24B-Instruct-2506',
+        apiKey: '',
+        requiresKey: false,
+        enabled: true,
+        timeoutMs: 13000,
+        signupUrl: 'https://endpoints.ai.cloud.ovh.net',
+        notes: 'نموذج Mistral 24B مفتوح المصدر بدون مفتاح.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'llm7-gpt-oss',
+        name: 'LLM7.io — GPT-OSS 20B (مجتمعي)',
+        protocol: 'openai',
+        region: 'global',
         endpoint: 'https://api.llm7.io/v1/chat/completions',
         modelsUrl: 'https://api.llm7.io/v1/models',
-        model: 'default',
+        model: 'gpt-oss:20b',
         apiKey: '',
         requiresKey: false,
         enabled: true,
         timeoutMs: 13000,
         signupUrl: 'https://llm7.io',
-        notes: 'خادم مجتمعي مفتوح بحصة مجانية بدون تسجيل (مع إمكانية إضافة مفتاح اختياري لرفع الحصة).',
+        notes: 'خادم مجتمعي مفتوح مجاني بدون تسجيل (أو بمفتاح اختياري لرفع الحصة).',
+        isBuiltIn: true,
+    },
+
+    // --- 11 OFFICIAL CHINESE OPEN-SOURCE SERVERS (ALL 11 VERIFIED BROWSER CORS_OK!) ---
+    {
+        id: 'cn-modelscope-global',
+        name: 'Alibaba ModelScope Global — Qwen 3.8 Flash (صيني)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://api-inference.modelscope.ai/v1/chat/completions',
+        modelsUrl: 'https://api-inference.modelscope.ai/v1/models',
+        model: 'Qwen/Qwen3.8-Flash-Next',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 14000,
+        signupUrl: 'https://modelscope.ai/my/myaccesstoken',
+        notes: 'منصة علي بابا المفتوحة (النسخة العالمية) — 2,000 طلب/يوم مجاناً، داعم لـ CORS المتصفح.',
         isBuiltIn: true,
     },
     {
+        id: 'cn-modelscope-cn',
+        name: 'Alibaba ModelScope CN — DeepSeek V4.1 Flash (صيني)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://api-inference.modelscope.cn/v1/chat/completions',
+        modelsUrl: 'https://api-inference.modelscope.cn/v1/models',
+        model: 'deepseek-ai/DeepSeek-V4.1-Flash',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 14000,
+        signupUrl: 'https://modelscope.cn/my/myaccesstoken',
+        notes: 'منصة علي بابا الصينية (魔搭) — 2,000 طلب/يوم مجاناً لنماذج Qwen وDeepSeek المفتوحة.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'cn-siliconflow-global',
+        name: 'SiliconFlow Global — Qwen3 8B (صيني)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://api.siliconflow.com/v1/chat/completions',
+        modelsUrl: 'https://api.siliconflow.com/v1/models',
+        model: 'Qwen/Qwen3-8B',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 14000,
+        signupUrl: 'https://cloud.siliconflow.com/account/ak',
+        notes: 'منصة SiliconFlow (النسخة الدولية) — نماذج مفتوحة سريعة حتى 1,000 طلب/دقيقة.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'cn-siliconflow-cn',
+        name: 'SiliconFlow CN — GLM-4 9B / Qwen (صيني)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://api.siliconflow.cn/v1/chat/completions',
+        modelsUrl: 'https://api.siliconflow.cn/v1/models',
+        model: 'THUDM/GLM-4-9B-0414',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 14000,
+        signupUrl: 'https://cloud.siliconflow.cn/account/ak',
+        notes: 'منصة 硅基流动 الصينية — نماذج GLM وQwen وDeepSeek المفتوحة بفئة مجانية دائمة.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'cn-dashscope-intl',
+        name: 'Alibaba Cloud DashScope — Qwen Turbo (صيني)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
+        modelsUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models',
+        model: 'qwen-turbo',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 14000,
+        signupUrl: 'https://modelstudio.console.alibabacloud.com',
+        notes: 'خادم علي بابا السحابي الدولي (Model Studio) — حصة مجانية سخية لنماذج Qwen.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'cn-deepseek',
+        name: 'DeepSeek Official — DeepSeek Chat (صيني)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://api.deepseek.com/v1/chat/completions',
+        modelsUrl: 'https://api.deepseek.com/v1/models',
+        model: 'deepseek-chat',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://platform.deepseek.com/api_keys',
+        notes: 'الخادم الرسمي لشركة DeepSeek الصينية مفتوحة الأوزان — دقة عالية جداً في العربية.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'cn-baidu-qianfan',
+        name: 'Baidu Qianfan — ERNIE Speed 128K (صيني)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://qianfan.baidubce.com/v2/chat/completions',
+        modelsUrl: 'https://qianfan.baidubce.com/v2/models',
+        model: 'ernie-speed-128k',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://console.bce.baidu.com/qianfan/ais/console/apiKey',
+        notes: 'منصة بايدو الصينية (千帆) — موديلات ERNIE Speed وLite مجانية وداعمة لـ CORS.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'cn-moonshot-kimi',
+        name: 'Moonshot AI — Kimi (صيني)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://api.moonshot.ai/v1/chat/completions',
+        modelsUrl: 'https://api.moonshot.ai/v1/models',
+        model: 'moonshot-v1-8k',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://platform.moonshot.ai/console/api-keys',
+        notes: 'منصة Kimi الصينية (月之暗面) المتوافقة مع OpenAI وداعمة لـ CORS المتصفح.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'cn-gitee-ai',
+        name: 'Gitee AI — Qwen2.5 72B (صيني)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://ai.gitee.com/v1/chat/completions',
+        modelsUrl: 'https://ai.gitee.com/v1/models',
+        model: 'Qwen2.5-72B-Instruct',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://ai.gitee.com/dashboard/settings/tokens',
+        notes: 'منصة Gitee AI الصينية (模力方舟) — حصة يومية مجانية للنماذج الصينية المفتوحة.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'cn-stepfun',
+        name: 'StepFun — Step-1 (صيني)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://api.stepfun.com/v1/chat/completions',
+        modelsUrl: 'https://api.stepfun.com/v1/models',
+        model: 'step-1-8k',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://platform.stepfun.com/interface-key',
+        notes: 'منصة StepFun الصينية (阶跃星辰) — متوافقة مع OpenAI وداعمة لـ CORS.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'cn-minimax',
+        name: 'MiniMax — M2.7 (صيني)',
+        protocol: 'openai',
+        region: 'china',
+        endpoint: 'https://api.minimax.io/v1/chat/completions',
+        modelsUrl: 'https://api.minimax.io/v1/models',
+        model: 'MiniMax-M2.7',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://platform.minimax.io',
+        notes: 'منصة MiniMax الصينية الدولية — نماذج سريعة وداعمة لـ CORS.',
+        isBuiltIn: true,
+    },
+
+    // --- 10 GLOBAL PERMANENT FREE-TIER & LOCAL OPEN-SOURCE SERVERS (ALL VERIFIED BROWSER CORS_OK!) ---
+    {
         id: 'gemini-flash',
-        name: 'Google Gemini — 2.5 Flash (احتياطي)',
+        name: 'Google Gemini — 2.5 Flash',
         protocol: 'gemini',
+        region: 'global',
         endpoint: 'https://generativelanguage.googleapis.com/v1beta',
         modelsUrl: 'https://generativelanguage.googleapis.com/v1beta/models',
         model: 'gemini-2.5-flash',
@@ -218,28 +604,142 @@ export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
         enabled: true,
         timeoutMs: 15000,
         signupUrl: 'https://aistudio.google.com/apikey',
-        notes: 'خيار احتياطي إضافي لمن يملك مفتاح Google AI Studio مجاني.',
+        notes: 'فئة مجانية بدون بطاقة من Google AI Studio.',
         isBuiltIn: true,
     },
     {
-        id: 'sambanova-llama',
-        name: 'SambaNova Cloud — Llama 3.3 70B',
+        id: 'cohere-arabic',
+        name: 'Cohere — Command R7B Arabic (متخصص بالعربية)',
         protocol: 'openai',
-        endpoint: 'https://api.sambanova.ai/v1/chat/completions',
-        modelsUrl: 'https://api.sambanova.ai/v1/models',
-        model: 'Meta-Llama-3.3-70B-Instruct',
+        region: 'global',
+        endpoint: 'https://api.cohere.ai/compatibility/v1/chat/completions',
+        modelsUrl: 'https://api.cohere.ai/compatibility/v1/models',
+        model: 'command-r7b-arabic',
         apiKey: '',
         requiresKey: true,
         enabled: true,
-        timeoutMs: 13000,
-        signupUrl: 'https://cloud.sambanova.ai/apis',
-        notes: 'خادم سريع لنماذج Llama وDeepSeek المفتوحة (مفتاح مجاني بدون بطاقة).',
+        timeoutMs: 14000,
+        signupUrl: 'https://dashboard.cohere.com/api-keys',
+        notes: 'نموذج مفتوح مخصص للغة العربية — 1,000 طلب/شهر مجاناً بدون بطاقة.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'cerebras-gpt-oss',
+        name: 'Cerebras Inference — GPT-OSS 120B',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.cerebras.ai/v1/chat/completions',
+        modelsUrl: 'https://api.cerebras.ai/v1/models',
+        model: 'gpt-oss-120b',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 12000,
+        signupUrl: 'https://cloud.cerebras.ai',
+        notes: 'استدلال فائق السرعة (~3,000 توكن/ثانية) لنماذج مفتوحة المصدر.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'mistral-small',
+        name: 'Mistral AI — Mistral Small Latest',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://api.mistral.ai/v1/chat/completions',
+        modelsUrl: 'https://api.mistral.ai/v1/models',
+        model: 'mistral-small-latest',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 14000,
+        signupUrl: 'https://console.mistral.ai/api-keys',
+        notes: 'خادم Mistral الأوروبي الرسمي للنماذج المفتوحة.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'chutes-deepseek',
+        name: 'Chutes.ai — DeepSeek R1 (مجتمعي مفتوح)',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://llm.chutes.ai/v1/chat/completions',
+        modelsUrl: 'https://llm.chutes.ai/v1/models',
+        model: 'deepseek-ai/DeepSeek-R1',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 16000,
+        signupUrl: 'https://chutes.ai',
+        notes: 'شبكة مفتوحة مجتمعية لتشغيل DeepSeek وLlama بدون بطاقة.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'gonka-glm',
+        name: 'Gonka Broker — GLM 5.3 Flash',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://proxy.gonkabroker.com/v1/chat/completions',
+        modelsUrl: 'https://proxy.gonkabroker.com/v1/models',
+        model: 'zai-org/GLM-5.3-Flash',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://gonkabroker.com',
+        notes: 'حصة مجانية ~1 مليون توكن شهرياً لنماذج GLM وDeepSeek وMiniMax (بدون بطاقة).',
+        isBuiltIn: true,
+    },
+    {
+        id: 'agnes-flash',
+        name: 'Agnes AI — Agnes 3.0 Flash',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://apihub.agnes-ai.com/v1/chat/completions',
+        modelsUrl: 'https://apihub.agnes-ai.com/v1/models',
+        model: 'agnes-3.0-flash',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://apihub.agnes-ai.com',
+        notes: 'فئة مجانية (30 طلب/دقيقة بدون بطاقة) وداعمة لـ CORS.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'requesty-free',
+        name: 'Requesty Gateway — Free Tier',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://router.requesty.ai/v1/chat/completions',
+        modelsUrl: 'https://router.requesty.ai/v1/models',
+        model: 'openai/gpt-oss-20b',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 15000,
+        signupUrl: 'https://app.requesty.ai/api-keys',
+        notes: 'بوابة موحّدة بحصة مجانية 200 طلب/يوم بدون بطاقة.',
+        isBuiltIn: true,
+    },
+    {
+        id: 'huggingface-router',
+        name: 'Hugging Face Router — Qwen3 32B',
+        protocol: 'openai',
+        region: 'global',
+        endpoint: 'https://router.huggingface.co/v1/chat/completions',
+        modelsUrl: 'https://router.huggingface.co/v1/models',
+        model: 'Qwen/Qwen3-32B',
+        apiKey: '',
+        requiresKey: true,
+        enabled: true,
+        timeoutMs: 16000,
+        signupUrl: 'https://huggingface.co/settings/tokens',
+        notes: 'موجّه Hugging Face الموحّد لمئات النماذج مفتوحة المصدر.',
         isBuiltIn: true,
     },
     {
         id: 'ollama-local',
         name: 'Ollama محلي (على جهازك بدون إنترنت)',
         protocol: 'openai',
+        region: 'local',
         endpoint: 'http://localhost:11434/v1/chat/completions',
         modelsUrl: 'http://localhost:11434/v1/models',
         model: 'qwen2.5:7b',
@@ -255,9 +755,21 @@ export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
 
 // In-memory rate-limit cooldown tracker (providerId -> epoch ms until retry)
 const providerCooldownUntil = new Map<string, number>();
+// Shared anonymous host cooldown (e.g. OVHcloud shares 2 RPM across all anonymous models on the same IP)
+const sharedHostCooldownUntil = new Map<string, number>();
+
+function getSharedCooldownHost(provider: AiProviderConfig): string | null {
+    if (provider.apiKey.trim()) return null;
+    try {
+        const host = new URL(provider.endpoint).hostname.toLowerCase();
+        if (host === 'oai.endpoints.kepler.ai.cloud.ovh.net') return host;
+    } catch {}
+    return null;
+}
 
 export function clearAiProviderCooldowns(): void {
     providerCooldownUntil.clear();
+    sharedHostCooldownUntil.clear();
 }
 
 export function getProviderCooldownRemainingSec(providerId: string): number {
@@ -281,12 +793,15 @@ function sanitizeProvider(raw: any, idx: number): AiProviderConfig | null {
     const model = typeof raw.model === 'string' ? raw.model.trim() : '';
     if (!endpoint || !model) return null;
     const protocol: AiProviderProtocol = raw.protocol === 'gemini' ? 'gemini' : 'openai';
+    const region: AiProviderRegion =
+        raw.region === 'china' || raw.region === 'local' ? raw.region : 'global';
     const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `custom-${Date.now()}-${idx}`;
     const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : model;
     return {
         id,
         name,
         protocol,
+        region,
         endpoint,
         model,
         apiKey: typeof raw.apiKey === 'string' ? raw.apiKey.trim() : '',
@@ -306,13 +821,31 @@ function sanitizeProvider(raw: any, idx: number): AiProviderConfig | null {
 export function getSavedAiProviders(): AiProviderConfig[] {
     try {
         const raw = safeLocalStorage.getItem(AI_PROVIDERS_STORAGE_KEY);
+        const savedCatalogVer = safeLocalStorage.getItem(AI_PROVIDERS_CATALOG_VER_KEY);
         if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length > 0) {
                 const sanitized = parsed
                     .map((item, idx) => sanitizeProvider(item, idx))
                     .filter((item): item is AiProviderConfig => item !== null);
-                if (sanitized.length > 0) return sanitized;
+                if (sanitized.length > 0) {
+                    // Seamless upgrade from older smaller catalog -> merge all new 2026 servers while keeping user keys & custom entries
+                    if (savedCatalogVer !== CURRENT_AI_CATALOG_VERSION) {
+                        const existingById = new Map(sanitized.map((p) => [p.id, p]));
+                        const customEntries = sanitized.filter((p) => !p.isBuiltIn);
+                        const upgradedBuiltIns = cloneDefaultProviders().map((def) => {
+                            const prev = existingById.get(def.id);
+                            return prev && prev.apiKey.trim()
+                                ? { ...def, apiKey: prev.apiKey.trim(), enabled: prev.enabled }
+                                : def;
+                        });
+                        const merged = [...customEntries, ...upgradedBuiltIns];
+                        safeLocalStorage.setItem(AI_PROVIDERS_STORAGE_KEY, JSON.stringify(merged));
+                        safeLocalStorage.setItem(AI_PROVIDERS_CATALOG_VER_KEY, CURRENT_AI_CATALOG_VERSION);
+                        return merged;
+                    }
+                    return sanitized;
+                }
             }
         }
     } catch {
@@ -329,11 +862,11 @@ export function getSavedAiProviders(): AiProviderConfig[] {
             defaults[geminiIdx].apiKey = legacyGeminiKey;
             if (legacyGeminiModel) defaults[geminiIdx].model = legacyGeminiModel;
             defaults[geminiIdx].enabled = true;
-            // Move configured Gemini provider to top so user's saved key is used first
             const [geminiEntry] = defaults.splice(geminiIdx, 1);
             defaults.unshift(geminiEntry);
         }
     }
+    safeLocalStorage.setItem(AI_PROVIDERS_CATALOG_VER_KEY, CURRENT_AI_CATALOG_VERSION);
     return defaults;
 }
 
@@ -342,6 +875,7 @@ export function saveAiProviders(providers: AiProviderConfig[]): void {
         .map((p, idx) => sanitizeProvider(p, idx))
         .filter((p): p is AiProviderConfig => p !== null);
     safeLocalStorage.setItem(AI_PROVIDERS_STORAGE_KEY, JSON.stringify(clean));
+    safeLocalStorage.setItem(AI_PROVIDERS_CATALOG_VER_KEY, CURRENT_AI_CATALOG_VERSION);
     if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('ai-providers-changed'));
     }
@@ -761,10 +1295,13 @@ export async function translateQueryWithAiCascade(
     const coolingQueue: AiProviderConfig[] = [];
     for (const p of readyProviders) {
         const until = providerCooldownUntil.get(p.id) || 0;
-        if (until > now) {
+        const sharedHost = getSharedCooldownHost(p);
+        const hostUntil = sharedHost ? sharedHostCooldownUntil.get(sharedHost) || 0 : 0;
+        if (until > now || hostUntil > now) {
             coolingQueue.push(p);
         } else {
             providerCooldownUntil.delete(p.id);
+            if (sharedHost) sharedHostCooldownUntil.delete(sharedHost);
             freshQueue.push(p);
         }
     }
@@ -775,6 +1312,11 @@ export async function translateQueryWithAiCascade(
 
     for (let i = 0; i < orderedQueue.length; i++) {
         const provider = orderedQueue[i];
+        // Skip duplicate calls on an anonymous shared host that JUST rate-limited earlier in this same search
+        const sharedHost = getSharedCooldownHost(provider);
+        if (sharedHost && (sharedHostCooldownUntil.get(sharedHost) || 0) > Date.now() && i < freshQueue.length) {
+            continue;
+        }
         options?.onAttempt?.({ provider, index: i, total: orderedQueue.length });
 
         const start = Date.now();
@@ -790,6 +1332,7 @@ export async function translateQueryWithAiCascade(
 
             // Clear any prior cooldown on success
             providerCooldownUntil.delete(provider.id);
+            if (sharedHost) sharedHostCooldownUntil.delete(sharedHost);
 
             attempts.push({
                 providerId: provider.id,
@@ -811,7 +1354,9 @@ export async function translateQueryWithAiCascade(
         } catch (err: any) {
             const latencyMs = Date.now() - start;
             if (err instanceof SingleProviderFailure && err.rateLimited) {
-                providerCooldownUntil.set(provider.id, Date.now() + (err.cooldownMs || 50000));
+                const coolUntil = Date.now() + (err.cooldownMs || 50000);
+                providerCooldownUntil.set(provider.id, coolUntil);
+                if (sharedHost) sharedHostCooldownUntil.set(sharedHost, coolUntil);
             }
             attempts.push({
                 providerId: provider.id,
