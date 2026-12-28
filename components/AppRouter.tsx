@@ -949,7 +949,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
                     return (
                         <SearchView
                             {...commonProps}
-                            query={highlightQueryStr || aiSearchRouteQuery}
+                            query={highlightQueryStr}
                             results={aiRes.results}
                             searchEdition={aiRes.searchEdition}
                             aiSearchResult={aiRes}

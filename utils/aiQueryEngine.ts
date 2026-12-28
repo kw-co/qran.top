@@ -130,8 +130,10 @@ export interface AiQueryExecutionResult {
     results: Ayah[];
     highlightTerms: string[];
     highlightLetter?: string;
+    highlightLetters?: string[];
     letterCountsByAyah?: Map<number, number>;
     totalLetterOccurrences?: number;
+    letterTotals?: Array<{ letter: string; total: number }>;
     isSemantic: boolean;
     verifiedSemanticRefsCount: number;
     filterChips: string[];
@@ -401,6 +403,83 @@ function userQueryRequestsLimit(rawUserQuery: string | undefined, limitVal: numb
     return false;
 }
 
+function extractExplicitListedLetters(rawUserQuery?: string): {
+    letters: string[];
+    isAbsent: boolean;
+    strippedTrailingWaw: boolean;
+} | null {
+    if (!rawUserQuery) return null;
+    const cleaned = rawUserQuery.trim();
+    if (!cleaned) return null;
+
+    const match = cleaned.match(
+        /(بدون|دون|تخلو\s+من|خالي[ةه]\s+من|لا\s+تحتوي(?:\s+على)?|ليس\s+فيها|ما\s+فيها|غير\s+محتوي[ةه]\s+على)?\s*(?:ال)?(?:أحرف|احرف|حروف)(?:\s+(?:التال(?:ي[ةه]|ي)|الآتي[ةه]|الاتي[ةه]|هذه|هذي|التي\s+هي))?\s*[:،,\-\s]+(.+)$/u
+    );
+    if (!match) return null;
+
+    const isAbsent = Boolean(match[1]);
+    const tail = (match[2] || '').trim();
+    if (!tail) return null;
+
+    if (/^(?:المقطع[ةه]|مقطع[ةه]|الهجاء|النوراني[ةه]|الأبجدي[ةه]|الابجدي[ةه])(?:\s|$)/.test(tail)) {
+        return null;
+    }
+
+    const tokens = tail
+        .replace(/[،,;؛/|\\()\[\]«»"'.!؟?]/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean);
+    if (tokens.length < 2) return null;
+
+    const rawRun: string[] = [];
+    let stopToken: string | undefined;
+    for (let i = 0; i < tokens.length; i++) {
+        const strippedTok = tokens[i].replace(/[\u064B-\u065F\u0670\u0640]/g, '');
+        if (strippedTok.length === 1 && sanitizeLetter(strippedTok)) {
+            rawRun.push(strippedTok);
+        } else {
+            stopToken = strippedTok;
+            break;
+        }
+    }
+
+    if (rawRun.length < 2) return null;
+
+    let strippedTrailingWaw = false;
+    // Trailing standalone 'و' right before a multi-letter Arabic word or number (e.g. "ك ه ي ع ص و رتب النتائج")
+    // is the Arabic conjunction "and", NOT the letter الواو
+    if (
+        rawRun[rawRun.length - 1] === 'و' &&
+        stopToken &&
+        /^([\u0621-\u064A]{2,}|[0-9٠-٩]+)/.test(stopToken)
+    ) {
+        rawRun.pop();
+        strippedTrailingWaw = true;
+    }
+
+    // Handle alternating conjunction lists with >= 3 letters: "ن و ج و م"
+    let filteredRun = rawRun;
+    if (
+        rawRun.length >= 5 &&
+        rawRun.length % 2 === 1 &&
+        rawRun.every((ch, idx) => (idx % 2 === 1 ? ch === 'و' : ch !== 'و'))
+    ) {
+        filteredRun = rawRun.filter((_, idx) => idx % 2 === 0);
+        strippedTrailingWaw = true;
+    }
+
+    const letters: string[] = [];
+    for (const ch of filteredRun) {
+        const norm = sanitizeLetter(ch);
+        if (norm && !letters.includes(norm)) {
+            letters.push(norm);
+        }
+    }
+
+    if (letters.length < 2) return null;
+    return { letters, isAbsent, strippedTrailingWaw };
+}
+
 export function validateAndSanitizeQueryPlan(raw: unknown, rawUserQuery?: string): QuranQueryPlan {
     if (!raw || typeof raw !== 'object') {
         throw new Error('استجابة غير صالحة من الذكاء الاصطناعي.');
@@ -417,7 +496,7 @@ export function validateAndSanitizeQueryPlan(raw: unknown, rawUserQuery?: string
             ? rawMode
             : 'filter';
 
-    const explanation =
+    let explanation =
         typeof obj.explanation === 'string' && obj.explanation.trim().length > 0
             ? obj.explanation.trim().slice(0, 320)
             : 'نتائج البحث الذكي في المصحف الشريف';
@@ -596,14 +675,119 @@ export function validateAndSanitizeQueryPlan(raw: unknown, rawUserQuery?: string
         'ayah_number_asc',
         'ayah_number_desc',
     ]);
-    const sort = typeof obj.sort === 'string' && validSorts.has(obj.sort)
+    let sort: QuranQueryPlan['sort'] = typeof obj.sort === 'string' && validSorts.has(obj.sort)
         ? (obj.sort as QuranQueryPlan['sort'])
         : 'mushaf';
 
+    // Deterministic fallback if user explicitly asked to sort shortest/longest and LLM left sort='mushaf'
+    if (sort === 'mushaf' && rawUserQuery) {
+        const normQ = normalizeArabicText(rawUserQuery);
+        if (/(من الاقصر|الاقصر اولا|رتب.*الاقصر|مرتبه.*الاقصر|ترتيب.*الاقصر)/.test(normQ)) {
+            sort = /(كلمه|كلمات)/.test(normQ) ? 'shortest_words' : 'shortest_letters';
+        } else if (/(من الاطول|الاطول اولا|رتب.*الاطول|مرتبه.*الاطول|ترتيب.*الاطول)/.test(normQ)) {
+            sort = /(كلمه|كلمات)/.test(normQ) ? 'longest_words' : 'longest_letters';
+        }
+    }
+
     const rawLimit = clampInt(obj.limit, 1, 6236);
     const limit = rawLimit !== undefined && userQueryRequestsLimit(rawUserQuery, rawLimit, sort) ? rawLimit : undefined;
-    const highlightTerms = sanitizeStringArray(obj.highlightTerms, 20, 80);
-    const highlightLetter = sanitizeLetter(obj.highlightLetter);
+    let highlightTerms = sanitizeStringArray(obj.highlightTerms, 20, 80);
+    let highlightLetter = sanitizeLetter(obj.highlightLetter);
+
+    // Promote single Arabic letter items placed accidentally in text.mustInclude (e.g. ["ن","ج","م"])
+    // into numeric.mustContainLetters so all requested letters are counted & highlighted properly
+    if (mode === 'filter' && text?.mustInclude && text.mustInclude.length > 0) {
+        const promotedLetters: string[] = [];
+        const remainingTerms: TextTermConstraint[] = [];
+        for (const item of text.mustInclude) {
+            const clean = item.term.trim();
+            const normSingle = !item.exact && clean.length === 1 ? sanitizeLetter(clean) : undefined;
+            if (normSingle) {
+                if (!promotedLetters.includes(normSingle)) promotedLetters.push(normSingle);
+            } else {
+                remainingTerms.push(item);
+            }
+        }
+        if (promotedLetters.length > 0) {
+            const mergedMustContain = Array.from(
+                new Set([...(numeric?.mustContainLetters || []), ...promotedLetters])
+            );
+            numeric = { ...(numeric || {}), mustContainLetters: mergedMustContain };
+            if (remainingTerms.length > 0) {
+                text = { ...text, mustInclude: remainingTerms };
+            } else {
+                const { mustInclude: _removed, ...restText } = text;
+                text = Object.values(restText).some((v) => v !== undefined) ? restText : undefined;
+            }
+            if (highlightTerms) {
+                const promotedSet = new Set(promotedLetters);
+                const filteredTerms = highlightTerms.filter((t) => !(t.trim().length === 1 && promotedSet.has(sanitizeLetter(t) || '')));
+                highlightTerms = filteredTerms.length > 0 ? filteredTerms : undefined;
+            }
+        }
+    }
+
+    // Deterministically reconcile explicit multi-letter lists in the user query (e.g. "الأحرف التالية ك ه ي ع ص و رتب النتائج")
+    // so small LLMs never drop a letter in the middle or swallow a trailing Arabic conjunction 'و' as الواو
+    if (mode === 'filter' && rawUserQuery) {
+        const explicitList = extractExplicitListedLetters(rawUserQuery);
+        if (explicitList && explicitList.letters.length >= 2) {
+            const expectedKey = explicitList.letters.join(',');
+            if (explicitList.isAbsent) {
+                const currentAbsent = numeric?.absentLetters || [];
+                if (currentAbsent.join(',') !== expectedKey) {
+                    numeric = { ...(numeric || {}), absentLetters: explicitList.letters };
+                    const labels = explicitList.letters.map(getArabicLetterLabel).join('، ');
+                    explanation = `الآيات التي تخلو من حروف: ${labels}`;
+                }
+            } else {
+                const currentSimpleLetters = [
+                    ...(numeric?.mustContainLetters || []),
+                    ...(numeric?.letterOccurrences || [])
+                        .filter((lo) => (lo.min === undefined || lo.min === 1) && lo.max === undefined)
+                        .map((lo) => lo.letter),
+                ];
+                const dedupCurrent = Array.from(new Set(currentSimpleLetters));
+                const hadMismatch = dedupCurrent.join(',') !== expectedKey;
+
+                // Keep any strict occurrence constraints (min >= 2 or max defined) that aren't simple presence checks
+                const strictOccurrences = (numeric?.letterOccurrences || []).filter(
+                    (lo) => !((lo.min === undefined || lo.min === 1) && lo.max === undefined)
+                );
+
+                if (hadMismatch || (numeric?.letterOccurrences?.length && !numeric?.mustContainLetters?.length)) {
+                    numeric = {
+                        ...(numeric || {}),
+                        mustContainLetters: explicitList.letters,
+                        letterOccurrences: strictOccurrences.length > 0 ? strictOccurrences : undefined,
+                    };
+                    highlightLetter = undefined;
+                    if (hadMismatch) {
+                        const labels = explicitList.letters.map(getArabicLetterLabel).join('، ');
+                        const sortSuffix =
+                            sort === 'shortest_letters' || sort === 'shortest_words'
+                                ? ' مرتبة من الأقصر إلى الأطول'
+                                : sort === 'longest_letters' || sort === 'longest_words'
+                                ? ' مرتبة من الأطول إلى الأقصر'
+                                : '';
+                        explanation = `الآيات التي تحتوي على حروف: ${labels}${sortSuffix}`;
+                    }
+                }
+            }
+        }
+    }
+
+    // Deduplicate redundant letterOccurrences ({ letter: X, min: 1, max: undefined }) already covered by mustContainLetters
+    if (numeric?.mustContainLetters?.length && numeric.letterOccurrences?.length) {
+        const mustSet = new Set(numeric.mustContainLetters);
+        const filteredLO = numeric.letterOccurrences.filter(
+            (lo) => !(mustSet.has(lo.letter) && (lo.min === undefined || lo.min === 1) && lo.max === undefined)
+        );
+        numeric = {
+            ...numeric,
+            letterOccurrences: filteredLO.length > 0 ? filteredLO : undefined,
+        };
+    }
 
     // Sync highlightLetter -> letterOccurrences when LLM set highlightLetter in filter mode but forgot the filter itself
     if (mode === 'filter' && highlightLetter) {
@@ -619,6 +803,10 @@ export function validateAndSanitizeQueryPlan(raw: unknown, rawUserQuery?: string
                 ...(numeric || {}),
                 letterOccurrences: [...(numeric?.letterOccurrences || []), { letter: highlightLetter, min: 1 }],
             };
+        }
+        // If multiple letters are in mustContainLetters, don't narrow UI to only 1 highlightLetter
+        if (numeric?.mustContainLetters && numeric.mustContainLetters.length > 1) {
+            highlightLetter = undefined;
         }
     }
 
@@ -971,10 +1159,15 @@ export async function executeQuranQueryPlan(
     const startsWithNorms = (plan.text?.ayahStartsWith || []).map(normalizeArabicText).filter(Boolean);
     const endsWithNorms = (plan.text?.ayahEndsWith || []).map(normalizeArabicText).filter(Boolean);
 
-    // Determine primary highlight letter (if any)
-    const primaryHighlightLetter =
-        plan.highlightLetter ||
-        (plan.numeric?.letterOccurrences?.length === 1 ? plan.numeric.letterOccurrences[0].letter : undefined);
+    // Determine highlight letters (single or multiple)
+    const highlightLetterSet = new Set<string>();
+    for (const ch of plan.numeric?.mustContainLetters || []) highlightLetterSet.add(ch);
+    for (const lo of plan.numeric?.letterOccurrences || []) {
+        if (lo.min === undefined || lo.min >= 1) highlightLetterSet.add(lo.letter);
+    }
+    if (plan.highlightLetter) highlightLetterSet.add(plan.highlightLetter);
+    const highlightLetters = Array.from(highlightLetterSet);
+    const primaryHighlightLetter = highlightLetters.length === 1 ? highlightLetters[0] : plan.highlightLetter;
 
     const needsUthmaniScoring = Boolean(
         plan.numeric?.wordCount ||
@@ -992,7 +1185,7 @@ export async function executeQuranQueryPlan(
             plan.sort === 'longest_letters' ||
             plan.sort === 'shortest_letters' ||
             plan.sort === 'most_target_letter' ||
-            primaryHighlightLetter
+            highlightLetters.length > 0
     );
 
     const passesScope = (ayah: Ayah): boolean => {
@@ -1198,16 +1391,26 @@ export async function executeQuranQueryPlan(
     // Compute per-ayah target letter counts if highlighting or sorting by letter
     let letterCountsByAyah: Map<number, number> | undefined;
     let totalLetterOccurrences: number | undefined;
-    if (primaryHighlightLetter) {
+    let letterTotals: Array<{ letter: string; total: number }> | undefined;
+    if (highlightLetters.length > 0) {
         letterCountsByAyah = new Map<number, number>();
         totalLetterOccurrences = 0;
+        const perLetterSums = new Map<string, number>();
+        for (const ch of highlightLetters) perLetterSums.set(ch, 0);
+
         for (const a of matchedAyahs) {
             const key = `${a.surah?.number}:${a.numberInSurah}`;
             const uthText = uthmaniByKey.get(key)?.text || a.text;
-            const cnt = countLetterInUthmaniText(uthText, primaryHighlightLetter);
-            letterCountsByAyah.set(a.number, cnt);
-            totalLetterOccurrences += cnt;
+            let ayahTotal = 0;
+            for (const ch of highlightLetters) {
+                const cnt = countLetterInUthmaniText(uthText, ch);
+                ayahTotal += cnt;
+                perLetterSums.set(ch, (perLetterSums.get(ch) || 0) + cnt);
+            }
+            letterCountsByAyah.set(a.number, ayahTotal);
+            totalLetterOccurrences += ayahTotal;
         }
+        letterTotals = highlightLetters.map((ch) => ({ letter: ch, total: perLetterSums.get(ch) || 0 }));
     }
 
     // Sorting
@@ -1224,8 +1427,10 @@ export async function executeQuranQueryPlan(
                 val = getUthmaniCleanWords(uthText).length;
             } else if (sortMode === 'longest_letters' || sortMode === 'shortest_letters') {
                 val = getUthmaniLetterCount(uthText);
-            } else if (sortMode === 'most_target_letter' && primaryHighlightLetter) {
-                val = letterCountsByAyah?.get(a.number) ?? countLetterInUthmaniText(uthText, primaryHighlightLetter);
+            } else if (sortMode === 'most_target_letter' && (primaryHighlightLetter || highlightLetters.length > 0)) {
+                val =
+                    letterCountsByAyah?.get(a.number) ??
+                    countLetterInUthmaniText(uthText, primaryHighlightLetter || highlightLetters[0]);
             } else if (sortMode === 'ayah_number_asc' || sortMode === 'ayah_number_desc') {
                 val = a.numberInSurah;
             }
@@ -1254,8 +1459,21 @@ export async function executeQuranQueryPlan(
     // Apply limit
     if (plan.limit && matchedAyahs.length > plan.limit) {
         matchedAyahs = matchedAyahs.slice(0, plan.limit);
-        if (primaryHighlightLetter && letterCountsByAyah) {
-            totalLetterOccurrences = matchedAyahs.reduce((sum, a) => sum + (letterCountsByAyah!.get(a.number) || 0), 0);
+        if (highlightLetters.length > 0) {
+            const perLetterSums = new Map<string, number>();
+            for (const ch of highlightLetters) perLetterSums.set(ch, 0);
+            let recomputedTotal = 0;
+            for (const a of matchedAyahs) {
+                const key = `${a.surah?.number}:${a.numberInSurah}`;
+                const uthText = uthmaniByKey.get(key)?.text || a.text;
+                for (const ch of highlightLetters) {
+                    const cnt = countLetterInUthmaniText(uthText, ch);
+                    perLetterSums.set(ch, (perLetterSums.get(ch) || 0) + cnt);
+                    recomputedTotal += cnt;
+                }
+            }
+            totalLetterOccurrences = recomputedTotal;
+            letterTotals = highlightLetters.map((ch) => ({ letter: ch, total: perLetterSums.get(ch) || 0 }));
         }
     }
 
@@ -1273,8 +1491,10 @@ export async function executeQuranQueryPlan(
         results: matchedAyahs,
         highlightTerms: Array.from(derivedHighlights).slice(0, 15),
         highlightLetter: primaryHighlightLetter,
+        highlightLetters: highlightLetters.length > 0 ? highlightLetters : undefined,
         letterCountsByAyah,
         totalLetterOccurrences,
+        letterTotals,
         isSemantic: plan.mode === 'semantic' || plan.mode === 'hybrid',
         verifiedSemanticRefsCount: verifiedSemanticKeys.size,
         filterChips: describeQueryPlanFilters(plan),

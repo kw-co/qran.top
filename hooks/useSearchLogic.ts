@@ -122,8 +122,10 @@ export const useSearchLogic = (
         diacritic?: string;
         exact?: boolean;
         pos?: WordPositionMode;
+        preserveOrder?: boolean;
     }
 ) => {
+    const preserveOrder = Boolean(initialFilters?.preserveOrder);
     const [exactMatch, setExactMatchRaw] = useState(initialFilters?.exact || false);
     const [wordPositionMode, setWordPositionModeRaw] = useState<WordPositionMode>(initialFilters?.pos || 'any');
     const [visibleSuggestionsCount, setVisibleSuggestionsCount] = useState(7);
@@ -423,7 +425,7 @@ export const useSearchLogic = (
     const displayedResults = useMemo(() => {
         let filtered = [...applyFilters(activeResults)];
         
-        if (searchType === 'text' && queryWords.length > 0) {
+        if (searchType === 'text' && queryWords.length > 0 && !preserveOrder) {
             filtered.sort((a, b) => {
                 const tierA = getAyahMatchTier(a, queryWords, getEffectiveNormalizedWords);
                 const tierB = getAyahMatchTier(b, queryWords, getEffectiveNormalizedWords);
@@ -432,7 +434,7 @@ export const useSearchLogic = (
             });
         }
         return filtered;
-    }, [activeResults, queryWords, searchType, applyFilters, getEffectiveNormalizedWords]);
+    }, [activeResults, queryWords, searchType, preserveOrder, applyFilters, getEffectiveNormalizedWords]);
 
     const baseUnfilteredCount = useMemo(() => {
         return applyFilters(activeResults, { skipDiacritic: true, skipPhrase: true }).length;

@@ -10,7 +10,7 @@ import { useSettingsContext } from '../contexts/SettingsContext';
 import { ALL_AUDIO_EDITIONS } from '../data/audioEditions';
 
 import AyahActionPopover from './AyahActionPopover';
-import SearchResultItem from './SearchResultItem';
+import SearchResultItem, { MULTI_LETTER_HIGHLIGHT_STYLES } from './SearchResultItem';
 import UnifiedSearchHeaderBar from './search/UnifiedSearchHeaderBar';
 import QuickFilterCapsules from './search/QuickFilterCapsules';
 import { computeMuqattaatStats } from '../utils/muqattaatStats';
@@ -177,6 +177,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
       diacritic: initialFilters.diacritic,
       exact: initialFilters.exact,
       pos: initialFilters.pos,
+      preserveOrder: Boolean(aiSearchResult),
     }
   );
 
@@ -184,7 +185,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
   // Sync URL hash with search query, filters and settings so sharing the link reproduces the exact state
   useEffect(() => {
-    if (searchType === 'number') return;
+    if (searchType === 'number' || aiSearchResult) return;
     const currentSyncKey = `${query}|${correctedQuery || ''}|${Boolean(isRootSearch)}`;
     if (prevUrlSyncKeyRef.current !== currentSyncKey) {
       prevUrlSyncKeyRef.current = currentSyncKey;
@@ -225,7 +226,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
       // ignore
     }
   }, [
-    query, correctedQuery,
+    query, correctedQuery, aiSearchResult,
     searchType, isRootSearch, targetSurahNumber, position,
     exactMatch, wordPositionMode, activePhraseFilter, activeDiacriticFilter
   ]);
@@ -265,12 +266,12 @@ export const SearchView: React.FC<SearchViewProps> = ({
     setInResultsFilter('');
     setActiveJummalCleanWords([]);
     setShowAllJummalCapsules(false);
-  }, [query, numericMode, searchRangeMax, jummalMethod, jummalScope]);
+  }, [query, aiRawQuery, numericMode, searchRangeMax, jummalMethod, jummalScope]);
 
   // Reset pagination whenever query, filters or sorting change
   useEffect(() => {
     setVisibleCount(INITIAL_BATCH_SIZE);
-  }, [query, correctedQuery, activePhraseFilter, activeDiacriticFilter, activeMuqattaatFilter, exactMatch, wordPositionMode, searchType, isRootSearch, inResultsFilter, numericMode, searchRangeMax, jummalMethod, jummalScope, activeJummalCleanWords]);
+  }, [query, aiRawQuery, correctedQuery, activePhraseFilter, activeDiacriticFilter, activeMuqattaatFilter, exactMatch, wordPositionMode, searchType, isRootSearch, inResultsFilter, numericMode, searchRangeMax, jummalMethod, jummalScope, activeJummalCleanWords]);
 
   const sortedJummalWords = useMemo(() => {
     if (!jummalMatchedWords || jummalMatchedWords.length === 0) return [];
@@ -487,7 +488,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   }, [currentlyPlayingAyahGlobalNumber, followPlayingAyah, filteredResults, visibleCount]);
 
   const handleSaveSearch = () => {
-    const queryToSave = correctedQuery || query;
+    const queryToSave = aiRawQuery || correctedQuery || query;
     if (queryToSave) onSaveSearch({ type: 'search', id: queryToSave, query: queryToSave, createdAt: Date.now() });
   };
 
@@ -540,7 +541,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
         const blob = new Blob([textToDownload], { type: 'text/plain;charset=utf-8' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        const safeQuery = String(correctedQuery || query || '').replace(/[^a-zA-Z0-9-ء-ي ]/g, "").trim() || 'results';
+        const safeQuery = String(aiRawQuery || correctedQuery || query || '').replace(/[^a-zA-Z0-9-ء-ي ]/g, "").trim() || 'results';
         link.download = `qran-top-search-${safeQuery}.txt`;
         document.body.appendChild(link);
         link.click();
@@ -711,8 +712,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
       {/* 1. Unified Search Command Bar */}
       <UnifiedSearchHeaderBar
         searchType={searchType as 'text' | 'number'}
-        query={query}
-        correctedQuery={correctedQuery}
+        query={aiSearchResult && aiSearchResult.highlightTerms.length === 0 ? '' : query}
+        correctedQuery={aiSearchResult && aiSearchResult.highlightTerms.length === 0 ? undefined : correctedQuery}
         targetSurahNumber={targetSurahNumber}
         targetJuzNumber={targetJuzNumber}
         targetAyahNumberFilter={targetAyahNumberFilter}
@@ -726,9 +727,9 @@ export const SearchView: React.FC<SearchViewProps> = ({
         }}
         displayedResultsCount={filteredResults.length}
         totalResultsCount={displayedResults.length}
-        isSingleWordSearch={isSingleWordSearch}
-        generalOccurrences={generalOccurrences}
-        exactOccurrences={exactOccurrences}
+        isSingleWordSearch={aiSearchResult && aiSearchResult.highlightTerms.length === 0 ? false : isSingleWordSearch}
+        generalOccurrences={aiSearchResult && aiSearchResult.highlightTerms.length === 0 ? 0 : generalOccurrences}
+        exactOccurrences={aiSearchResult && aiSearchResult.highlightTerms.length === 0 ? 0 : exactOccurrences}
         exactMatch={exactMatch}
         setExactMatch={setExactMatch}
         isRootSearch={isRootSearch}
@@ -824,7 +825,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
             </div>
           </div>
 
-          {aiSearchResult.filterChips.length > 0 && (
+          {(aiSearchResult.filterChips.length > 0 || (aiSearchResult.letterTotals && aiSearchResult.letterTotals.length > 0)) && (
             <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-accent/15">
               {aiSearchResult.filterChips.map((chip, idx) => (
                 <span
@@ -834,11 +835,23 @@ export const SearchView: React.FC<SearchViewProps> = ({
                   {chip}
                 </span>
               ))}
-              {aiSearchResult.highlightLetter && typeof aiSearchResult.totalLetterOccurrences === 'number' && (
+              {aiSearchResult.letterTotals && aiSearchResult.letterTotals.length > 0 ? (
+                aiSearchResult.letterTotals.map((item, idx) => {
+                  const style = MULTI_LETTER_HIGHLIGHT_STYLES[idx % MULTI_LETTER_HIGHLIGHT_STYLES.length];
+                  return (
+                    <span
+                      key={`lt-${item.letter}`}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold tabular-nums ${style.pill}`}
+                    >
+                      حرف {getArabicLetterLabel(item.letter)}: {item.total.toLocaleString('ar-EG')} ({item.total})
+                    </span>
+                  );
+                })
+              ) : aiSearchResult.highlightLetter && typeof aiSearchResult.totalLetterOccurrences === 'number' ? (
                 <span className="px-2.5 py-1 rounded-lg bg-primary/12 border border-primary/25 text-[11px] font-bold text-primary-text-strong tabular-nums">
                   إجمالي حرف {getArabicLetterLabel(aiSearchResult.highlightLetter)}: {aiSearchResult.totalLetterOccurrences.toLocaleString('ar-EG')} ({aiSearchResult.totalLetterOccurrences})
                 </span>
-              )}
+              ) : null}
             </div>
           )}
         </section>
@@ -1079,7 +1092,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               <div className="p-8 text-center bg-surface border border-border-default rounded-2xl space-y-3 shadow-xs">
                 <div className="text-3xl">🔍</div>
                 <div className="text-base font-bold text-text-primary">
-                  لا توجد آيات تحتوي على "{inResultsFilter}" ضمن نتائج البحث الحالية عن "{query}"
+                  لا توجد آيات تحتوي على "{inResultsFilter}" ضمن نتائج البحث الحالية عن "{aiRawQuery || query}"
                 </div>
                 <p className="text-xs text-text-muted">
                   يمكنك إلغاء التصفية للعودة لكافة النتائج ({displayedResults.length} آية)، أو الضغط على مفتاح الإدخال للبحث عنها في كامل المصحف الشريف.
@@ -1138,10 +1151,11 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       wordPositionMode={wordPositionMode}
                       isRootSearch={isRootSearch}
                       targetLetter={targetLetter || aiSearchResult?.highlightLetter}
+                      targetLetters={targetLetter ? [targetLetter] : aiSearchResult?.highlightLetters}
                       targetLetterCount={
                         targetLetter
                           ? letterCountStats?.ayahOccurrences.get(ayah.number)
-                          : aiSearchResult?.highlightLetter
+                          : aiSearchResult?.highlightLetters?.length
                           ? aiSearchResult.letterCountsByAyah?.get(ayah.number)
                           : undefined
                       }
