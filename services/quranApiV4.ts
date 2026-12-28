@@ -50,6 +50,75 @@ const tajweedMemoryCache = new Map<number, QuranV4TajweedVerse[]>();
 const inFlightChapterRequests = new Map<number, Promise<QuranV4Verse[]>>();
 const inFlightTajweedRequests = new Map<number, Promise<QuranV4TajweedVerse[]>>();
 
+type CompactV4WordTuple = [
+    number, // position
+    string, // text_uthmani
+    string, // code_v1
+    number, // line_number
+    number, // page_number
+    number | string, // 0='word', 1='end', or string
+    number | string  // 0=none, positive int=wbw sequence, or string path
+];
+
+type CompactV4VerseTuple = [
+    number, // id
+    number, // surahNumber
+    number, // verse_number
+    number, // juz_number
+    string, // text_uthmani
+    CompactV4WordTuple[]
+];
+
+type CompactTajweedTuple = [number, number, string]; // [id, verse_number, text_uthmani_tajweed]
+
+function pad3(n: number): string {
+    return String(n).padStart(3, '0');
+}
+
+function unpackCompactV4Verses(packed: CompactV4VerseTuple[]): QuranV4Verse[] {
+    return packed.map(([id, surahNum, verseNumber, juzNumber, textUthmani, rawWords]) => {
+        const prefix = `wbw/${pad3(surahNum)}_${pad3(verseNumber)}_`;
+        const words: QuranV4Word[] = rawWords.map(([position, wordText, codeV1, lineNumber, pageNumber, ctCode, audioRaw]) => {
+            const charTypeName = ctCode === 0 ? 'word' : ctCode === 1 ? 'end' : String(ctCode);
+            const audioUrl =
+                audioRaw === 0 || !audioRaw
+                    ? undefined
+                    : typeof audioRaw === 'number'
+                        ? `${prefix}${pad3(audioRaw)}.mp3`
+                        : audioRaw;
+            return {
+                id: id * 1000 + position,
+                position,
+                text_uthmani: wordText,
+                code_v1: codeV1 || undefined,
+                v1_page: pageNumber || undefined,
+                line_number: lineNumber || undefined,
+                page_number: pageNumber || undefined,
+                char_type_name: charTypeName,
+                location: `${surahNum}:${verseNumber}:${position}`,
+                audio_url: audioUrl,
+            };
+        });
+        return {
+            id,
+            verse_number: verseNumber,
+            verse_key: `${surahNum}:${verseNumber}`,
+            text_uthmani: textUthmani,
+            juz_number: juzNumber || undefined,
+            words,
+        };
+    });
+}
+
+function unpackCompactTajweedVerses(chapterNumber: number, packed: CompactTajweedTuple[]): QuranV4TajweedVerse[] {
+    return packed.map(([id, verseNumber, textTajweed]) => ({
+        id,
+        verse_key: `${chapterNumber}:${verseNumber}`,
+        verse_number: verseNumber,
+        text_uthmani_tajweed: textTajweed || '',
+    }));
+}
+
 /**
  * Fetches with a hard timeout using native AbortSignal.timeout() when available,
  * with a clean AbortController fallback for older browsers.
@@ -68,8 +137,8 @@ async function fetchWithTimeout(url: string, timeoutMs = 12000): Promise<Respons
 }
 
 /**
- * Fetch verses with word-by-word data from Quran.com API v4
- * (with in-flight deduplication and weak-network timeout guard)
+ * Fetch verses with word-by-word data: self-hosted `./data/v4/chapters/{ch}.json` first,
+ * falling back to Quran.com API v4 only if unavailable.
  */
 export async function fetchChapterVersesV4(chapterNumber: number): Promise<QuranV4Verse[]> {
     if (memoryCache.has(chapterNumber)) {
@@ -83,14 +152,14 @@ export async function fetchChapterVersesV4(chapterNumber: number): Promise<Quran
 
     const requestPromise = (async (): Promise<QuranV4Verse[]> => {
         try {
-            // Check fast IndexedDB first
+            // 1. Check fast IndexedDB first
             const dbCached = await idbGet<QuranV4Verse[]>(`${CACHE_KEY_PREFIX}${chapterNumber}`);
             if (dbCached && Array.isArray(dbCached) && dbCached.length > 0) {
                 memoryCache.set(chapterNumber, dbCached);
                 return dbCached;
             }
 
-            // Fallback check legacy localStorage if available and clean up after IDB migration
+            // 2. Fallback check legacy localStorage if available and clean up after IDB migration
             const legacyKey = `${CACHE_KEY_PREFIX}${chapterNumber}`;
             const localCached = localStorage.getItem(legacyKey);
             if (localCached) {
@@ -106,6 +175,21 @@ export async function fetchChapterVersesV4(chapterNumber: number): Promise<Quran
                 return parsed;
             }
 
+            // 3. Primary: Self-hosted compact JSON on GitHub Pages
+            try {
+                const localRes = await fetchWithTimeout(`./data/v4/chapters/${chapterNumber}.json`, 12000);
+                if (localRes.ok) {
+                    const packed = (await localRes.json()) as CompactV4VerseTuple[];
+                    if (Array.isArray(packed) && packed.length > 0) {
+                        const verses = unpackCompactV4Verses(packed);
+                        memoryCache.set(chapterNumber, verses);
+                        idbSet(`${CACHE_KEY_PREFIX}${chapterNumber}`, verses).catch(() => {});
+                        return verses;
+                    }
+                }
+            } catch {}
+
+            // 4. Fallback: Quran.com API v4
             const url = `https://api.quran.com/api/v4/verses/by_chapter/${chapterNumber}?words=true&word_fields=text_uthmani,location,audio_url,code_v1,v1_page,char_type_name&per_page=300`;
             const res = await fetchWithTimeout(url, 12000);
             
@@ -121,7 +205,7 @@ export async function fetchChapterVersesV4(chapterNumber: number): Promise<Quran
             }
             return [];
         } catch (error) {
-            console.warn(`[QuranApiV4] Failed to fetch chapter ${chapterNumber} from Quran.com API v4:`, error);
+            console.warn(`[QuranApiV4] Failed to fetch chapter ${chapterNumber}:`, error);
             return [];
         } finally {
             inFlightChapterRequests.delete(chapterNumber);
@@ -133,8 +217,8 @@ export async function fetchChapterVersesV4(chapterNumber: number): Promise<Quran
 }
 
 /**
- * Fetch Tajweed-formatted text (with HTML rule classes) from Quran.com API v4
- * (with in-flight deduplication and weak-network timeout guard)
+ * Fetch Tajweed-formatted text: self-hosted `./data/tajweed/{ch}.json` first,
+ * falling back to Quran.com API v4 only if unavailable.
  */
 export async function fetchChapterTajweedVerses(chapterNumber: number): Promise<QuranV4TajweedVerse[]> {
     if (tajweedMemoryCache.has(chapterNumber)) {
@@ -148,14 +232,14 @@ export async function fetchChapterTajweedVerses(chapterNumber: number): Promise<
 
     const requestPromise = (async (): Promise<QuranV4TajweedVerse[]> => {
         try {
-            // Check fast IndexedDB first
+            // 1. Check fast IndexedDB first
             const dbCached = await idbGet<QuranV4TajweedVerse[]>(`${TAJWEED_CACHE_PREFIX}${chapterNumber}`);
             if (dbCached && Array.isArray(dbCached) && dbCached.length > 0) {
                 tajweedMemoryCache.set(chapterNumber, dbCached);
                 return dbCached;
             }
 
-            // Fallback check legacy localStorage if available and clean up after IDB migration
+            // 2. Fallback check legacy localStorage if available and clean up after IDB migration
             const legacyTajweedKey = `${TAJWEED_CACHE_PREFIX}${chapterNumber}`;
             const localCached = localStorage.getItem(legacyTajweedKey);
             if (localCached) {
@@ -171,6 +255,21 @@ export async function fetchChapterTajweedVerses(chapterNumber: number): Promise<
                 return parsed;
             }
 
+            // 3. Primary: Self-hosted compact Tajweed JSON on GitHub Pages
+            try {
+                const localRes = await fetchWithTimeout(`./data/tajweed/${chapterNumber}.json`, 12000);
+                if (localRes.ok) {
+                    const packed = (await localRes.json()) as CompactTajweedTuple[];
+                    if (Array.isArray(packed) && packed.length > 0) {
+                        const result = unpackCompactTajweedVerses(chapterNumber, packed);
+                        tajweedMemoryCache.set(chapterNumber, result);
+                        idbSet(`${TAJWEED_CACHE_PREFIX}${chapterNumber}`, result).catch(() => {});
+                        return result;
+                    }
+                }
+            } catch {}
+
+            // 4. Fallback: Quran.com API v4
             const url = `https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?chapter_number=${chapterNumber}`;
             const res = await fetchWithTimeout(url, 12000);
 
@@ -449,11 +548,27 @@ export async function fetchPageVersesV4(pageNumber: number): Promise<QuranV4Vers
             return cachedVerses;
         }
 
-        // 3. If offline, synthesize immediately from local IndexedDB Quran edition
+        // 3. Primary: Self-hosted compact page JSON on GitHub Pages (works even on restricted networks!)
+        try {
+            const localRes = await fetchWithTimeout(`./data/v4/pages/${pageNumber}.json`, 6000);
+            if (localRes.ok) {
+                const packed = (await localRes.json()) as CompactV4VerseTuple[];
+                if (Array.isArray(packed) && packed.length > 0) {
+                    reportNetworkDegraded(false);
+                    const normalized = normalizeCachedPageVerses(unpackCompactV4Verses(packed));
+                    pageMemoryCache.set(pageNumber, normalized);
+                    idbSet(cacheKey, normalized).catch(() => {});
+                    return normalized;
+                }
+            }
+        } catch {}
+
+        // 4. If offline, synthesize immediately from local IndexedDB Quran edition
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
             return await synthesizeOfflinePageVerses(pageNumber);
         }
 
+        // 5. Fallback: Quran.com API v4
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 5000);
         try {

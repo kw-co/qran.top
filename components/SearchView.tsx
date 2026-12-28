@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useDeferredValue, useCallback } from 'react';
 import type { Ayah, SurahData, SavedAyahItem, SavedSearchItem, JummalMethod, NumericSearchMode } from '../types';
 import type { JummalMatchedWordVariant } from '../hooks/useSearch';
-import { SearchIcon, ClearIcon, DocumentDuplicateIcon } from './icons';
+import { SearchIcon, ClearIcon, DocumentDuplicateIcon, SparklesIcon } from './icons';
 import { normalizeArabicText, formatSurahNameForDisplay, formatAyahForCopy, copyToClipboard, normalizeDigits, containsDaggerAlifPattern, normalizeForDaggerAlifSearch, type WordPositionMode } from '../utils/text';
 import { getAyahInEdition } from '../utils/quranLookup';
 import { useJummalEngine } from '../utils/jummalLoader';
@@ -16,6 +16,7 @@ import QuickFilterCapsules from './search/QuickFilterCapsules';
 import { computeMuqattaatStats } from '../utils/muqattaatStats';
 import type { LetterCountStats } from '../utils/naturalSearch';
 import { getArabicLetterLabel, getJuzDisplayName, getSurahDisplayName } from '../utils/naturalSearch';
+import type { AiQueryExecutionResult } from '../utils/aiQueryEngine';
 
 interface SearchViewProps {
   query: string;
@@ -45,6 +46,16 @@ interface SearchViewProps {
   targetLetter?: string;
   letterCountStats?: LetterCountStats | null;
   isLetterCountLoading?: boolean;
+  aiSearchResult?: AiQueryExecutionResult | null;
+  aiRawQuery?: string;
+  aiProviderMeta?: {
+    providerName: string;
+    model: string;
+    latencyMs: number;
+    fellBack: boolean;
+    attemptsCount: number;
+  };
+  onRunOfflineFallbackSearch?: (rawQuery: string) => void;
   queryParams?: URLSearchParams;
   initialFilters?: { exact?: boolean; phrase?: string; diacritic?: string; };
   isDigitSum?: boolean;
@@ -66,7 +77,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
     displayEditionData, searchEdition, position, 
     simpleCleanData, imlaeiSimpleData, uthmaniData, onSaveAyah, onSaveSearch, searchType = 'text',
     currentlyPlayingAyahGlobalNumber, isPlaybackLoading, onStartPlayback,
-    correctedQuery, isRootSearch = false, targetSurahNumber, targetJuzNumber, targetAyahNumberFilter, targetLetter, letterCountStats, isLetterCountLoading = false, queryParams,
+    correctedQuery, isRootSearch = false, targetSurahNumber, targetJuzNumber, targetAyahNumberFilter, targetLetter, letterCountStats, isLetterCountLoading = false,
+    aiSearchResult = null, aiRawQuery, aiProviderMeta, onRunOfflineFallbackSearch, queryParams,
     isDigitSum, onToggleDigitSum,
     numericMode = 'ayah_number', searchRangeMax,
     jummalMethod, zaytounaWesternTarget, jummalScope = 'word', jummalMatchedWords = [],
@@ -753,6 +765,85 @@ export const SearchView: React.FC<SearchViewProps> = ({
         simpleCleanData={simpleCleanData}
       />
 
+      {/* 1a. AI Search Transparency Card (Open-Source Multi-Provider Failover -> Deterministic Local Execution) */}
+      {aiSearchResult && (
+        <section
+          aria-label="ملخص البحث الذكي"
+          className="mb-3 bg-accent/8 rounded-2xl border border-accent/30 p-3.5 sm:p-4 shadow-xs space-y-2.5"
+        >
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-xl bg-accent text-white flex items-center justify-center shrink-0 shadow-xs">
+                <SparklesIcon className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-sm sm:text-base font-bold text-text-primary leading-snug">
+                    البحث الذكي
+                  </h2>
+                  <span
+                    className={`text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                      aiSearchResult.isSemantic
+                        ? 'bg-accent/15 text-accent-text border-accent/35'
+                        : 'bg-primary/12 text-primary-text-strong border-primary/30'
+                    }`}
+                  >
+                    {aiSearchResult.isSemantic
+                      ? 'دلالي وموضوعي (مُتحقّق من المصحف)'
+                      : 'فلترة محلية دقيقة 100%'}
+                  </span>
+                  {aiProviderMeta && (
+                    <span className="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface border border-border-default text-text-secondary">
+                      {aiProviderMeta.providerName} • {(aiProviderMeta.latencyMs / 1000).toFixed(1)} ث
+                      {aiProviderMeta.fellBack ? ` (تحوّل تلقائياً #${aiProviderMeta.attemptsCount})` : ''}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs sm:text-[13px] text-text-secondary mt-1 leading-relaxed">
+                  {aiSearchResult.plan.explanation}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {aiRawQuery && onRunOfflineFallbackSearch && (
+                <button
+                  type="button"
+                  onClick={() => onRunOfflineFallbackSearch(aiRawQuery)}
+                  className="px-2.5 py-1.5 rounded-lg bg-surface hover:bg-surface-hover border border-border-default text-[11px] font-bold text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+                >
+                  بحث عادي أوفلاين
+                </button>
+              )}
+              <a
+                href="#/settings?tab=ai"
+                className="px-2.5 py-1.5 rounded-lg bg-surface hover:bg-surface-hover border border-border-default text-[11px] font-bold text-accent-text transition-colors"
+              >
+                مصادر الخوادم
+              </a>
+            </div>
+          </div>
+
+          {aiSearchResult.filterChips.length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-accent/15">
+              {aiSearchResult.filterChips.map((chip, idx) => (
+                <span
+                  key={`${chip}-${idx}`}
+                  className="px-2.5 py-1 rounded-lg bg-surface border border-accent/25 text-[11px] font-bold text-text-primary"
+                >
+                  {chip}
+                </span>
+              ))}
+              {aiSearchResult.highlightLetter && typeof aiSearchResult.totalLetterOccurrences === 'number' && (
+                <span className="px-2.5 py-1 rounded-lg bg-primary/12 border border-primary/25 text-[11px] font-bold text-primary-text-strong tabular-nums">
+                  إجمالي حرف {getArabicLetterLabel(aiSearchResult.highlightLetter)}: {aiSearchResult.totalLetterOccurrences.toLocaleString('ar-EG')} ({aiSearchResult.totalLetterOccurrences})
+                </span>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* 1b. Dedicated Uthmani Letter Counter Card */}
       {targetLetter && (
         <section
@@ -1046,8 +1137,14 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       exactMatch={exactMatch}
                       wordPositionMode={wordPositionMode}
                       isRootSearch={isRootSearch}
-                      targetLetter={targetLetter}
-                      targetLetterCount={targetLetter ? letterCountStats?.ayahOccurrences.get(ayah.number) : undefined}
+                      targetLetter={targetLetter || aiSearchResult?.highlightLetter}
+                      targetLetterCount={
+                        targetLetter
+                          ? letterCountStats?.ayahOccurrences.get(ayah.number)
+                          : aiSearchResult?.highlightLetter
+                          ? aiSearchResult.letterCountsByAyah?.get(ayah.number)
+                          : undefined
+                      }
                     />
                   );
                 })}

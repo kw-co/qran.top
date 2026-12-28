@@ -22,6 +22,8 @@ import { parseNumericSearchIntent, normalizeDigits, cleanAyahSearchQuery, contai
 import { parseNaturalSearchQuery, getJuzBounds } from './utils/naturalSearch';
 import { useWakeLock } from './hooks/useWakeLock';
 import { navigateWithViewTransition } from './utils/navigation';
+import type { AiQueryExecutionResult } from './utils/aiQueryEngine';
+import { HIZB_INDEX } from './quranPartitions';
 
 const SidePanel = lazyRetry(() => import('./components/SidePanel'));
 const AudioPlayerBar = lazyRetry(() => import('./components/AudioPlayerBar'));
@@ -29,6 +31,25 @@ const Toolbox = lazyRetry(() => import('./components/Toolbox'));
 const ExternalLinkModal = lazyRetry(() => import('./components/ExternalLinkModal'));
 const DownloadMushafModal = lazyRetry(() => import('./components/DownloadMushafModal'));
 const QuranSymbolInfoModal = lazyRetry(() => import('./components/QuranSymbolInfoModal'));
+const AiProvidersModal = lazyRetry(() => import('./components/AiProvidersModal'));
+
+export interface AiProviderRuntimeMeta {
+    providerName: string;
+    model: string;
+    latencyMs: number;
+    fellBack: boolean;
+    attemptsCount: number;
+}
+
+export interface AiSearchState {
+    status: 'idle' | 'loading' | 'ready' | 'error' | 'unsupported';
+    rawQuery: string;
+    result: AiQueryExecutionResult | null;
+    activeProviderLabel?: string;
+    providerMeta?: AiProviderRuntimeMeta;
+    errorMessage?: string;
+    needsProviderSetup?: boolean;
+}
 
 
 const App: React.FC = () => {
@@ -334,6 +355,178 @@ const App: React.FC = () => {
         }
     };
 
+    // --- Multi-Provider Open-Source AI Search (Failover Cascade -> Deterministic Local Execution) ---
+    const [aiSearchState, setAiSearchState] = useState<AiSearchState>({
+        status: 'idle',
+        rawQuery: '',
+        result: null,
+    });
+    const [isAiProvidersModalOpen, setIsAiProvidersModalOpen] = useState<boolean>(false);
+    const [pendingAiQuery, setPendingAiQuery] = useState<string>('');
+    const aiRequestIdRef = useRef<number>(0);
+
+    const executeAiSearchInternal = useCallback(async (rawQuery: string) => {
+        const trimmed = (rawQuery || '').trim();
+        if (!trimmed) {
+            showAppToast({
+                message: 'اكتب سؤالك أو طلبك في خانة البحث أولاً ثم اضغط زر «ذكي ✨»',
+                type: 'info',
+            });
+            document.getElementById('search-quran-input')?.focus();
+            return;
+        }
+
+        const requestId = ++aiRequestIdRef.current;
+        setIsSearching(true);
+        setAiSearchState({
+            status: 'loading',
+            rawQuery: trimmed,
+            result: null,
+            activeProviderLabel: 'جاري تجهيز سلسلة الخوادم المفتوحة...',
+        });
+
+        const targetHash = `#/search/ai/${encodeURIComponent(trimmed)}`;
+        if (window.location.hash !== targetHash) {
+            window.location.hash = targetHash;
+        }
+
+        try {
+            const [{ translateQueryWithAiCascade, AiSearchError }, { executeQuranQueryPlan }] = await Promise.all([
+                import('./services/aiSearchService'),
+                import('./utils/aiQueryEngine'),
+            ]);
+            if (requestId !== aiRequestIdRef.current) return;
+
+            let translation;
+            try {
+                translation = await translateQueryWithAiCascade(trimmed, {
+                    onAttempt: ({ provider, index, total }) => {
+                        if (requestId !== aiRequestIdRef.current) return;
+                        setAiSearchState((prev) => ({
+                            ...prev,
+                            activeProviderLabel:
+                                index === 0
+                                    ? `الاتصال بـ ${provider.name} (${index + 1}/${total})...`
+                                    : `تحويل تلقائي إلى ${provider.name} (${index + 1}/${total})...`,
+                        }));
+                    },
+                });
+            } catch (err: any) {
+                if (requestId !== aiRequestIdRef.current) return;
+                setIsSearching(false);
+                if (err instanceof AiSearchError && err.code === 'NO_PROVIDERS') {
+                    setPendingAiQuery(trimmed);
+                    setIsAiProvidersModalOpen(true);
+                    setAiSearchState({
+                        status: 'error',
+                        rawQuery: trimmed,
+                        result: null,
+                        errorMessage: err.message,
+                        needsProviderSetup: true,
+                    });
+                    return;
+                }
+                setAiSearchState({
+                    status: 'error',
+                    rawQuery: trimmed,
+                    result: null,
+                    errorMessage: err?.message || 'حدث خطأ أثناء تنفيذ البحث الذكي.',
+                    needsProviderSetup: err instanceof AiSearchError && err.code === 'ALL_FAILED',
+                });
+                return;
+            }
+            if (requestId !== aiRequestIdRef.current) return;
+
+            const plan = translation.plan;
+            const providerMeta = {
+                providerName: translation.providerName,
+                model: translation.model,
+                latencyMs: translation.latencyMs,
+                fellBack: translation.fellBack,
+                attemptsCount: translation.attempts.length,
+            };
+
+            if (plan.mode === 'navigate' && plan.navigate) {
+                setIsSearching(false);
+                setAiSearchState({ status: 'idle', rawQuery: trimmed, result: null, providerMeta });
+                const nav = plan.navigate;
+                showAppToast({ message: plan.explanation, type: 'success' });
+                if (nav.type === 'ayah' && nav.surah && nav.ayah) {
+                    window.location.hash = `#/surah/${nav.surah}?ayah=${nav.ayah}`;
+                } else if (nav.type === 'surah' && nav.surah) {
+                    window.location.hash = `#/surah/${nav.surah}`;
+                } else if (nav.type === 'page' && nav.page) {
+                    window.location.hash = `#/page/${nav.page}`;
+                } else if (nav.type === 'juz' && nav.juz) {
+                    const bounds = getJuzBounds(nav.juz);
+                    window.location.hash = bounds ? `#/surah/${bounds.startSurah}?ayah=${bounds.startAyah}` : '#/';
+                } else if (nav.type === 'hizb' && nav.hizb) {
+                    const h = HIZB_INDEX.find((item) => item.number === nav.hizb);
+                    window.location.hash = h ? `#/surah/${h.startSurah}?ayah=${h.startAyah}` : '#/';
+                }
+                return;
+            }
+
+            if (plan.mode === 'unsupported') {
+                setIsSearching(false);
+                setAiSearchState({
+                    status: 'unsupported',
+                    rawQuery: trimmed,
+                    result: null,
+                    providerMeta,
+                    errorMessage: plan.unsupportedReason || plan.explanation,
+                });
+                return;
+            }
+
+            const simpleData = allQuranData?.['quran-simple-clean'] || [];
+            let uthmaniEditionData = allQuranData?.['quran-uthmani-quran-academy'];
+            if (!uthmaniEditionData || uthmaniEditionData.length === 0) {
+                const fetched = await fetchCustomEditionData('quran-uthmani-quran-academy');
+                if (requestId !== aiRequestIdRef.current) return;
+                uthmaniEditionData = fetched || simpleData;
+            }
+
+            const execResult = await executeQuranQueryPlan(plan, {
+                simpleCleanData: simpleData,
+                uthmaniData: uthmaniEditionData,
+            });
+            if (requestId !== aiRequestIdRef.current) return;
+
+            setAiSearchState({
+                status: 'ready',
+                rawQuery: trimmed,
+                result: execResult,
+                providerMeta,
+            });
+            setIsSearching(false);
+        } catch (err: any) {
+            if (requestId !== aiRequestIdRef.current) return;
+            setIsSearching(false);
+            setAiSearchState({
+                status: 'error',
+                rawQuery: trimmed,
+                result: null,
+                errorMessage: err?.message || 'حدث خطأ أثناء تنفيذ البحث الذكي.',
+            });
+        }
+    }, [allQuranData, fetchCustomEditionData, showAppToast]);
+
+    const handleAiSearch = useCallback((rawQuery: string) => {
+        void executeAiSearchInternal((rawQuery || '').trim());
+    }, [executeAiSearchInternal]);
+
+    useEffect(() => {
+        const onTriggerAiSearch = (e: Event) => {
+            const detail = (e as CustomEvent<{ query?: string }>).detail;
+            if (detail?.query) {
+                handleAiSearch(detail.query);
+            }
+        };
+        window.addEventListener('trigger-ai-search', onTriggerAiSearch);
+        return () => window.removeEventListener('trigger-ai-search', onTriggerAiSearch);
+    }, [handleAiSearch]);
+
 
     // --- Data Derivations for Views ---
     const quranData = useMemo(() => allQuranData?.[selectedEdition], [allQuranData, selectedEdition]);
@@ -465,6 +658,8 @@ const App: React.FC = () => {
                         currentPath={currentPath}
                         dataSourceStatus={dataSourceStatus}
                         onSearch={handleSearch}
+                        onAiSearch={handleAiSearch}
+                        isAiSearching={aiSearchState.status === 'loading'}
                         searchDisabled={isInitialLoading || !isSearchDataReady}
                         loadingEditions={loadingEditions}
                         onStartPlayback={handleStartPlayback}
@@ -492,6 +687,12 @@ const App: React.FC = () => {
                             handleExportNotebook={handleExportNotebook}
                             handleImportNotebook={handleImportNotebook}
                             handleSearch={handleSearch}
+                            handleAiSearch={handleAiSearch}
+                            aiSearchState={aiSearchState}
+                            onOpenAiProvidersModal={(q) => {
+                                setPendingAiQuery(q || '');
+                                setIsAiProvidersModalOpen(true);
+                            }}
                             handleSaveItem={handleSaveItem as (item: SavedItem) => void}
                             handleSearchByAyahNumber={handleSearchByAyahNumber}
                             currentlyPlayingAyahGlobalNumber={currentlyPlayingAyahGlobalNumber}
@@ -547,6 +748,30 @@ const App: React.FC = () => {
                             currentPath={currentPath}
                         />}
                         {externalLinkUrl && <ExternalLinkModal url={externalLinkUrl} onClose={() => setExternalLinkUrl(null)} />}
+                        {isAiProvidersModalOpen && (
+                            <AiProvidersModal
+                                isOpen={isAiProvidersModalOpen}
+                                pendingQuery={pendingAiQuery}
+                                onClose={() => setIsAiProvidersModalOpen(false)}
+                                onReady={() => {
+                                    setIsAiProvidersModalOpen(false);
+                                    const q = pendingAiQuery.trim();
+                                    setPendingAiQuery('');
+                                    if (q) {
+                                        showAppToast({
+                                            message: 'تم تجهيز خوادم البحث الذكي — جاري تنفيذ طلبك الآن...',
+                                            type: 'success',
+                                        });
+                                        void executeAiSearchInternal(q);
+                                    } else {
+                                        showAppToast({
+                                            message: 'تم تحديث إعدادات خوادم البحث الذكي بنجاح',
+                                            type: 'success',
+                                        });
+                                    }
+                                }}
+                            />
+                        )}
                         {settings.isDownloadMushafModalOpen && (
                             <DownloadMushafModal 
                                 isOpen={settings.isDownloadMushafModalOpen} 

@@ -56,12 +56,13 @@ export const useQuranData = () => {
 
     const getEditionUrl = useCallback((edition: QuranEdition): string => {
         const { identifier } = edition;
-        return `https://api.alquran.cloud/v1/quran/${identifier}`;
+        return `./data/editions/${identifier}.json`;
     }, []);
 
     const getEditionUrlsOrdered = useCallback((edition: QuranEdition): string[] => {
         const { identifier } = edition;
         return [
+            `./data/editions/${identifier}.json`,
             `https://api.alquran.cloud/v1/quran/${identifier}`,
         ];
     }, []);
@@ -108,6 +109,7 @@ export const useQuranData = () => {
         if (typeof window === 'undefined' || !('caches' in window)) return null;
         try {
             const urls = [
+                `./data/editions/${editionIdentifier}.json`,
                 `https://api.alquran.cloud/v1/quran/${editionIdentifier}`,
                 `https://cdn.islamic.network/quran/api/v1/quran/${editionIdentifier}`,
             ];

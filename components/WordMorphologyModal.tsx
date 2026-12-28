@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ClearIcon, SparklesIcon, SearchIcon, SpinnerIcon, BookOpenIcon } from './icons';
 import { getArabicRoot } from '../utils/roots';
+import { fetchAyahTafsir } from '../services/tafsirService';
 
 interface WordMorphologyModalProps {
     word: string;
@@ -109,16 +110,8 @@ const WordMorphologyModal: React.FC<WordMorphologyModalProps> = ({
         let isMounted = true;
         setLoading(true);
 
-        const verseKey = `${surahNumber}:${ayahNumberInSurah}`;
-
-        Promise.all([
-            fetch(`https://api.alquran.cloud/v1/ayah/${verseKey}/ar.jalalayn`).then(res => res.json()).catch(() => null),
-            fetch(`https://api.alquran.cloud/v1/ayah/${verseKey}/ar.muyassar`).then(res => res.json()).catch(() => null)
-        ]).then(([jalalaynRes, muyassarRes]) => {
+        fetchAyahTafsir(surahNumber, ayahNumberInSurah).then(({ jalalaynText, muyassarText }) => {
             if (!isMounted) return;
-
-            const jalalaynText = jalalaynRes?.data?.text || '';
-            const muyassarText = muyassarRes?.data?.text || '';
 
             setMorphology({
                 cleanWord,
