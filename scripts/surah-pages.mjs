@@ -16,7 +16,9 @@ const ayahText = (s, a) => {
   const text = a.text.replace(/\uFEFF/g, '').trim();
   return a.numberInSurah === 1 && s.number !== 1 && s.number !== 9 ? text.split(' ').slice(4).join(' ') : text;
 };
-const body = (s) => s.ayahs.map((a) => `${ayahText(s, a)} <b id="${s === uthmani[s.number - 1] ? 'a' : 's'}${a.numberInSurah}">﴿${ar(a.numberInSurah)}﴾</b>`).join('\n');
+// Some Uthmani words (قُرْءَٰنًا) hold a hair space, where a browser would otherwise split the word over two lines
+const keepWhole = (text) => text.replace(/[^ \n]*\u200A[^ \n]*/g, '<span>$&</span>');
+const body = (s) => s.ayahs.map((a) => `${keepWhole(ayahText(s, a))} <b id="${s === uthmani[s.number - 1] ? 'a' : 's'}${a.numberInSurah}">﴿${ar(a.numberInSurah)}﴾</b>`).join('\n');
 
 const page = ({ file, title, description, content }) => `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -37,6 +39,7 @@ body { margin: 0; padding: 1rem; background: var(--bg); color: var(--text); font
 main { max-width: 820px; margin: auto; }
 h1, h2, a, b { color: var(--green); }
 .quran { font-family: 'Amiri Quran', serif; font-size: 1.75rem; line-height: 2.8; text-align: justify; }
+.quran span { white-space: nowrap; }
 .quran b { font-weight: 400; font-size: 1.2rem; white-space: nowrap; }
 .basmala { text-align: center; }
 .open { display: inline-block; padding: .6rem 1.2rem; border-radius: .75rem; background: #176342; color: #fff; text-decoration: none; font-weight: 700; }
