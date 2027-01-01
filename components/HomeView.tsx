@@ -990,6 +990,7 @@ const HomeView: React.FC<HomeViewProps> = ({
       <footer className="mt-10 pt-4 border-t border-border-subtle text-center text-xs text-text-muted space-y-2">
         <p>قرآن توب QRAN.TOP — الباحث في القرآن الكريم</p>
         <nav aria-label="صفحات الموقع" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+          <a href="/surahs.html" className="hover:underline">سور القرآن مكتوبة</a>
           <a href="./qran-top-manual.html" className="hover:underline">دليل الاستخدام</a>
           <a href="./idea.html" className="hover:underline">فكرة التطبيق</a>
           <a href="./disclaimer.html" className="hover:underline">المصادر وإخلاء المسؤولية</a>
