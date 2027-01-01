@@ -292,10 +292,12 @@ self.addEventListener('fetch', event => {
     url.pathname.endsWith('manifest.json');
 
   if (isHtmlOrManifest) {
+    // idea.html, Privacy-Policy.html etc. must never be saved as, or replaced by, the app's own page
+    const isAppShell = request.mode === 'navigate' && /\/(index\.html)?$/.test(url.pathname);
     event.respondWith(
       caches.open(STATIC_CACHE_NAME).then(async cache => {
         const cached = await cache.match(request, { ignoreSearch: true })
-          || (request.mode === 'navigate' ? (await cache.match('./index.html') || await cache.match('./')) : undefined);
+          || (isAppShell ? (await cache.match('./index.html') || await cache.match('./')) : undefined);
 
         const networkFetch = (async () => {
           let networkResponse = null;
@@ -317,7 +319,7 @@ self.addEventListener('fetch', event => {
           }
           if (networkResponse && networkResponse.status === 200) {
             cache.put(request, networkResponse.clone());
-            if (request.mode === 'navigate' && !url.search) {
+            if (isAppShell && !url.search) {
               cache.put('./', networkResponse.clone()).catch(() => {});
               cache.put('./index.html', networkResponse.clone()).catch(() => {});
             }
@@ -338,7 +340,8 @@ self.addEventListener('fetch', event => {
           ]);
         }
 
-        return networkFetch.catch(() => new Response('', { status: 503, statusText: 'Offline' }));
+        return networkFetch.catch(async () =>
+          (request.mode === 'navigate' && await cache.match('./index.html')) || new Response('', { status: 503, statusText: 'Offline' }));
       })
     );
     return;

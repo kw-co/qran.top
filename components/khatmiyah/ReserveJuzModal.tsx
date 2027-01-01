@@ -95,7 +95,7 @@ const ReserveJuzModal: React.FC<ReserveJuzModalProps> = ({ onClose, onReserve, j
               className="w-full p-3 border rounded-xl bg-surface select-auto touch-auto border-border-default text-text-primary text-base focus:border-primary outline-none transition-colors"
             />
             <p className="mt-1 text-xs text-text-muted">
-              سيتم حجز الجزء باسمك فوراً ويظهر لجميع المشاركين في نفس اللحظة.
+              سيتم حجز الجزء باسمك فوراً. الاسم علني ويراه كل زوار الموقع، ويمكنك كتابة كنية أو «فاعل خير».
             </p>
           </div>
         </div>

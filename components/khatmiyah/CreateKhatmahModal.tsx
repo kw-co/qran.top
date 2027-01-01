@@ -283,6 +283,7 @@ const CreateKhatmahModal: React.FC<CreateKhatmahModalProps> = ({ onClose, onCrea
               placeholder="اسمك أو كنيتك (مثل: فاعل خير / أبو محمد)"
               className="w-full p-3 border rounded-xl bg-surface border-border-default text-text-primary text-base focus:border-primary outline-none transition-colors"
             />
+            <p className="mt-1 text-xs text-text-muted">عنوان الختمة والإهداء والاسم علنية ويراها كل زوار الموقع.</p>
           </div>
         </div>
 

@@ -32,7 +32,7 @@ const AboutView: React.FC = () => {
                 <div className="inline-flex p-4 rounded-2xl bg-primary/10 border border-primary/20 mb-4 shadow-xs">
                     <LogoIcon className="w-16 h-16 text-primary mx-auto"/>
                 </div>
-                <h1 className="text-3xl sm:text-4xl font-bold text-text-primary">عن تطبيق الباحث في المصحف الشريف</h1>
+                <h1 className="text-3xl sm:text-4xl font-bold text-text-primary">عن قرآن توب QRAN.TOP: الباحث في المصحف الشريف</h1>
                 <p className="text-lg sm:text-xl text-text-secondary mt-2 max-w-2xl mx-auto">
                     منصة قرآنية متكاملة تجمع بين أصالة الرسم العثماني وقوة البحث والتدبر الرقمي والختمات الجماعية
                 </p>
@@ -117,7 +117,7 @@ const AboutView: React.FC = () => {
                         <FeatureItem icon={<SparklesIcon className="w-6 h-6"/>} title="الذكاء الاصطناعي والتحليل المعجمي" description="استكشف الروابط اللغوية والتفسيرية العميقة مع إمكانية التحليل المباشر أو مشاركة البرومبت والنتائج مع منصات الذكاء الاصطناعي." />
                         <FeatureItem icon={<UsersIcon className="w-6 h-6"/>} title="الختمات الجماعية التفاعلية" description="أنشئ وشارك ختمات قرآنية مع الأهل والمجموعات عبر واتساب وتيليجرام مع حجز الأجزاء ومتابعة الإنجاز." />
                         <FeatureItem icon={<CogIcon className="w-6 h-6"/>} title="تخصيص كامل للواجهة والقراءة" description="اختر من بين خطوط قرآنية متعددة، وتحكم في الحجم والمظهر (فاتح/داكن) والتفاسير المعتمدة." />
-                        <FeatureItem icon={<ShieldCheckIcon className="w-6 h-6"/>} title="الخصوصية والعمل بدون إنترنت (PWA)" description="تطبيق ويب تقدمي خفيف وسريع، يعمل دون جمع أي بيانات شخصية، ويدعم القراءة بدون اتصال بالإنترنت." />
+                        <FeatureItem icon={<ShieldCheckIcon className="w-6 h-6"/>} title="الخصوصية والعمل بدون إنترنت (PWA)" description="تطبيق ويب تقدمي خفيف وسريع، يعمل دون حسابات أو إعلانات أو كوكيز تتبع، ويدعم القراءة بدون اتصال بالإنترنت." />
                     </ul>
                 </section>
 

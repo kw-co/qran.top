@@ -136,7 +136,7 @@ const AiProvidersModal: React.FC<AiProvidersModalProps> = ({
                                 إعداد سريع لخوادم البحث الذكي
                             </h2>
                             <p className="text-xs text-text-secondary truncate">
-                                خوادم مفتوحة المصدر بالتبديل التلقائي • خصوصية محلية 100%
+                                يُرسل نص سؤالك إلى هذه الخوادم الخارجية، فلا تكتب فيه معلومات شخصية
                             </p>
                         </div>
                     </div>
