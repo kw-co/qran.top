@@ -988,7 +988,13 @@ const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Real links: the #/ routes are invisible to search engines */}
       <footer className="mt-10 pt-4 border-t border-border-subtle text-center text-xs text-text-muted space-y-2">
-        <p>قرآن توب QRAN.TOP — الباحث في القرآن الكريم</p>
+        <h1 className="text-base font-bold text-text-primary">قرآن توب | الباحث في المصحف الشريف</h1>
+        <ul className="max-w-xl mx-auto space-y-1 leading-relaxed">
+          <li><strong>بحث دقيق:</strong> بالكلمة والجملة والجذر والصوت، مع فلاتر للسورة والجزء، ويجد الكلمة حتى لو اختلف رسمها العثماني عن الإملاء.</li>
+          <li><strong>سريع:</strong> يبحث في آيات المصحف كلها على جهازك مباشرة، بدون انتظار خادم.</li>
+          <li><strong>بدون إنترنت:</strong> بعد أول زيارة يمكنك القراءة والبحث وأنت غير متصل.</li>
+          <li><strong>مجاني بالكامل دائماً إن شاء الله،</strong> بدون إعلانات وبدون حساب.</li>
+        </ul>
         <nav aria-label="صفحات الموقع" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
           <a href="/surahs.html" className="hover:underline">سور القرآن مكتوبة</a>
           <a href="./qran-top-manual.html" className="hover:underline">دليل الاستخدام</a>

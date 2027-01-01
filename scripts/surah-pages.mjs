@@ -96,6 +96,7 @@ ${body(simple[i])}
 </p>
 </details>
 <nav aria-label="التنقل بين السور">${link(i - 1, 'السابقة')}${link(i + 1, 'التالية')}</nav>
+<p>قرآن توب، الباحث في المصحف الشريف: بحث بالكلمة والجذر، يعمل بدون إنترنت، مجاني بالكامل وبدون إعلانات.</p>
 <p><small>مصدر النص: alquran.cloud. <a href="/disclaimer.html">المصادر وإخلاء المسؤولية</a> · <a href="/Privacy-Policy.html">الخصوصية</a></small></p>`,
   });
 });

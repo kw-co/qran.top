@@ -432,7 +432,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         const route = pathParts[0] || '';
 
         if (!route) {
-            title = 'قرآن توب QRAN.TOP | الباحث في القرآن الكريم';
+            title = 'قرآن توب QRAN.TOP | الباحث في المصحف الشريف';
         } else if (route === 'surah' && pathParts[1]) {
             const surahNum = parseInt(pathParts[1], 10);
             const surah = QURAN_INDEX.find(s => s.number === surahNum);
