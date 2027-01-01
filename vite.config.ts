@@ -53,7 +53,11 @@ function autoVersionStampPlugin(): Plugin {
           'utf-8'
         );
 
-        // 2. Stamp dist/service-worker.js with matching STATIC_CACHE_NAME
+        // 2. Stamp dist/service-worker.js with matching STATIC_CACHE_NAME and the files it must save for offline use
+        const offlineAssets = fs
+          .readdirSync(path.join(distDir, 'assets'))
+          .filter(f => /\.(js|css)$/.test(f))
+          .map(f => `./assets/${f}`);
         const swFile = path.join(distDir, 'service-worker.js');
         if (fs.existsSync(swFile)) {
           let swContent = fs.readFileSync(swFile, 'utf-8');
@@ -61,10 +65,11 @@ function autoVersionStampPlugin(): Plugin {
             /const STATIC_CACHE_NAME = ['"][^'"]+['"];/,
             `const STATIC_CACHE_NAME = 'qran-top-static-${buildId}';`
           );
+          swContent = swContent.replace('const BUILD_ASSETS = [];', `const BUILD_ASSETS = ${JSON.stringify(offlineAssets)};`);
           fs.writeFileSync(swFile, swContent, 'utf-8');
         }
 
-        console.log(`[auto-version-stamp] Stamped build version: ${buildId}`);
+        console.log(`[auto-version-stamp] Stamped build version: ${buildId} (${offlineAssets.length} files saved for offline)`);
       } catch (err) {
         console.warn('[auto-version-stamp] Failed to stamp build version:', err);
       }

@@ -28,6 +28,22 @@ const STATIC_FILES_TO_CACHE = [
   './apple-touch-icon.png'
 ];
 
+// Every ./assets/*.js and *.css of this build (all lazy-loaded pages included), filled in by vite.config.ts
+const BUILD_ASSETS = [];
+
+const LOCAL_LATIN_FONTS = [
+  './fonts/tajawal-400-latin.woff2',
+  './fonts/tajawal-700-latin.woff2',
+  './fonts/amiri-quran-latin.woff2'
+];
+
+// Tafsir & Tajweed data (~1.6 MB gzip), so these also work offline without having been opened before
+const REFERENCE_DATA_URLS = [
+  './data/tafsir/ar.muyassar.json',
+  './data/tafsir/ar.jalalayn.json',
+  ...Array.from({ length: 114 }, (_, i) => `./data/tajweed/${i + 1}.json`)
+];
+
 // Tiny self-hosted Arabic WOFF2 subsets (~63 KB total) cached persistently so typography works offline from visit 1
 const LOCAL_ARABIC_FONTS = [
   './fonts/tajawal-400-arabic.woff2',
@@ -59,6 +75,15 @@ async function cacheUrlsResiliently(cacheName, urls, skipIfCached = false) {
     })
   );
   return results;
+}
+
+// Saves the whole app for offline use. Skips what is already cached, so an interrupted run resumes on the next visit.
+async function precacheForOffline() {
+  await cacheUrlsResiliently(STATIC_CACHE_NAME, [...STATIC_FILES_TO_CACHE, ...BUILD_ASSETS], true);
+  await cacheUrlsResiliently(DATA_CACHE_NAME, [...LOCAL_ARABIC_FONTS, ...LOCAL_LATIN_FONTS], true);
+  const conn = self.navigator.connection;
+  if (conn && (conn.saveData || /2g|3g/.test(conn.effectiveType || ''))) return;
+  await cacheUrlsResiliently(DATA_CACHE_NAME, REFERENCE_DATA_URLS, true);
 }
 
 // Install event: activate IMMEDIATELY so Chrome fires beforeinstallprompt in < 50ms,
@@ -342,5 +367,8 @@ self.addEventListener('fetch', event => {
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  }
+  if (event.data && event.data.type === 'PRECACHE_OFFLINE' && !IS_PREVIEW_HOST) {
+    event.waitUntil(precacheForOffline());
   }
 });

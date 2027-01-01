@@ -49,6 +49,11 @@ export const useServiceWorkerUpdater = () => {
                     });
                 })
                 .catch(error => console.warn('Service Worker registration failed:', error));
+
+            // Delayed so saving the app for offline never competes with the first paint or the Quran text download
+            navigator.serviceWorker.ready.then(reg => {
+                setTimeout(() => reg.active?.postMessage({ type: 'PRECACHE_OFFLINE' }), 5000);
+            });
         }
 
         /**
