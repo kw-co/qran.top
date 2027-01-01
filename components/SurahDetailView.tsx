@@ -6,7 +6,7 @@ import { SpinnerIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, Sparkl
 import { safeLocalStorage } from '../utils/storage';
 import AyahActionPopover from './AyahActionPopover';
 import AyahRenderer from './AyahRenderer';
-import { formatSurahNameForDisplay, formatAyahForCopy, formatMultipleAyahsForCopy, normalizeArabicText } from '../utils/text';
+import { formatSurahNameForDisplay, formatAyahForCopy, formatMultipleAyahsForCopy, normalizeArabicText, getUthmaniToImlaeiMap } from '../utils/text';
 import { getSurahAndAyahFromGlobalNumber } from '../utils/audio';
 import { getAyahInEdition, getSurahMeta } from '../utils/quranLookup';
 import { QURAN_INDEX } from '../quranIndex';
@@ -949,8 +949,11 @@ ${fullText}`;
             <MushafPageView 
               pageNumber={currentPage} 
               onPageChange={navigateToPage}
-              onWordClick={(wordText, surahNum, ayahNum, wordIndex) => {
-                onWordClick(wordText, 'quran-simple-clean', { surah: surahNum, ayah: ayahNum, wordIndex });
+              onWordClick={(wordText, surahNum, ayahNum, wordIndex, ayahWords) => {
+                // Search runs on the plain spelling, so look for السماوات when السموت is tapped
+                const simpleText = getAyahInEdition(simpleCleanData, surahNum, ayahNum)?.ayah.text;
+                const plain = simpleText ? getUthmaniToImlaeiMap(ayahWords, simpleText)[wordIndex - 1] : undefined;
+                onWordClick(plain?.imlaeiWord || wordText, 'quran-simple-clean', { surah: surahNum, ayah: ayahNum, wordIndex: plain?.imlaeiWord ? plain.imlaeiIndex : wordIndex });
               }}
               isSelectionMode={isSelectionMode}
               selectedAyahKeys={selectedAyahKeys}

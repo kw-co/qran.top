@@ -807,6 +807,10 @@ export function getUthmaniToImlaeiMap(uthmaniRawWords: string[], imlaeiText: str
     const uthmaniNorm = uthmaniRawWords.map(normalizeArabicText);
     const imlaeiNorm = imlaeiEntries.map(e => e.norm);
     
+    // A full match outranks a partial one, so لهم never takes the place of أعمالهم.
+    const matchScore = (uW: string, iW: string) => uW === iW ? 2
+        : uW.length >= 3 && iW.length >= 3 && (uW.includes(iW) || iW.includes(uW)) ? 1 : 0;
+
     const dp: number[][] = Array(uthmaniNorm.length + 1).fill(null).map(() => Array(imlaeiNorm.length + 1).fill(0));
     
     for (let i = 1; i <= uthmaniNorm.length; i++) {
@@ -816,8 +820,8 @@ export function getUthmaniToImlaeiMap(uthmaniRawWords: string[], imlaeiText: str
             if (uW === "") {
                 dp[i][j] = dp[i-1][j];
             } else {
-                const isMatch = (uW === iW) || (uW.length >= 3 && iW.length >= 3 && (uW.includes(iW) || iW.includes(uW)));
-                const match = dp[i-1][j-1] + (isMatch ? 1 : 0);
+                const score = matchScore(uW, iW);
+                const match = dp[i-1][j-1] + score;
                 dp[i][j] = Math.max(match, dp[i-1][j], dp[i][j-1]);
             }
         }
@@ -831,9 +835,9 @@ export function getUthmaniToImlaeiMap(uthmaniRawWords: string[], imlaeiText: str
         }
         const uW = uthmaniNorm[i-1];
         const iW = imlaeiNorm[j-1];
-        const isMatch = (uW === iW) || (uW.length >= 3 && iW.length >= 3 && (uW.includes(iW) || iW.includes(uW)));
+        const score = matchScore(uW, iW);
         
-        if (isMatch && dp[i][j] === dp[i-1][j-1] + 1) {
+        if (score > 0 && dp[i][j] === dp[i-1][j-1] + score) {
             result[i-1] = {
                 imlaeiWord: imlaeiEntries[j-1].word,
                 imlaeiIndex: imlaeiEntries[j-1].originalIndex
@@ -844,6 +848,28 @@ export function getUthmaniToImlaeiMap(uthmaniRawWords: string[], imlaeiText: str
         } else {
             j--;
         }
+    }
+
+    // Words spelled differently in the two scripts (السموت / السماوات) never match by letters:
+    // pair them in order wherever both texts have the same number of words between two matched words.
+    let gap: number[] = [];
+    let nextEntry = 0;
+    for (let u = 0; u <= uthmaniNorm.length; u++) {
+        if (uthmaniNorm[u] === "") continue;
+        const atEnd = u === uthmaniNorm.length;
+        if (!atEnd && result[u].imlaeiIndex === -1) {
+            gap.push(u);
+            continue;
+        }
+        const entry = atEnd ? imlaeiEntries.length : imlaeiEntries.findIndex(e => e.originalIndex === result[u].imlaeiIndex);
+        if (gap.length === entry - nextEntry) {
+            gap.forEach((g, k) => {
+                const { word, originalIndex } = imlaeiEntries[nextEntry + k];
+                result[g] = { imlaeiWord: word, imlaeiIndex: originalIndex };
+            });
+        }
+        gap = [];
+        nextEntry = entry + 1;
     }
     return result;
 }

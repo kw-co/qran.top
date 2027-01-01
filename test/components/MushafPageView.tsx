@@ -15,7 +15,7 @@ import { SurahHeaderBanner } from './SurahHeaderBanner';
 interface MushafPageViewProps {
   pageNumber: number;
   onPageChange: (newPage: number) => void;
-  onWordClick?: (wordText: string, surahNum: number, ayahNum: number, wordIndex: number) => void;
+  onWordClick?: (wordText: string, surahNum: number, ayahNum: number, wordIndex: number, ayahWords: string[]) => void;
   isSelectionMode?: boolean;
   selectedAyahKeys?: string[];
   onAyahClick?: (e: React.MouseEvent, surahNum: number, ayahNum: number, text: string) => void;
@@ -555,7 +555,7 @@ export const MushafPageView: React.FC<MushafPageViewProps> = ({
                               return;
                           }
                           if (onWordClick && word.char_type_name === 'word') {
-                              onWordClick(word.text_uthmani, sNum, verse.verse_number, word.position);
+                              onWordClick(word.text_uthmani, sNum, verse.verse_number, word.position, verse.words.filter((w:any) => w.char_type_name === 'word').map((w:any) => w.text_uthmani));
                           }
                       }}
                     >
