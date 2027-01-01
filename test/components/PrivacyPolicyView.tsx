@@ -109,7 +109,7 @@ const PrivacyPolicyView: React.FC = () => {
 
     const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
         const link = (e.target as HTMLElement).closest('a');
-        if (!link) return;
+        if (!link || link.protocol === 'mailto:') return;
         e.preventDefault();
         openExternalLink(null, link.href);
     };
