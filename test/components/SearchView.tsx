@@ -195,11 +195,17 @@ export const SearchView: React.FC<SearchViewProps> = ({
       const currentHash = window.location.hash || '';
       if (!currentHash.startsWith('#/search')) return;
 
-      const pathPart = currentHash.split('?')[0];
+      const [pathPart, currentQuery = ''] = currentHash.split('?');
+      const currentParams = new URLSearchParams(currentQuery);
       const params = new URLSearchParams();
 
+      // The router reads these straight from the URL, so dropping one here silently widens the search to the whole Quran
+      for (const key of ['ts', 'juz', 'letter', 'an']) {
+        const value = currentParams.get(key);
+        if (value) params.set(key, value);
+      }
+
       if (isRootSearch) params.set('mode', 'root');
-      if (targetSurahNumber) params.set('ts', targetSurahNumber.toString());
       if (position) {
         params.set('s', position.surah.toString());
         params.set('a', position.ayah.toString());
@@ -227,7 +233,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
     }
   }, [
     query, correctedQuery, aiSearchResult,
-    searchType, isRootSearch, targetSurahNumber, position,
+    searchType, isRootSearch, position,
     exactMatch, wordPositionMode, activePhraseFilter, activeDiacriticFilter
   ]);
 
